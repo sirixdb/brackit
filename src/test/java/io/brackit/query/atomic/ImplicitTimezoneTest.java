@@ -198,7 +198,11 @@ public class ImplicitTimezoneTest {
       "for $x in (xs:date('2020-01-02'), xs:date('2020-01-01Z'), xs:date('2020-01-02+14:00'), xs:date('2020-01-02-14:00')) order by $x return $x | 2020-01-01Z 2020-01-02+14:00 2020-01-02 2020-01-02-14:00",
       "for $x in (xs:date('2020-01-02'), xs:date('2020-01-02Z')) let $d := $x group by $d return count($x) | 2",
       "for $a in (xs:date('2020-01-02'), xs:date('2020-01-03Z')) for $b at $p in (xs:date('2020-01-03'), xs:date('2020-01-02Z')) where $a eq $b return $p | 2 1",
-      "implicit-timezone() | PT0S", "timezone-from-dateTime(current-dateTime()) | PT0S",
+      "max((xs:dateTime('2020-01-01T10:00:00'), xs:dateTime('2020-01-01T10:30:00+01:00'))) | 2020-01-01T10:00:00",
+      "min((xs:dateTime('2020-01-01T10:00:00'), xs:dateTime('2020-01-01T10:30:00+01:00'))) | 2020-01-01T10:30:00+01:00",
+      "max((xs:date('2020-01-01'), xs:date('2020-01-01-01:00'), xs:date('2019-01-01'))) | 2020-01-01-01:00",
+      "min((xs:time('12:00:00'), xs:time('12:30:00+01:00'))) | 12:30:00+01:00", "implicit-timezone() | PT0S",
+      "timezone-from-dateTime(current-dateTime()) | PT0S",
       "adjust-dateTime-to-timezone(xs:dateTime('2020-01-01T00:00:00')) eq xs:dateTime('2020-01-01T00:00:00') | true" })
   public void queries(String query, String expected) {
     StringWriter out = new StringWriter();
