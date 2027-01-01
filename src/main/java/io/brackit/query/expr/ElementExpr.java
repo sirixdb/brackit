@@ -121,23 +121,11 @@ public class ElementExpr extends ConstructedNodeBuilder implements Expr {
       element.setName(name);
     }
 
-    ContentSink sink = new ContentSink() {
-      @Override
-      public Node<?> addNode(QueryContext ctx, Node<?> node) {
-        return element.append(node);
-      }
-
-      @Override
-      public Node<?> addAttribute(QueryContext ctx, Node<?> attribute) {
-        return element.setAttribute(attribute);
-      }
-    };
-
     final Tuple t = bind ? tuple.concat(element) : tuple;
 
     for (final Expr contentExpr : contentExprs) {
       Sequence content = contentExpr.evaluate(ctx, t);
-      buildContentSequence(ctx, sink, content);
+      buildContentSequence(ctx, ELEMENT, element, content);
     }
     return appendOnly ? null : element;
   }

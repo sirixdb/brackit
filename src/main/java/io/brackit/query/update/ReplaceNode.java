@@ -27,6 +27,8 @@
  */
 package io.brackit.query.update;
 
+import java.util.List;
+import java.util.ArrayList;
 import java.util.EnumSet;
 
 import io.brackit.query.update.op.ReplaceNodeOp;
@@ -116,8 +118,8 @@ public class ReplaceNode extends ConstructedNodeBuilder implements Expr {
     }
 
     Sequence source = sourceExpr.evaluate(ctx, tuple);
-    ContentList rList = new ContentList();
-    buildContentSequence(ctx, rList, source);
+    List<Node<?>> rList = new ArrayList<>();
+    buildContentSequence(ctx, LIST, rList, source);
     ReplaceNodeOp op = new ReplaceNodeOp(node);
 
     if (node.getKind() != Kind.ATTRIBUTE) {

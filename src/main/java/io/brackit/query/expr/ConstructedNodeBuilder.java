@@ -27,7 +27,7 @@
  */
 package io.brackit.query.expr;
 
-import java.util.ArrayList;
+import java.util.List;
 
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.QNm;
@@ -54,90 +54,112 @@ import io.brackit.query.jdm.node.Node;
  * @author Sebastian Baechle
  */
 public abstract class ConstructedNodeBuilder {
-  protected interface ContentSink {
-    Node<?> addAttribute(QueryContext ctx, Node<?> attribute) throws QueryException;
+  /** How nodes get into a parent, which is an argument so that a constructor needs no object to hold it. */
+  protected interface ContentSink<T> {
+    void addAttribute(T parent, Node<?> attribute) throws QueryException;
 
-    Node<?> addNode(QueryContext ctx, Node<?> node) throws QueryException;
+    Node<?> addNode(T parent, Node<?> node) throws QueryException;
   }
 
-  public static final class ContentList extends ArrayList<Node<?>> implements ContentSink {
+  protected static final ContentSink<Node<?>> ELEMENT = new ContentSink<>() {
     @Override
-    public Node<?> addAttribute(QueryContext ctx, Node<?> attribute) {
-      add(attribute);
-      return attribute;
+    public void addAttribute(Node<?> element, Node<?> attribute) {
+      element.setAttribute(attribute);
     }
 
     @Override
-    public Node<?> addNode(QueryContext ctx, Node<?> node) {
-      add(node);
+    public Node<?> addNode(Node<?> element, Node<?> node) {
+      return element.append(node);
+    }
+  };
+
+  protected static final ContentSink<List<Node<?>>> LIST = new ContentSink<>() {
+    @Override
+    public void addAttribute(List<Node<?>> nodes, Node<?> attribute) {
+      nodes.add(attribute);
+    }
+
+    @Override
+    public Node<?> addNode(List<Node<?>> nodes, Node<?> node) {
+      nodes.add(node);
       return node;
     }
-  }
+  };
 
   protected Node<?> copy(QueryContext ctx, Node<?> source) {
     return ctx.getNodeFactory().copy(source);
   }
 
-  protected void buildContentSequence(QueryContext ctx, ContentSink sink, Sequence source) {
-    if (source != null) {
-      if (source instanceof Item) {
-        addContent(ctx, sink, (Item) source, null, false);
-      } else {
-        Node<?> prevSibling = null;
-        boolean prevAtomic = false;
-        Item next;
-        try (Iter s = source.iterate()) {
-          while ((next = s.next()) != null) {
-            prevSibling = addContent(ctx, sink, next, prevSibling, prevAtomic);
-            prevAtomic = !(next instanceof Node<?>);
+  /**
+   * Adds the items of an enclosed expression as content. Adjacent atomic values are one text, with a blank between each
+   * pair of them, and a text of length zero is no content (XQuery 3.1 §3.9.1.3).
+   */
+  protected <T> void buildContentSequence(QueryContext ctx, ContentSink<T> sink, T parent, Sequence source) {
+    if (source == null) {
+      return;
+    }
+    if (source instanceof Node<?> node) {
+      addNodeContent(sink, parent, node, null);
+    } else if (source instanceof Item item) {
+      final String value = ((Atomic) item).stringValue();
+      if (!value.isEmpty()) {
+        addText(ctx, sink, parent, value);
+      }
+    } else {
+      addItems(ctx, sink, parent, source);
+    }
+  }
+
+  private <T> void addItems(QueryContext ctx, ContentSink<T> sink, T parent, Sequence source) {
+    Node<?> prevSibling = null;
+    try (Iter s = source.iterate()) {
+      Item next = s.next();
+      while (next != null) {
+        if (next instanceof Node<?> node) {
+          prevSibling = addNodeContent(sink, parent, node, prevSibling);
+          next = s.next();
+        } else {
+          final String value = ((Atomic) next).stringValue();
+          StringBuilder text = null;
+          while ((next = s.next()) != null && !(next instanceof Node<?>)) {
+            text = text == null ? new StringBuilder(value) : text;
+            text.append(' ').append(((Atomic) next).stringValue());
+          }
+          if (text != null || !value.isEmpty()) {
+            prevSibling = addText(ctx, sink, parent, text == null ? value : text.toString());
           }
         }
       }
     }
   }
 
-  private Node<?> addContent(QueryContext ctx, ContentSink sink, Item item, Node<?> prevSibling,
-      boolean prevWasAtomic) {
-    if (item instanceof Node<?> contentNode) {
-      return addNodeContent(ctx, sink, contentNode, prevSibling);
-    } else {
-      // XQ 3.1 §3.9.1.3: ADJACENT ATOMICS are joined into one text node with a single space.
-      // An atomic following a text NODE item gets its OWN text node — adjacent text nodes are
-      // then merged by the sink's insert logic with plain concatenation (no space). The old
-      // code space-merged after ANY text node, inserting a separator the spec doesn't allow.
-      if (prevWasAtomic && prevSibling != null && prevSibling.getKind() == Kind.TEXT) {
-        prevSibling.setValue(new Str(prevSibling.getValue().stringValue() + " " + ((Atomic) item).stringValue()));
-        return prevSibling;
-      } else {
-        Node<?> node = ctx.getNodeFactory().text(new Str(((Atomic) item).stringValue()));
-        return sink.addNode(ctx, node);
-      }
-    }
+  private static <T> Node<?> addText(QueryContext ctx, ContentSink<T> sink, T parent, String value) {
+    return sink.addNode(parent, ctx.getNodeFactory().text(new Str(value)));
   }
 
-  private Node<?> addNodeContent(QueryContext ctx, ContentSink sink, Node<?> contentNode, Node<?> prevSibling) {
-    if (contentNode.getKind() == Kind.ATTRIBUTE) {
+  private static <T> Node<?> addNodeContent(ContentSink<T> sink, T parent, Node<?> contentNode, Node<?> prevSibling) {
+    final Kind kind = contentNode.getKind();
+    if (kind == Kind.ATTRIBUTE) {
       if (prevSibling != null) {
         throw new QueryException(ErrorCode.ERR_TYPE_CONTENT_SEQUENCE_ATTRIBUTE_FOLLOWING_NON_ATTRIBUTE);
       }
-      sink.addAttribute(ctx, contentNode);
+      sink.addAttribute(parent, contentNode);
       return null;
     }
-    if (contentNode.getKind() == Kind.DOCUMENT) {
+    if (kind == Kind.DOCUMENT) {
       Node<?> last = prevSibling;
       try (Stream<? extends Node<?>> children = contentNode.getChildren()) {
         Node<?> child;
         while ((child = children.next()) != null) {
-          last = sink.addNode(ctx, child);
+          last = sink.addNode(parent, child);
         }
       }
       return last;
     }
-    // Thread the SINK's node (the appended copy), not the source node: a later
-    // atomic-merge against prevSibling must mutate the CONSTRUCTED tree. Returning the
-    // source meant 'element e { $textNode, "b" }' silently rewrote the SOURCE document
-    // (or threw on a read-only store) while the constructed element never got "b".
-    return sink.addNode(ctx, contentNode);
+    if (kind == Kind.TEXT && contentNode.getValue().stringValue().isEmpty()) {
+      return prevSibling;
+    }
+    return sink.addNode(parent, contentNode);
   }
 
   /**

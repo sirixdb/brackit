@@ -32,7 +32,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.Random;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -97,5 +99,59 @@ public class NodeContentTest {
     assertEquals("XQDY0072", e.getCode().getLocalName());
     // a blank after the last hyphen is enough
     assertEquals("2", run("string-length(comment {'-', ''})"));
+  }
+
+  /** XQuery 3.1 §3.9.1.3: adjacent text nodes are one, and one without a character is none. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', quoteCharacter = '"', value = { "'' | \"\"", "'', '' | [ ]", "'x', '', 'y' | [x  y]",
+      "text {''} | \"\"", "text {''}, <b/>, text {''} | <b/>", "'', <b/>, '' | <b/>", "'x', text {''}, 'y' | [xy]",
+      "'', text {''}, '', 'y' | [ y]", "text {'x'}, '', 'y' | [x y]", "text {'x'}, '' | [x]", "document {''} | \"\"",
+      "xs:untypedAtomic('') | \"\"", "<x y=''/>/@y/string() | \"\"", "for $t in (text {''}, 'x') return $t | [x]",
+      "if (1 eq 1) then text {''} else () | \"\"", "<c>{''}</c>/node() | \"\"", "'', attribute a {1}, <b/> | <b/>",
+      "text {''}, attribute a {1}, 'x' | [x]" })
+  public void textWithoutCharacters(String content, String expected) {
+    for (String constructor : new String[] { "<e>{%s}</e>", "element e {%s}", "<e>{''}{%s}{text {''}}</e>",
+        "document {<e>{%s}</e>}/e", "document {%s}", "<f>{document {%s}}</f>", "<f>{<e>{%s}</e>}</f>/e" }) {
+      if (constructor.contains("document {%s}") && content.contains("attribute")) {
+        continue;
+      }
+      String nodes = "for $n in (" + constructor.formatted(content) + ")/node() return "
+          + "if ($n instance of text()) then '[' || $n || ']' else $n";
+      assertEquals(expected, run(nodes).replace("> <", "><").replace("] <", "]<").replace("> [", ">["), constructor);
+    }
+  }
+
+  @Test
+  public void contentWithoutCharactersIsNoContent() {
+    assertEquals("true", run("deep-equal(<a>{''}</a>, <a/>)"));
+    assertEquals("<a/>", run("<a>{'', text {''}}</a>").replace("></a>", "/>"));
+    // the text that is copied stays as it is
+    assertEquals("x|<a>x  y</a>",
+                 run("let $t := text {'x'} return ($t || '|', <a>{$t, '', '', 'y'}</a>)").replace("| ", "|"));
+  }
+
+  /** Random content against the rules of the specification, applied one after the other. */
+  @Test
+  public void randomContent() {
+    Random random = new Random(4);
+    String[] atoms = { "''", "'x'", "'yz'", "text {''}", "text {'t'}", "<b/>", "document {''}",
+        "document {'d', <b/>}" };
+    String[] texts = { "", "x", "yz", "", "t", "<b/>", "", "d<b/>" };
+    for (int i = 0; i < 500; i++) {
+      StringBuilder content = new StringBuilder();
+      StringBuilder expected = new StringBuilder();
+      boolean afterAtomic = false;
+      for (int k = random.nextInt(6); k >= 0; k--) {
+        int atom = random.nextInt(atoms.length);
+        content.append(atoms[atom]).append(k > 0 ? ", " : "");
+        expected.append(afterAtomic && atom < 3 ? " " : "").append(texts[atom]);
+        afterAtomic = atom < 3;
+      }
+      String nodes = expected.toString().replaceAll("[^<>/b]+", "[$0]");
+      assertEquals(nodes,
+                   run("string-join(for $n in <e>{" + content + "}</e>/node() return "
+                       + "if ($n instance of text()) then '[' || $n || ']' else '<b/>', '')"),
+                   content.toString());
+    }
   }
 }

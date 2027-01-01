@@ -64,7 +64,9 @@ public class TextExpr extends ConstructedNodeBuilder implements Expr {
     }
 
     if (appendOnly) {
-      ((Node<?>) tuple.get(tuple.getSize() - 1)).append(Kind.TEXT, null, new Str(content));
+      if (!content.isEmpty()) {
+        ((Node<?>) tuple.get(tuple.getSize() - 1)).append(Kind.TEXT, null, new Str(content));
+      }
       return null;
     }
 

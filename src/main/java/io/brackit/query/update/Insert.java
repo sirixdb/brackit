@@ -27,6 +27,8 @@
  */
 package io.brackit.query.update;
 
+import java.util.List;
+import java.util.ArrayList;
 import java.util.EnumSet;
 
 import io.brackit.query.ErrorCode;
@@ -140,8 +142,8 @@ public final class Insert extends ConstructedNodeBuilder implements Expr {
     AbstractInsertOp opOp = null;
     InsertAttributesOp insertAttsOp = null;
     Sequence source = sourceExpr.evaluate(ctx, tuple);
-    ContentList cList = new ContentList();
-    buildContentSequence(ctx, cList, source);
+    List<Node<?>> cList = new ArrayList<>();
+    buildContentSequence(ctx, LIST, cList, source);
 
     for (Node<?> insertNode : cList) {
       if (insertNode.getKind() == Kind.ATTRIBUTE) {
@@ -215,8 +217,8 @@ public final class Insert extends ConstructedNodeBuilder implements Expr {
     AbstractInsertOp opOp = null;
     InsertAttributesOp insertAttsOp = null;
     Sequence source = sourceExpr.evaluate(ctx, tuple);
-    ContentList cList = new ContentList();
-    buildContentSequence(ctx, cList, source);
+    List<Node<?>> cList = new ArrayList<>();
+    buildContentSequence(ctx, LIST, cList, source);
 
     for (Node<?> insertNode : cList) {
       if (insertNode.getKind() == Kind.ATTRIBUTE) {
