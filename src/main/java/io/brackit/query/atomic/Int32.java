@@ -109,32 +109,36 @@ public class Int32 extends AbstractNumeric implements LonNumeric {
 
   public static IntNumeric parse(String str) throws QueryException {
     str = Whitespace.collapseTrimOnly(str);
-    int length = str.length();
-    final char sign = length > 0 ? str.charAt(0) : '+';
-    final int start = sign == '-' || sign == '+' ? 1 : 0;
+    final int length = str.length();
+    final char first = length > 0 ? str.charAt(0) : ' ';
+    if (first == '-') {
+      final long value = -digits(str, 1, length);
+      return length >= 18
+          ? new Int(new BigDecimal(str))
+          : value >= Integer.MIN_VALUE ? new Int32((int) value) : new Int64(value);
+    }
+    final int start = first == '+' ? 1 : 0;
+    final long value = digits(str, start, length);
+    return length - start >= 18
+        ? new Int(new BigDecimal(str))
+        : value <= Integer.MAX_VALUE ? new Int32((int) value) : new Int64(value);
+  }
 
-    // Integer.parseInt and BigDecimal accept the digits of every script, and the latter also a fraction and an exponent
+  /**
+   * The number that the digits stand for, which overflows if there are more than 18 of them. Integer.parseInt and
+   * BigDecimal would accept the digits of every script, and the latter also a fraction and an exponent.
+   */
+  private static long digits(String str, int start, int length) {
+    int i = start;
     long value = 0;
-    for (int i = start; i < length; i++) {
-      final int digit = str.charAt(i) - '0';
-      if (digit < 0 || digit > 9) {
+    do {
+      final char c = i < length ? str.charAt(i) : ' ';
+      if (c < '0' || c > '9') {
         throw notAnInteger(str);
       }
-      value = value * 10 + digit;
-    }
-    if (start >= length) {
-      throw notAnInteger(str);
-    }
-    if (sign == '+') {
-      length--;
-    }
-    if (length >= 18) {
-      return new Int(new BigDecimal(str));
-    }
-    if (sign == '-') {
-      value = -value;
-    }
-    return value <= Integer.MAX_VALUE && value >= Integer.MIN_VALUE ? new Int32((int) value) : new Int64(value);
+      value = value * 10 + (c - '0');
+    } while (++i < length);
+    return value;
   }
 
   private static QueryException notAnInteger(String str) {

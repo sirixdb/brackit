@@ -33,8 +33,6 @@ import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.jdm.json.UpdatableJsonItem;
 
-import java.util.Objects;
-
 /**
  * Shared identity objects for JSON update operations.
  * <p>
@@ -48,39 +46,9 @@ import java.util.Objects;
  * out a new instance for the same node on each access.
  */
 record TargetIndexIdentity(Array target, int index) {
-  @Override
-  public boolean equals(java.lang.Object o) {
-    if (this == o) {
-      return true;
-    }
-    if (!(o instanceof TargetIndexIdentity that)) {
-      return false;
-    }
-    return target.equals(that.target) && index == that.index;
-  }
-
-  @Override
-  public int hashCode() {
-    return target.hashCode() * 31 + index;
-  }
 }
 
 record TargetFieldIdentity(Object target, QNm field) {
-  @Override
-  public boolean equals(java.lang.Object o) {
-    if (this == o) {
-      return true;
-    }
-    if (!(o instanceof TargetFieldIdentity that)) {
-      return false;
-    }
-    return target.equals(that.target) && Objects.equals(field, that.field);
-  }
-
-  @Override
-  public int hashCode() {
-    return target.hashCode() * 31 + Objects.hashCode(field);
-  }
 }
 
 /** An item of a store without a path to it. Atomic items are equal by their value, which does not tell them apart. */

@@ -680,4 +680,35 @@ public class JsonUpdateTest {
                                           new QNm("b")).toString();
     assertTrue(text.endsWith(" field a to b"), text);
   }
+
+  /** A store hands out a new instance for the same array on each access; the two updates have one target. */
+  @Test
+  public void twoInstancesOfAStoredArrayAreOneTarget() {
+    UpdatableJsonItem first = storedArray("7");
+    for (String operation : new String[] { "replace json value of $d with 5, replace json value of $e with 6",
+        "replace json value of $d with 5, replace json value of $d with 6" }) {
+      QueryContext ctx = bind(first);
+      ctx.bind(new QNm("e"), storedArray("7"));
+      QueryException e = assertThrows(QueryException.class,
+                                      () -> run("declare variable $e external; (" + operation + ")", ctx));
+      assertEquals("JNUP0009", e.getCode().getLocalName());
+    }
+    QueryContext ctx = bind(first);
+    ctx.bind(new QNm("e"), storedArray("8"));
+    run("declare variable $e external; (replace json value of $d with 5, replace json value of $e with 6)", ctx);
+  }
+
+  /** An array of a store that can be replaced by itself. Two are equal if they stand for the same node. */
+  private static UpdatableJsonItem storedArray(String node) {
+    InvocationHandler handler = (proxy, method, arguments) -> switch (method.getName()) {
+      case "equals" -> Proxy.isProxyClass(arguments[0].getClass()) && proxy.toString().equals(arguments[0].toString());
+      case "hashCode" -> node.hashCode();
+      case "toString" -> node;
+      case "replaceValue" -> null;
+      default -> method.invoke(data("[1]"), arguments);
+    };
+    return (UpdatableJsonItem) Proxy.newProxyInstance(UpdatableJsonItem.class.getClassLoader(),
+                                                      new Class<?>[] { UpdatableJsonItem.class, Array.class },
+                                                      handler);
+  }
 }
