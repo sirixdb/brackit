@@ -136,7 +136,7 @@ public class LetBindToLeftJoin extends AggFunChecker {
       // TODO optimize me
     } else {
       AST p = refs.ref.getParent();
-      if (p.getType() == XQ.FunctionCall) {
+      if (isCallWithOneArgument(p)) {
         QNm fun = (QNm) p.getValue();
         for (int i = 0; i < aggFuns.length; i++) {
           QNm aggFun = aggFuns[i];

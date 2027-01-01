@@ -50,6 +50,11 @@ public abstract class AggFunChecker extends ScopeWalker {
     return name;
   }
 
+  /** The aggregates know nothing of the value for no items, nor of a collation. */
+  protected static boolean isCallWithOneArgument(AST node) {
+    return node.getType() == XQ.FunctionCall && node.getChildCount() == 1;
+  }
+
   protected int aggFunType(int type) {
     return switch (type) {
       case XQ.CountAgg -> 0;

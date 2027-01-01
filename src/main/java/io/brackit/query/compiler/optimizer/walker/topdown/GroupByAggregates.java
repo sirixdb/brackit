@@ -155,7 +155,7 @@ public final class GroupByAggregates extends AggFunChecker {
     for (VarRef ref = refs; ref != null; ref = ref.next) {
       AST p = ref.ref.getParent();
       boolean isAggFun = false;
-      if (p.getType() == XQ.FunctionCall) {
+      if (isCallWithOneArgument(p)) {
         QNm fun = (QNm) p.getValue();
         for (int i = 0; i < aggFuns.length; i++) {
           QNm aggFun = aggFuns[i];
