@@ -33,7 +33,6 @@ import java.util.List;
 
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
-import io.brackit.query.function.json.JSONFun;
 import io.brackit.query.jdm.Type;
 import io.brackit.query.module.Functions;
 import io.brackit.query.atomic.AnyURI;
@@ -46,6 +45,7 @@ import io.brackit.query.atomic.Str;
 import io.brackit.query.compiler.AST;
 import io.brackit.query.compiler.Bits;
 import io.brackit.query.compiler.XQ;
+import io.brackit.query.util.Whitespace;
 
 /**
  * Straight-forward, recursive descent parser.
@@ -96,8 +96,13 @@ public class JsoniqParser extends Tokenizer {
    *
    * @param query the query
    */
+  /**
+   * XQuery 3.1 A.2.3.1: the line endings of a query are normalized once, before it is parsed. A character reference
+   * such as {@code &#13;} is not a line ending and keeps its character. Of the two rules that the specification
+   * permits this is the one of XML 1.0, which leaves U+0085 and U+2028 as they are.
+   */
   public JsoniqParser(String query) {
-    super(query);
+    super(Whitespace.normalizeXML10(query));
   }
 
   /**

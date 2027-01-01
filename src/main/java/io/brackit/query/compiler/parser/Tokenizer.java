@@ -1196,7 +1196,9 @@ public class Tokenizer {
     //		if (cond) {
     //			return null;
     //		}
-    throw new TokenizerException("Illegal PredefinedEntityRef '%s': %s", new String(input, pos, 6), paraphrase());
+    throw new TokenizerException("Illegal PredefinedEntityRef '%s': %s",
+                                 new String(input, pos, Math.min(6, end - pos)),
+                                 paraphrase());
   }
 
   private String scanJsonCharRef(int pos, boolean cond) throws TokenizerException {
@@ -1209,7 +1211,7 @@ public class Tokenizer {
     }
     if (end - e <= 3) {
       String charRef = new String(input, pos, Math.min(4, end - pos));
-      throw new TokenizerException("Illegal Unicode character reference '%s' %s: '%s'", charRef, paraphrase());
+      throw new TokenizerException("Illegal Unicode character reference '%s': %s", charRef, paraphrase());
     }
     int len = 0;
     int s = e;
@@ -1233,7 +1235,7 @@ public class Tokenizer {
       //			if (cond) {
       //				return null;
       //			}
-      throw new TokenizerException("Illegal Unicode character reference '%s' %s: '%s'", tmp, paraphrase());
+      throw new TokenizerException("Illegal Unicode character reference '%s': %s", tmp, paraphrase());
     }
     if (charRef.compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) > 0 || !XMLChar.isChar(charRef.intValue())) {
       //			if (cond) {
@@ -1253,50 +1255,26 @@ public class Tokenizer {
     if (input[e++] != '&' || input[e++] != '#') {
       return null;
     }
-    if (end - e <= 3) {
-      String charRef = new String(input, pos, Math.min(4, end - pos));
-      throw new TokenizerException("Illegal Unicode character reference '%s' %s: '%s'", charRef, paraphrase());
+    if (e == end) {
+      throw new TokenizerException("Illegal Unicode character reference '&#': %s", paraphrase());
     }
-    int len = 0;
-    int s = e;
-    char c;
     int radix = 10;
     if (input[e] == 'x') { // hex
       radix = 16;
-      s++;
       e++; // consume 'x'
-      while (e < end) {
-        c = input[e++];
-        if (!('0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z')) {
-          if (c != ';' || len == 0) {
-            return null;
-          }
-          break;
-        }
-        len++;
-      }
-    } else {
-      while (e < end) {
-        c = input[e++];
-        if (!('0' <= c && c <= '9')) {
-          if (c != ';' || len == 0) {
-            return null;
-          }
-          break;
-        }
-        len++;
-      }
+    }
+    int s = e;
+    while (e < end && Character.digit(input[e], radix) >= 0 && input[e] < 0x80) {
+      e++;
+    }
+    int len = e - s;
+    if (len == 0 || e == end || input[e] != ';') {
+      throw new TokenizerException("Illegal Unicode character reference '%s': %s",
+                                   new String(input, pos, Math.min(e + 1, end) - pos),
+                                   paraphrase());
     }
     String tmp = new String(input, s, len);
-    BigInteger charRef;
-    try {
-      charRef = new BigInteger(tmp, radix);
-    } catch (NumberFormatException e1) {
-      //			if (cond) {
-      //				return null;
-      //			}
-      throw new TokenizerException("Illegal Unicode character reference '%s' %s: '%s'", tmp, paraphrase());
-    }
+    BigInteger charRef = new BigInteger(tmp, radix);
     if (charRef.compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) > 0 || !XMLChar.isChar(charRef.intValue())) {
       //			if (cond) {
       //				return null;

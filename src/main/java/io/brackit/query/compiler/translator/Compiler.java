@@ -47,7 +47,6 @@ import io.brackit.query.operator.*;
 import io.brackit.query.update.*;
 import io.brackit.query.update.json.*;
 import io.brackit.query.util.Cmp;
-import io.brackit.query.util.Whitespace;
 import io.brackit.query.util.aggregator.Aggregate;
 import io.brackit.query.util.sort.Ordering;
 import io.brackit.query.QueryException;
@@ -193,7 +192,7 @@ public class Compiler implements Translator {
       case XQ.FlowrExpr -> flowrExpr(node);
       case XQ.QuantifiedExpr -> quantifiedExpr(node);
       case XQ.EnclosedExpr, XQ.ParenthesizedExpr, XQ.SequenceExpr -> sequenceExpr(node);
-      case XQ.Str -> new Str(Whitespace.normalizeXML11(node.getStringValue()));
+      case XQ.Str -> new Str(node.getStringValue());
       case XQ.Null -> new Null();
       case XQ.Int, XQ.Dbl, XQ.Dec, XQ.QNm, XQ.AnyURI, XQ.Bool -> (Atomic) node.getValue();
       case XQ.VariableRef -> variableRefExpr(node);
