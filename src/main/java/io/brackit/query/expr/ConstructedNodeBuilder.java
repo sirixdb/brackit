@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
+import io.brackit.query.module.Namespaces;
 import io.brackit.query.module.StaticContext;
 import io.brackit.query.util.Whitespace;
 import io.brackit.query.ErrorCode;
@@ -205,23 +206,7 @@ public abstract class ConstructedNodeBuilder {
     if (nameType.instanceOf(Type.QNM)) {
       return (QNm) name;
     } else if (nameType.instanceOf(Type.STR) || nameType.instanceOf(Type.UNA)) {
-      QNm qnm = new QNm(atomicName.stringValue());
-      if (qnm.getPrefix() != null && !qnm.getPrefix().isEmpty()) {
-        String uri = ctx.getNamespaces().resolve(qnm.getPrefix());
-        if (uri == null) {
-          throw new QueryException(ErrorCode.ERR_UNKNOWN_NS_PREFIX_IN_COMP_CONSTR,
-                                   "Statically unkown namespace prefix in computed element constructor: '%s'",
-                                   qnm.getPrefix());
-        }
-        return new QNm(uri, null, qnm.getLocalName());
-      } else {
-        String uri = ctx.getNamespaces().getDefaultElementNamespace();
-        if (uri == null || uri.isEmpty()) {
-          return qnm;
-        } else {
-          return new QNm(uri, null, qnm.getLocalName());
-        }
-      }
+      return expandName(ctx, atomicName.stringValue(), ctx.getNamespaces().getDefaultElementNamespace());
     } else {
       throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE);
     }
@@ -235,29 +220,54 @@ public abstract class ConstructedNodeBuilder {
     Atomic atomicName = name.atomize();
     Type nameType = atomicName.type();
 
+    final QNm qnm;
     if (nameType.instanceOf(Type.QNM)) {
-      return (QNm) name;
+      qnm = (QNm) name;
     } else if (nameType.instanceOf(Type.STR) || nameType.instanceOf(Type.UNA)) {
-      QNm qnm = new QNm(atomicName.stringValue());
-      if (!qnm.getPrefix().isEmpty()) {
-        String uri = ctx.getNamespaces().resolve(qnm.getPrefix());
-        if (uri == null) {
-          throw new QueryException(ErrorCode.ERR_UNKNOWN_NS_PREFIX_IN_COMP_CONSTR,
-                                   "Statically unkown namespace prefix in computed element constructor: '%s'",
-                                   qnm.getPrefix());
-        }
-        return new QNm(uri, null, qnm.getLocalName());
-      } else {
-        String uri = ctx.getNamespaces().getDefaultElementNamespace();
-        if (uri == null || uri.isEmpty()) {
-          return qnm;
-        } else {
-          return new QNm(uri, null, qnm.getLocalName());
-        }
-      }
+      qnm = expandName(ctx, atomicName.stringValue(), null);
     } else {
       throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE);
     }
+    if (!isAttributeName(qnm)) {
+      throw new QueryException(ErrorCode.ERR_ILLEGAL_NAME_OF_CONSTRUCTED_ATTRIBUTE,
+                               "Illegal name of an attribute: '%s' in namespace '%s'",
+                               qnm,
+                               qnm.getNamespaceURI());
+    }
+    return qnm;
+  }
+
+  /** The expanded name for a string, which keeps its prefix. */
+  private static QNm expandName(StaticContext ctx, String string, String defaultNamespace) {
+    final String lexical = Whitespace.collapse(Whitespace.normalizeXML11(string));
+    if (!XMLChar.isQName(lexical)) {
+      throw new QueryException(ErrorCode.ERR_UNKNOWN_NS_PREFIX_IN_COMP_CONSTR, "Illegal QName: '%s'", lexical);
+    }
+    final int colon = lexical.indexOf(':');
+    if (colon < 0) {
+      return new QNm(defaultNamespace, null, lexical);
+    }
+    final String prefix = lexical.substring(0, colon);
+    final String uri = ctx.getNamespaces().resolve(prefix);
+    if (uri == null) {
+      throw new QueryException(ErrorCode.ERR_UNKNOWN_NS_PREFIX_IN_COMP_CONSTR,
+                               "Statically unknown namespace prefix in a computed name: '%s'",
+                               prefix);
+    }
+    return new QNm(uri, prefix, lexical.substring(colon + 1));
+  }
+
+  /** XQDY0044: an attribute is not a namespace declaration, and xml is bound to its own namespace only. */
+  protected static boolean isAttributeName(QNm name) {
+    final String prefix = name.getPrefix();
+    final String uri = name.getNamespaceURI();
+    if (prefix.equals(Namespaces.XMLNS_PREFIX) || uri.equals(Namespaces.XMLNS_NSURI)) {
+      return false;
+    }
+    if (prefix.isEmpty() && uri.isEmpty()) {
+      return !name.getLocalName().equals(Namespaces.XMLNS_PREFIX);
+    }
+    return prefix.equals(Namespaces.XML_PREFIX) == uri.equals(Namespaces.XML_NSURI);
   }
 
   protected QNm buildPITarget(Item item) {

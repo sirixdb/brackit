@@ -1,0 +1,128 @@
+/*
+ * [New BSD License]
+ * Copyright (c) 2011-2012, Brackit Project Team <info@brackit.org>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the Brackit Project Team nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package io.brackit.query.expr;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import io.brackit.query.BrackitQueryContext;
+import io.brackit.query.Query;
+import io.brackit.query.QueryException;
+import io.brackit.query.jdm.XMLChar;
+
+/** XQuery 3.1 §3.9.3.1, §3.9.3.2: the names of computed elements and attributes, which rename uses, too. */
+public class ComputedNameTest {
+  private static String run(String query) {
+    StringWriter out = new StringWriter();
+    try {
+      new Query(query).serialize(new BrackitQueryContext(), new PrintWriter(out, true));
+      return out.toString();
+    } catch (QueryException e) {
+      return e.getCode().toString();
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "element {'p:x'} {} | <p:x xmlns:p=\"u1\"/>",
+      "element {' p:x '} {} | <p:x xmlns:p=\"u1\"/>", "namespace-uri(element {'p:x'} {}) | u1",
+      "local-name(element {'p:x'} {}) | x", "namespace-uri(attribute {'p:x'} {1}) | u1",
+      "<e>{attribute {'p:x'} {1}}</e> | <e xmlns:p=\"u1\" p:x=\"1\"/>", "<e>{attribute {' x '} {1}}</e> | <e x=\"1\"/>",
+      "<e>{attribute {'a.b-1'} {1}}</e> | <e a.b-1=\"1\"/>",
+      "count(<e>{attribute {'p:x'} {1}, attribute {'x'} {1}}</e>/@p:x) | 1",
+      "copy $d := <e a='1'/> modify rename node $d/@a as 'p:x' return $d | <e xmlns:p=\"u1\" xmlns=\"\" p:x=\"1\"/>",
+      "copy $d := <e a='1'/> modify rename node $d as 'p:x' return namespace-uri($d) | u1" })
+  public void aPrefixStandsForItsNamespace(String query, String expected) {
+    assertEquals(expected, run("declare namespace p = 'u1'; " + query), query);
+  }
+
+  /** The default namespace is the one of elements, not of attributes. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "namespace-uri(element {'x'} {}) | u", "namespace-uri(element x {}) | u",
+      "count(<e>{attribute {'x'} {1}}</e>/@x) | 1", "count(<e>{attribute x {1}}</e>/@x) | 1",
+      "concat('-', namespace-uri(attribute {'x'} {1})) | -", "concat('-', namespace-uri(attribute x {1})) | -",
+      "copy $d := <e a='1'/> modify rename node $d/@a as 'x' return count($d/@x) | 1",
+      "copy $d := <e a='1'/> modify rename node $d as 'x' return namespace-uri($d) | u" })
+  public void onlyElementsHaveTheDefaultNamespace(String query, String expected) {
+    assertEquals(expected, run("declare default element namespace 'u'; " + query), query);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "", " ", "a b", ":a", "a:", "a:b:c", "1x", "-a", ".a", "q:x", "xmlns:p" })
+  public void whatIsNoNameIsRefused(String name) {
+    assertEquals("err:XQDY0074", run("element {'" + name + "'} {}"));
+    assertEquals("err:XQDY0074", run("<e>{attribute {'" + name + "'} {1}}</e>"));
+    assertEquals("err:XQDY0074", run("copy $d := <e a='1'/> modify rename node $d/@a as '" + name + "' return $d"));
+    assertEquals("err:XQDY0074", run("copy $d := <e a='1'/> modify rename node $d as '" + name + "' return $d"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "{'xmlns'}", "{QName('http://www.w3.org/2000/xmlns/', 'x')}",
+      "{QName('http://www.w3.org/2000/xmlns/', 'p:x')}", "{QName('u', 'xmlns:x')}", "{QName('u', 'xml:x')}",
+      "{QName('http://www.w3.org/XML/1998/namespace', 'x')}",
+      "{QName('http://www.w3.org/XML/1998/namespace', 'p:x')}" })
+  public void anAttributeIsNoNamespaceDeclaration(String name) {
+    assertEquals("err:XQDY0044", run("<e>{attribute " + name + " {1}}</e>"));
+    String newName = name.substring(1, name.length() - 1);
+    assertEquals("err:XQDY0044", run("copy $d := <e a='1'/> modify rename node $d/@a as " + newName + " return $d"));
+  }
+
+  @Test
+  public void namesOfAttributes() {
+    assertEquals("err:XQDY0044", run("<e>{attribute xmlns {1}}</e>"));
+    assertEquals("1", run("if (true()) then 1 else attribute xmlns {1}"));
+    assertEquals("<e xml:lang=\"de\"/>", run("<e>{attribute {'xml:lang'} {'de'}}</e>"));
+    assertEquals("<e xml:lang=\"de\"/>", run("<e>{attribute xml:lang {'de'}}</e>"));
+    assertEquals("<xmlns/>", run("element {'xmlns'} {}"));
+    assertEquals("err:XPTY0004", run("<e>{attribute {1} {1}}</e>"));
+    assertEquals("err:XPTY0004", run("element {1} {}"));
+  }
+
+  /** XML Names: a full stop is a character of a name, but not its first one. In a query it ends the name. */
+  @Test
+  public void namesWithFullStops() {
+    assertTrue(XMLChar.isQName("a.b"));
+    assertTrue(XMLChar.isQName("a."));
+    assertFalse(XMLChar.isQName(".a"));
+    assertFalse(XMLChar.isQName("a:b:c"));
+    assertFalse(XMLChar.isQName(":a"));
+    assertFalse(XMLChar.isQName("a:"));
+    assertFalse(XMLChar.isNCName("a.b"));
+    assertTrue(XMLChar.isQName("a.b:c.d"));
+    assertFalse(XMLChar.isQName("a:.d"));
+    assertEquals("a.b", run("local-name-from-QName(QName('u', 'p:a.b'))"));
+  }
+}

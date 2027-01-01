@@ -75,31 +75,34 @@ public class XMLChar {
     return new String(Character.toChars(c));
   }
 
+  /** Whether a value is a lexical QName, whose names may have a full stop. */
   public static boolean isQName(String s) {
     int pos = s.indexOf(':');
-    if (pos == -1) {
-      return isNCName(s);
-    } else if (pos > 0 && pos < s.length() - 1) {
-      return isNCName(s, 0, pos) && isNCName(s, pos + 1, s.length());
-    }
-    return false;
+    return pos == -1
+        ? isNCName(s, 0, s.length(), true)
+        : isNCName(s, 0, pos, true) && isNCName(s, pos + 1, s.length(), true);
   }
 
+  /** Whether a name can be written in a query, in which a full stop ends a name. */
   public static boolean isNCName(String s) {
     return isNCName(s, 0, s.length());
   }
 
   public static boolean isNCName(String s, int start, int end) {
+    return isNCName(s, start, end, false);
+  }
+
+  private static boolean isNCName(String s, int start, int end, boolean fullStops) {
     if (end <= start) {
       return false;
     }
     int c = s.codePointAt(start);
-    if (c == ':' || c == '.' || !isNameStartChar(c)) {
+    if (c == ':' || !isNameStartChar(c)) {
       return false;
     }
     for (int i = start + Character.charCount(c); i < end; i += Character.charCount(c)) {
       c = s.codePointAt(i);
-      if (c == ':' || c == '.' || !isNameChar(c)) {
+      if (c == ':' || c == '.' && !fullStops || !isNameChar(c)) {
         return false;
       }
     }

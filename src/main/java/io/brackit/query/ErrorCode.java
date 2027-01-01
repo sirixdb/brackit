@@ -716,7 +716,7 @@ public class ErrorCode {
    */
   public static final QNm ERR_ILLEGAL_NAME_OF_CONSTRUCTED_ATTRIBUTE = new QNm(Namespaces.ERR_NSURI,
                                                                               Namespaces.ERR_PREFIX,
-                                                                              "err:XQDY0044");
+                                                                              "XQDY0044");
 
   /**
    * err:XQDY0064

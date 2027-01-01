@@ -31,9 +31,7 @@ import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
 import io.brackit.query.atomic.Una;
 import io.brackit.query.module.StaticContext;
-import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryContext;
-import io.brackit.query.QueryException;
 import io.brackit.query.Tuple;
 import io.brackit.query.jdm.Expr;
 import io.brackit.query.jdm.Item;
@@ -48,6 +46,8 @@ public class AttributeExpr extends ConstructedNodeBuilder implements Expr {
   protected final Expr nameExpr;
   protected final Expr[] valueExpr;
   protected final boolean appendOnly;
+
+  /** The name that the query spells out, or null if it is computed or not allowed for an attribute. */
   protected final QNm name;
 
   public AttributeExpr(StaticContext sctx, Expr nameExpr, Expr[] valueExpr, boolean appendOnly) {
@@ -55,7 +55,7 @@ public class AttributeExpr extends ConstructedNodeBuilder implements Expr {
     this.nameExpr = nameExpr;
     this.valueExpr = valueExpr;
     this.appendOnly = appendOnly;
-    this.name = (QNm) (nameExpr instanceof QNm ? nameExpr : null);
+    this.name = nameExpr instanceof QNm qnm && isAttributeName(qnm) ? qnm : null;
   }
 
   @Override
@@ -68,29 +68,6 @@ public class AttributeExpr extends ConstructedNodeBuilder implements Expr {
     // See XQuery 3.0 3.8.3.2 Computed Attribute Constructors
     QNm name = this.name != null ? this.name : buildAttributeName(sctx, nameExpr.evaluateToItem(ctx, tuple));
 
-    if ("xmlns".equals(name.getPrefix())) {
-      throw new QueryException(ErrorCode.ERR_ILLEGAL_NAME_OF_CONSTRUCTED_ATTRIBUTE,
-                               "Attribute name prefix must not be \"xmlns\"");
-    }
-    if (name.getPrefix() == null && "xmlns".equals(name.getLocalName())) {
-      throw new QueryException(ErrorCode.ERR_ILLEGAL_NAME_OF_CONSTRUCTED_ATTRIBUTE,
-                               "Attribute name must not be \"xmlns\"");
-    }
-    if ("http://www.w3.org/2000/xmlns/".equals(name.getNamespaceURI())) {
-      throw new QueryException(ErrorCode.ERR_ILLEGAL_NAME_OF_CONSTRUCTED_ATTRIBUTE,
-                               "Attribute name namespace URI must not be \"http://www.w3.org/2000/xmlns/\"");
-    }
-    if ("xml".equals(name.getPrefix())) {
-      if (!"http://www.w3.org/XML/1998/namespace".equals(name.getNamespaceURI())) {
-        throw new QueryException(ErrorCode.ERR_ILLEGAL_NAME_OF_CONSTRUCTED_ATTRIBUTE,
-                                 "Namespace prefix \"xml\" must be bound to namespace URI other "
-                                     + "than \"http://www.w3.org/XML/1998/namespace\"");
-      }
-    } else if ("http://www.w3.org/XML/1998/namespace".equals(name.getNamespaceURI())) {
-      throw new QueryException(ErrorCode.ERR_ILLEGAL_NAME_OF_CONSTRUCTED_ATTRIBUTE,
-                               "Namespace prefix \"xml\" must be bound to namespace URI other "
-                                   + "than \"http://www.w3.org/XML/1998/namespace\"");
-    }
     String stringValue = "";
     for (Expr e : valueExpr) {
       Sequence content = e.evaluate(ctx, tuple);

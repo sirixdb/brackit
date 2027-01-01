@@ -1358,7 +1358,7 @@ public class ExprAnalyzer extends AbstractAnalyzer {
     AST nameExpr = expr.getChild(0);
     if (nameExpr.getType() == XQ.QNm) {
       QNm name = (QNm) nameExpr.getValue();
-      name = expand(name, DefaultNS.ELEMENT_OR_TYPE);
+      name = expand(name, DefaultNS.EMPTY);
       nameExpr.setValue(name);
     } else {
       expr(nameExpr);
