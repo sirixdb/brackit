@@ -514,6 +514,14 @@ public class Tokenizer {
   }
 
   protected EQNameToken laQName() {
+    return laQName(pos);
+  }
+
+  protected EQNameToken laQNameSkipWS() {
+    return laQName(pos + ws(pos));
+  }
+
+  private EQNameToken laQName(int pos) {
     return laQName(pos, false);
   }
 

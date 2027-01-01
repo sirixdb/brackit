@@ -31,7 +31,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.Random;
+import java.util.stream.Collectors;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -62,8 +65,42 @@ public class AggregateArgumentTest {
       "for $x in (1,2) let $s := (for $y in (1,2,2) where $y eq $x + 1 return $y) return fn:sum($s) | 4 0",
       "for $a in (1,2,3) let $b := (for $c in (2,3,3) where $c eq $a return $c) return fn:sum($b, 'none') | none 2 6",
       "for $a in (1,2,3) let $b := (for $c in (2,3,3) where $c eq $a return $c) return fn:sum($b) | 0 2 6",
-      "for $v in (1,2) let $g := 1 group by $g return ($v) | 1 2" })
+      "for $v in (1,2) let $g := 1 group by $g return ($v) | 1 2",
+      "for $a in (1,2,3) let $b := for $c in (2,3,3) where $c eq $a return $c return fn:sum($b, 'none') | none 2 6",
+      "for $a in (1,2,3) let $b := for $c in (2,3,3) where $c eq $a return $c return fn:max($b, 'u') | err:FOCH0002" })
   public void theSecondArgumentIsKept(String query, String expected) {
     assertEquals(expected, run(query), query);
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "for $v in (1,2) let $g := 1 let $e := () group by $g return fn:sum($e) | 0",
+      "for $v in (1,2) let $g := 1 let $e := () group by $g return fn:sum($e) + 1 | 1",
+      "for $v in (1,2) let $g := 1 let $e := () group by $g return (fn:count($e), fn:sum($e), fn:avg($e), fn:min($e)) | 0 0",
+      "for $a in (1,2,3) let $b := for $c in (2,3,3) where $c eq $a return $c return fn:sum($b) | 0 2 6",
+      "for $a in (1,2) let $b := for $c in (2,3) where $c eq $a return $c return fn:count(fn:avg($b)) | 0 1" })
+  public void theSumOfNoItemsIsZero(String query, String expected) {
+    assertEquals(expected, run(query), query);
+  }
+
+  /** An aggregate of a parenthesized variable is not computed together with the groups. */
+  @Test
+  public void aggregatesOfGroupsAreThoseOfTheirItems() {
+    Random random = new Random(17);
+    for (int i = 0; i < 500; i++) {
+      String outer = numbers(random);
+      String inner = numbers(random);
+      for (String clauses : new String[] { "for $a in " + outer + " let $b := for $c in " + inner
+          + " where $c eq $a return $c * 2", "for $a in " + outer
+              + " let $b := $a[?$$ gt 2] let $g := $a mod 3 group by $g" }) {
+        for (String function : new String[] { "count", "sum", "avg", "min", "max" }) {
+          String query = clauses + " return (fn:" + function + "(%s), ';')";
+          assertEquals(run(query.formatted("($b)")), run(query.formatted("$b")), query);
+        }
+      }
+    }
+  }
+
+  private static String numbers(Random random) {
+    return random.ints(random.nextInt(6), 1, 6).mapToObj(Integer::toString).collect(Collectors.joining(",", "(", ")"));
   }
 }

@@ -27,6 +27,8 @@
  */
 package io.brackit.query.util.aggregator;
 
+import io.brackit.query.atomic.Int32;
+
 /**
  * @author Sebastian Baechle
  */
@@ -46,7 +48,7 @@ public enum Aggregate {
   SUM {
     @Override
     public Aggregator aggregator() {
-      return new SumAvgAggregator(false, null);
+      return new SumAvgAggregator(false, Int32.ZERO); // F&O 3.1 §14.4.5
     }
   },
   AVG {

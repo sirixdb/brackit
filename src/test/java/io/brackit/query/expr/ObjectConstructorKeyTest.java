@@ -27,17 +27,32 @@
  */
 package io.brackit.query.expr;
 
-import java.util.concurrent.atomic.AtomicInteger;
-import io.brackit.query.atomic.Atomic;
-import java.util.Set;
-import java.util.Random;
-import java.util.LinkedHashSet;
-import java.util.ArrayList;
 import static java.util.stream.Collectors.joining;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
 import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.ErrorCode;
 import io.brackit.query.Query;
 import io.brackit.query.QueryException;
+import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.Int32;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
@@ -48,20 +63,6 @@ import io.brackit.query.jdm.json.Object;
 import io.brackit.query.jsonitem.array.DArray;
 import io.brackit.query.jsonitem.object.ArrayObject;
 import io.brackit.query.jsonitem.object.CompactObject;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
-
-import java.io.PrintWriter;
-import java.io.StringWriter;
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * The keys of a constructed object. JSONiq Extension to XQuery, "Object construction": the key of a pair is atomized

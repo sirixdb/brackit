@@ -27,23 +27,15 @@
  */
 package io.brackit.query.update.json;
 
-import java.util.Iterator;
-import java.util.concurrent.atomic.AtomicInteger;
-import io.brackit.query.atomic.Int32;
-import io.brackit.query.jdm.json.Object;
-import io.brackit.query.jsonitem.array.DArray;
-import io.brackit.query.jsonitem.array.DRArray;
-import io.brackit.query.update.UpdateList;
-import io.brackit.query.update.json.op.InsertIntoArrayOp;
-import io.brackit.query.update.json.op.ReplaceRecordValueOp;
-import io.brackit.query.update.op.UpdateOp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -53,9 +45,17 @@ import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
+import io.brackit.query.atomic.Int32;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.Sequence;
+import io.brackit.query.jdm.json.Object;
 import io.brackit.query.jsonitem.StoredObject;
+import io.brackit.query.jsonitem.array.DArray;
+import io.brackit.query.jsonitem.array.DRArray;
+import io.brackit.query.update.UpdateList;
+import io.brackit.query.update.json.op.InsertIntoArrayOp;
+import io.brackit.query.update.json.op.ReplaceRecordValueOp;
+import io.brackit.query.update.op.UpdateOp;
 
 /** An object of a store is read and updated like an object in memory. */
 public class StoredObjectTest {

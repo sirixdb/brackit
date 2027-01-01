@@ -471,3 +471,7 @@ tests = ["io.brackit.query.DeepNestingTest", "io.brackit.query.function.Function
 [[association]]
 class = "io.brackit.query.update.json.op.ContentOp"
 tests = ["io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.util.aggregator.Aggregate"
+tests = ["io.brackit.query.operator.AggregateArgumentTest"]

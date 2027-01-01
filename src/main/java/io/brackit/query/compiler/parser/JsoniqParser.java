@@ -2482,8 +2482,8 @@ public class JsoniqParser extends Tokenizer {
     // leading-lone-slash rule:
     // check if next token can form the start of
     // a relative path expression...
-    return laSkipWS("*") == null && laSkipWS("<") == null && laNCNameSkipWS() == null && laSkipWS("\"") == null
-        && laSkipWS("'") == null;
+    return laSkipWS("*") == null && laSkipWS("<") == null && laNCNameSkipWS() == null && laQNameSkipWS() == null
+        && laSkipWS("\"") == null && laSkipWS("'") == null;
   }
 
   private AST descendantOrSelfNode() {
