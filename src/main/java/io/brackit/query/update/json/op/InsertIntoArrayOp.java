@@ -1,15 +1,13 @@
 package io.brackit.query.update.json.op;
 
 import io.brackit.query.jdm.Sequence;
-import io.brackit.query.jdm.StructuredItem;
 import io.brackit.query.jdm.json.Array;
 import io.brackit.query.update.op.OpType;
-import io.brackit.query.update.op.UpdateOp;
 
 /**
  * @author Johannes Lichtenberger
  */
-public final class InsertIntoArrayOp implements UpdateOp {
+public final class InsertIntoArrayOp implements ArrayPositionOp {
 
   private final Array target;
 
@@ -24,7 +22,7 @@ public final class InsertIntoArrayOp implements UpdateOp {
   }
 
   @Override
-  public StructuredItem getTarget() {
+  public Array getTarget() {
     return target;
   }
 
@@ -35,6 +33,11 @@ public final class InsertIntoArrayOp implements UpdateOp {
     } else {
       target.insert(position, source);
     }
+  }
+
+  @Override
+  public int getPosition() {
+    return position;
   }
 
   @Override

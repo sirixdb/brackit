@@ -2,7 +2,11 @@ package io.brackit.query.update.json;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
+import java.util.Set;
 
 import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
@@ -248,5 +252,94 @@ public class JsonUpdateTest {
       """)
   public void insertAppendAndRenameChangeTheirTarget(String json, String update, String expected) {
     assertEquals(expected, updated(json, update));
+  }
+
+  /** The positions of all updates of one query are those of the array before the first update. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+      [1,2,3]     | (delete json $d[0], delete json $d[1])                                          | [3]
+      [1,2]       | (delete json $d[0], delete json $d[1])                                          | []
+      [1,2,3]     | (delete json $d[0], delete json $d[0])                                          | [2,3]
+      [1,2,3]     | (delete json $d[2], delete json $d[0], delete json $d[2])                       | [2]
+      [1,2,3,4]   | for $i in (0,1,3) return delete json $d[$i]                                     | [3]
+      [1,2,3]     | (insert json 9 into $d at position 0, delete json $d[0])                        | [9,2,3]
+      [1,2,3]     | (insert json 9 into $d at position 0, replace json value of $d[0] with 7)       | [9,7,2,3]
+      [1,2,3]     | (insert json 9 into $d at position 1, insert json 8 into $d at position 2)      | [1,9,2,8,3]
+      [1,2,3]     | (insert json 9 into $d at position 3, delete json $d[2], append json 8 into $d) | [1,2,9,8]
+      [1,2,3]     | (replace json value of $d[1] with 7, delete json $d[1], delete json $d[0])      | [3]
+      [[1,2],[3]] | (delete json $d[0][0], delete json $d[0], delete json $d[1][0])                 | [[]]
+      [[1,2],[3]] | (delete json $d[0][0], delete json $d[1][0], delete json $d[0][1])              | [[],[]]
+      """)
+  public void positionsReferToTheArrayBeforeTheUpdates(String json, String updates, String expected) {
+    assertEquals(expected, updated(json, updates));
+  }
+
+  /** JNUP0006 for two updates that give an object the same new key. */
+  @ParameterizedTest
+  @ValueSource(strings = { "insert json {\"x\":1,\"y\":1} into $d, insert json {\"z\":1,\"y\":2} into $d",
+      "insert json {\"y\":1} into $d, rename json $d.a as \"y\"" })
+  public void severalUpdatesMayNotCreateTheSameKey(String updates) {
+    assertRefused("JNUP0006", "{\"a\":1}", "(" + updates + ")");
+  }
+
+  /** Any set of updates of one array against a model that marks the entries of the original array. */
+  @Test
+  public void updatesOfOneArrayAgreeWithTheModel() {
+    Random random = new Random(20270103);
+    for (int run = 0; run < 300; run++) {
+      int length = 1 + random.nextInt(6);
+      List<String> entries = new ArrayList<>();
+      List<List<String>> before = new ArrayList<>();
+      for (int i = 0; i <= length; i++) {
+        entries.add(i < length ? String.valueOf(i) : null);
+        before.add(new ArrayList<>());
+      }
+      String json = entries.subList(0, length).toString();
+      Set<Integer> replaced = new HashSet<>();
+      Set<Integer> deleted = new HashSet<>();
+      List<String> updates = new ArrayList<>();
+      for (int i = 0, count = 1 + random.nextInt(6); i < count; i++) {
+        String value = String.valueOf(100 + i);
+        int position = random.nextInt(length);
+        switch (random.nextInt(3)) {
+          case 0 -> {
+            deleted.add(position);
+            updates.add("delete json $d[" + position + "]");
+          }
+          case 1 -> {
+            if (replaced.add(position)) {
+              entries.set(position, value);
+              updates.add("replace json value of $d[" + position + "] with " + value);
+            }
+          }
+          default -> {
+            position = random.nextInt(length + 1);
+            before.get(position).add(value);
+            updates.add("insert json " + value + " into $d at position " + position);
+          }
+        }
+      }
+      // The order of several insertions before the same entry is not defined, so that they are compared as a set.
+      StringBuilder expected = new StringBuilder();
+      for (int i = 0; i <= length; i++) {
+        expected.append(before.get(i).stream().sorted().toList());
+        expected.append(i < length && !deleted.contains(i) ? entries.get(i) : "-");
+      }
+      String actual = updated(json, "(" + String.join(", ", updates) + ", ())");
+      assertEquals(expected.toString(), grouped(actual, before, entries, deleted), json + " " + updates);
+    }
+  }
+
+  /** Writes the array like the model: the insertions before each original entry, sorted, and the entry. */
+  private static String grouped(String json, List<List<String>> before, List<String> entries, Set<Integer> deleted) {
+    List<String> rest = new ArrayList<>(List.of(json.substring(1, json.length() - 1).split(",")));
+    StringBuilder result = new StringBuilder();
+    for (int i = 0; i < entries.size(); i++) {
+      int count = Math.min(before.get(i).size(), rest.size());
+      result.append(rest.subList(0, count).stream().sorted().toList());
+      rest.subList(0, count).clear();
+      result.append(i < entries.size() - 1 && !deleted.contains(i) && !rest.isEmpty() ? rest.removeFirst() : "-");
+    }
+    return result + rest.stream().filter(entry -> !entry.isEmpty()).reduce("", String::concat);
   }
 }

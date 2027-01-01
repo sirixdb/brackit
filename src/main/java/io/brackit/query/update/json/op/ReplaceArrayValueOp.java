@@ -29,14 +29,12 @@ package io.brackit.query.update.json.op;
 
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Array;
-import io.brackit.query.jdm.json.JsonItem;
 import io.brackit.query.update.op.OpType;
-import io.brackit.query.update.op.UpdateOp;
 
 /**
  * @author Johannes Lichtenberger
  */
-public class ReplaceArrayValueOp implements UpdateOp {
+public class ReplaceArrayValueOp implements ArrayPositionOp {
   private final Array target;
 
   private final int index;
@@ -55,13 +53,18 @@ public class ReplaceArrayValueOp implements UpdateOp {
   }
 
   @Override
-  public JsonItem getTarget() {
+  public Array getTarget() {
     return target;
   }
 
   @Override
   public Object getTargetIdentity() {
     return new TargetIndexIdentity(target, index);
+  }
+
+  @Override
+  public int getPosition() {
+    return index;
   }
 
   @Override

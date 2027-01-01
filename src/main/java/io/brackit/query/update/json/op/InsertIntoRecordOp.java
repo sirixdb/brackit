@@ -2,7 +2,6 @@ package io.brackit.query.update.json.op;
 
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.Sequence;
-import io.brackit.query.jdm.StructuredItem;
 import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.update.op.OpType;
@@ -23,7 +22,7 @@ public final class InsertIntoRecordOp implements UpdateOp {
   }
 
   @Override
-  public StructuredItem getTarget() {
+  public Object getTarget() {
     return target;
   }
 
@@ -35,6 +34,10 @@ public final class InsertIntoRecordOp implements UpdateOp {
       final Sequence value = source.get((QNm) name);
       target.insert((QNm) name, value);
     });
+  }
+
+  Object getSource() {
+    return source;
   }
 
   @Override

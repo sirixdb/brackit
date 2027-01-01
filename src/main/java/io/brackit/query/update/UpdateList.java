@@ -27,6 +27,7 @@
  */
 package io.brackit.query.update;
 
+import io.brackit.query.update.json.op.PendingJsonUpdates;
 import io.brackit.query.update.op.OpType;
 import io.brackit.query.update.op.UpdateOp;
 import io.brackit.query.ErrorCode;
@@ -113,6 +114,8 @@ public final class UpdateList {
       }
     }
 
+    PendingJsonUpdates.checkNewKeys(ops);
+
     // Collect all target identities marked for deletion
     final Set<Object> deletedTargetIdentities = new HashSet<>();
     for (final UpdateOp op : ops) {
@@ -124,7 +127,7 @@ public final class UpdateList {
     final Map<Node<?>, Node<?>> textBoundaries = new HashMap<>();
 
     // Apply all updates, skipping property updates to deleted targets
-    for (final UpdateOp op : ops) {
+    for (final UpdateOp op : PendingJsonUpdates.resolvePositions(ops)) {
       // Skip property updates to nodes that will be deleted (same target identity)
       if (propertyUpdateOps.contains(op.getType()) && deletedTargetIdentities.contains(op.getTargetIdentity())) {
         if (log.isDebugEnabled()) {
