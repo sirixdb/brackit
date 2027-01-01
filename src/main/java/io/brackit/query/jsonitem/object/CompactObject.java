@@ -77,12 +77,20 @@ public final class CompactObject extends AbstractObject {
 
   @Override
   public Sequence value(IntNumeric i) {
-    return values[i.intValue()];
+    try {
+      return values[i.intValue()];
+    } catch (ArrayIndexOutOfBoundsException e) {
+      throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "Invalid field index: %s", i);
+    }
   }
 
   @Override
   public Sequence value(int i) {
-    return values[i];
+    try {
+      return values[i];
+    } catch (ArrayIndexOutOfBoundsException e) {
+      throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "Invalid field index: %s", i);
+    }
   }
 
   @Override
@@ -97,12 +105,20 @@ public final class CompactObject extends AbstractObject {
 
   @Override
   public QNm name(IntNumeric i) {
-    return fields[i.intValue()];
+    try {
+      return fields[i.intValue()];
+    } catch (ArrayIndexOutOfBoundsException e) {
+      throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "Invalid field index: %s", i);
+    }
   }
 
   @Override
   public QNm name(int i) {
-    return fields[i];
+    try {
+      return fields[i];
+    } catch (ArrayIndexOutOfBoundsException e) {
+      throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "Invalid field index: %s", i);
+    }
   }
 
   @Override

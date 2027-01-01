@@ -38,6 +38,7 @@ import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.jsonitem.array.DArray;
 import io.brackit.query.jsonitem.object.ArrayObject;
+import io.brackit.query.jsonitem.object.CompactObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -110,17 +111,25 @@ public class ObjectConstructorKeyTest {
 
   @Test
   public void aPositionWithoutAnEntryIsAnError() {
-    Object object = new ArrayObject(new QNm[] { new QNm("a") }, new Sequence[] { new Int32(1) });
+    QNm[] names = { new QNm("a") };
+    Sequence[] values = { new Int32(1) };
     Array slice = new DArray(List.of(new Int32(1), new Int32(2))).range(new Int32(1), new Int32(2));
     assertEquals(new Int32(2), slice.at(0));
     for (int position : new int[] { -1, 1 }) {
       Int32 index = new Int32(position);
-      for (Executable access : new Executable[] { () -> object.name(position), () -> object.name(index), () -> object
-                                                                                                                     .value(position),
-          () -> object.value(index), () -> slice.at(position), () -> slice.at(index) }) {
-        assertEquals(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, assertThrows(QueryException.class, access).getCode());
+      for (Object object : new Object[] { new ArrayObject(names, values), new CompactObject(names, values) }) {
+        assertRefused(() -> object.name(position));
+        assertRefused(() -> object.name(index));
+        assertRefused(() -> object.value(position));
+        assertRefused(() -> object.value(index));
       }
+      assertRefused(() -> slice.at(position));
+      assertRefused(() -> slice.at(index));
     }
+  }
+
+  private static void assertRefused(Executable access) {
+    assertEquals(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, assertThrows(QueryException.class, access).getCode());
   }
 
   @ParameterizedTest
