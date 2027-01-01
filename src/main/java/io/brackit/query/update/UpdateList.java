@@ -245,10 +245,17 @@ public final class UpdateList {
         return;
       text = next;
     }
+    StringBuilder joined = null;
     Node<?> next;
     while ((next = text.getNextSibling()) != null && next.getKind() == Kind.TEXT) {
-      text.setValue(new Una(text.getValue().stringValue() + next.getValue().stringValue()));
+      if (joined == null) {
+        joined = new StringBuilder(text.getValue().stringValue());
+      }
+      joined.append(next.getValue().stringValue());
       text.deleteNextSibling();
+    }
+    if (joined != null) {
+      text.setValue(new Una(joined.toString()));
     }
   }
 

@@ -138,7 +138,7 @@ tests = ["io.brackit.query.compiler.parser.CharacterReferenceTest", "io.brackit.
 
 [[association]]
 class = "io.brackit.query.update.UpdateList"
-tests = ["io.brackit.query.update.AttributeUpdateTest", "io.brackit.query.update.QuerySnapshotTest", "io.brackit.query.update.ReplaceDeletedNodeTest", "io.brackit.query.update.json.JsonUpdateTest"]
+tests = ["io.brackit.query.update.AttributeUpdateTest", "io.brackit.query.update.QuerySnapshotTest", "io.brackit.query.update.ReplaceDeletedNodeTest", "io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.expr.AdjacentTextsTest", "io.brackit.query.node.d2linked.D2TextNormalizationWorkTest"]
 
 
 # The characters, references and literals of a query are tested through whole queries.
@@ -238,7 +238,7 @@ tests = ["io.brackit.query.update.json.JsonUpdateTest"]
 
 [[association]]
 class = "io.brackit.query.expr.ConstructedNodeBuilder"
-tests = ["io.brackit.query.expr.AttributeContentTest", "io.brackit.query.expr.ComputedNameTest", "io.brackit.query.expr.DocumentConstructorTest", "io.brackit.query.expr.NodeContentTest", "io.brackit.query.update.ReplaceValueTest"]
+tests = ["io.brackit.query.expr.AttributeContentTest", "io.brackit.query.expr.ComputedNameTest", "io.brackit.query.expr.DocumentConstructorTest", "io.brackit.query.expr.NodeContentTest", "io.brackit.query.update.ReplaceValueTest", "io.brackit.query.expr.AdjacentTextsTest"]
 
 [[association]]
 class = "io.brackit.query.expr.AttributeExpr"

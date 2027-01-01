@@ -136,22 +136,48 @@ public abstract class ConstructedNodeBuilder {
     try (Iter s = source.iterate()) {
       Item next = s.next();
       while (next != null) {
-        if (next instanceof Node<?> node) {
-          addNodeContent(sink, parent, node);
+        if (!isText(next)) {
+          addNodeContent(sink, parent, (Node<?>) next);
           next = s.next();
-        } else {
-          final String value = contentText(next);
-          StringBuilder text = null;
-          while ((next = s.next()) != null && !(next instanceof Node<?>)) {
-            text = text == null ? new StringBuilder(value) : text;
-            text.append(' ').append(contentText(next));
+          continue;
+        }
+        // Adjacent texts are joined here, because a parent that joins them one by one copies the first ones each time.
+        final Item first = next;
+        final String value = textOf(first);
+        StringBuilder text = null;
+        boolean blank = !(first instanceof Node<?>);
+        while ((next = s.next()) != null && isText(next)) {
+          if (text == null) {
+            text = new StringBuilder(value);
           }
-          if (text != null || !value.isEmpty()) {
-            addText(ctx, sink, parent, text == null ? value : text.toString());
+          final boolean isNode = next instanceof Node<?>;
+          if (blank && !isNode) {
+            text.append(' ');
+          }
+          text.append(textOf(next));
+          blank = !isNode;
+        }
+        if (text != null) {
+          if (!text.isEmpty()) {
+            addText(ctx, sink, parent, text.toString());
+          }
+        } else if (!value.isEmpty()) {
+          if (first instanceof Node<?> node) {
+            sink.addNode(parent, node);
+          } else {
+            addText(ctx, sink, parent, value);
           }
         }
       }
     }
+  }
+
+  private static boolean isText(Item item) {
+    return !(item instanceof Node<?> node) || node.getKind() == Kind.TEXT;
+  }
+
+  private static String textOf(Item item) {
+    return item instanceof Node<?> node ? node.getValue().stringValue() : contentText(item);
   }
 
   private static <T> void addText(QueryContext ctx, ContentSink<T> sink, T parent, String value) {
