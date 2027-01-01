@@ -76,11 +76,26 @@ public final class QueryExecution {
   }
 
   public <T> T call(Supplier<T> operation) {
-    return ScopedValue.where(CURRENT, this).call(operation::get);
+    try {
+      return ScopedValue.where(CURRENT, this).call(operation::get);
+    } catch (StackOverflowError e) {
+      throw tooDeep(e);
+    }
   }
 
   public void run(Runnable operation) {
-    ScopedValue.where(CURRENT, this).run(operation);
+    try {
+      ScopedValue.where(CURRENT, this).run(operation);
+    } catch (StackOverflowError e) {
+      throw tooDeep(e);
+    }
+  }
+
+  /** The error of a query whose expressions, calls or values are nested deeper than the stack of the thread allows. */
+  public static QueryException tooDeep(StackOverflowError e) {
+    return new QueryException(e,
+                              ErrorCode.BIT_DYN_RT_STACK_OVERFLOW,
+                              "The query was aborted because it is nested or recurses too deeply");
   }
 
   Sequence bind(Sequence sequence) {

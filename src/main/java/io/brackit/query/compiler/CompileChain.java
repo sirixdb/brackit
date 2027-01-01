@@ -31,6 +31,7 @@ import java.util.Map;
 
 import io.brackit.query.Query;
 import io.brackit.query.QueryException;
+import io.brackit.query.QueryExecution;
 import io.brackit.query.atomic.AnyURI;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
@@ -166,6 +167,14 @@ public class CompileChain {
   }
 
   public Module compile(String query) throws QueryException {
+    try {
+      return compileModule(query);
+    } catch (StackOverflowError e) {
+      throw QueryExecution.tooDeep(e);
+    }
+  }
+
+  private Module compileModule(String query) throws QueryException {
     if (Query.DEBUG) {
       System.out.printf("Compiling:\n%s%n", query);
     }

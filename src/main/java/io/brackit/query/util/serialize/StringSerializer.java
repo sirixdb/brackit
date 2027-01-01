@@ -36,6 +36,7 @@ import io.brackit.query.atomic.Null;
 import io.brackit.query.atomic.Numeric;
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
+import io.brackit.query.QueryExecution;
 import io.brackit.query.jdm.Item;
 import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Kind;
@@ -92,6 +93,14 @@ public class StringSerializer implements Serializer {
     if (s == null) {
       return;
     }
+    try {
+      print(s);
+    } catch (StackOverflowError e) {
+      throw QueryExecution.tooDeep(e);
+    }
+  }
+
+  private void print(final Sequence s) throws QueryException {
 
     final SubtreePrinter printer = new SubtreePrinter(out);
 
