@@ -41,4 +41,20 @@ public class DurationComparisonTest {
     assertEquals("-P2D", run("min(" + durations + ")"));
     assertEquals("P1D", run("max(" + durations + ")"));
   }
+
+  /**
+   * F&O 3.1 §8.2.4 op:duration-equal: durations of all three types are compared by months and seconds. §14.2.2
+   * fn:index-of
+   * and §14.2.1 fn:distinct-values use {@code eq}.
+   */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "index-of((xs:duration('P1Y')), xs:yearMonthDuration('P12M')) | 1",
+      "index-of((xs:yearMonthDuration('P1M'), xs:yearMonthDuration('P12M')), xs:duration('P1Y')) | 2",
+      "index-of((xs:dayTimeDuration('P1D'), xs:duration('PT24H'), xs:duration('-P1D')), xs:dayTimeDuration('P1D')) | 1 2",
+      "index-of((xs:dayTimeDuration('PT0S'), xs:yearMonthDuration('-P0M')), xs:duration('P0D')) | 1 2",
+      "index-of((xs:yearMonthDuration('P1M'), xs:duration('P30D')), xs:dayTimeDuration('P30D')) | 2",
+      "index-of((xs:duration('P1Y'), 1, 'P1Y', xs:untypedAtomic('P1Y')), xs:yearMonthDuration('P1Y')) | 1" })
+  public void theTypeOfADurationDoesNotMatter(String query, String expected) {
+    assertEquals(expected, run(query), query);
+  }
 }

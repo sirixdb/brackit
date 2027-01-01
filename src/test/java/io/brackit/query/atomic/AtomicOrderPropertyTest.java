@@ -13,6 +13,7 @@ import io.brackit.query.util.Cmp;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Invariant: the comparison of any two values of one type agrees with the reference order of that
@@ -235,6 +236,36 @@ public class AtomicOrderPropertyTest {
       for (Atomic nan : new Atomic[] { new Dbl(Double.NaN), new Flt(Float.NaN) }) {
         assertEquals(AbstractNumeric.UNORDERED, nan.cmp(value));
         assertEquals(-AbstractNumeric.UNORDERED, value.cmp(nan));
+      }
+    }
+  }
+
+  /** F&O 3.1 §8.2.4: durations are equal by value, whatever their types are; the order has to agree with that. */
+  @Test
+  public void durationsOfDifferentTypes() {
+    List<AbstractDuration> durations = new ArrayList<>();
+    for (String months : new String[] { "P0M", "-P0M", "P1M", "-P1M", "P12M", "P1Y", "-P13M", "P1Y1M" }) {
+      durations.add(new YMD(months));
+      durations.add(new Dur(months));
+    }
+    for (String seconds : new String[] { "PT0S", "-PT0S", "PT0.5S", "-PT1S", "PT60S", "PT1M", "-PT90M", "P1D", "PT24H",
+        "-P40D", "P400D" }) {
+      durations.add(new DTD(seconds));
+      durations.add(new Dur(seconds));
+    }
+    durations.add(new Dur("P1M1D"));
+    durations.add(new Dur("-P1Y1D"));
+    for (AbstractDuration left : durations) {
+      for (AbstractDuration right : durations) {
+        int order = Integer.signum(left.atomicCmp(right));
+        assertEquals(left.eq(right), order == 0, left + " " + right);
+        assertEquals(left.eq(right), left.equals(right), left + " " + right);
+        assertEquals(-order, Integer.signum(right.atomicCmp(left)), left + " " + right);
+        for (AbstractDuration third : durations) {
+          if (order <= 0 && right.atomicCmp(third) <= 0) {
+            assertTrue(left.atomicCmp(third) <= 0, left + " " + right + " " + third);
+          }
+        }
       }
     }
   }

@@ -29,6 +29,7 @@ package io.brackit.query.atomic;
 
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
+import io.brackit.query.jdm.Type;
 
 /**
  * @author Sebastian Baechle
@@ -59,6 +60,45 @@ public abstract class AbstractDuration extends AbstractAtomic implements Duratio
                              "Cannot compare '%s with '%s'",
                              type(),
                              atomic.type());
+  }
+
+  @Override
+  public int atomicCmpInternal(Atomic atomic) {
+    AbstractDuration other = (AbstractDuration) atomic;
+    boolean negative = isNegative();
+    if (negative != other.isNegative()) {
+      return isZero() && other.isZero() ? 0 : negative ? -1 : 1;
+    }
+    int res = compareMagnitude(other);
+    return negative ? -res : res;
+  }
+
+  private int compareMagnitude(AbstractDuration other) {
+    if (getYears() != other.getYears()) {
+      return getYears() - other.getYears();
+    }
+    if (getMonths() != other.getMonths()) {
+      return getMonths() - other.getMonths();
+    }
+    if (getDays() != other.getDays()) {
+      return getDays() - other.getDays();
+    }
+    if (getHours() != other.getHours()) {
+      return getHours() - other.getHours();
+    }
+    if (getMinutes() != other.getMinutes()) {
+      return getMinutes() - other.getMinutes();
+    }
+    if (getMicros() != other.getMicros()) {
+      return getMicros() - other.getMicros();
+    }
+    return 0;
+  }
+
+  /** Durations of all three types can be equal (F&amp;O 3.1 §8.2.4), so they have one code. */
+  @Override
+  public final int atomicCode() {
+    return Type.DUR_CODE;
   }
 
   /** A duration of length zero has no sign: {@code -PT0S eq PT0S}. */

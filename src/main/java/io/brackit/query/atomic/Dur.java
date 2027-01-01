@@ -272,44 +272,6 @@ public class Dur extends AbstractDuration {
   }
 
   @Override
-  public int atomicCmpInternal(Atomic atomic) {
-    AbstractDuration other = (AbstractDuration) atomic;
-    boolean negative = isNegative();
-    if (negative != other.isNegative()) {
-      return isZero() && other.isZero() ? 0 : negative ? -1 : 1;
-    }
-    int res = compareMagnitude(other);
-    return negative ? -res : res;
-  }
-
-  private int compareMagnitude(AbstractDuration other) {
-    if (getYears() != other.getYears()) {
-      return getYears() - other.getYears();
-    }
-    if (getMonths() != other.getMonths()) {
-      return getMonths() - other.getMonths();
-    }
-    if (getDays() != other.getDays()) {
-      return getDays() - other.getDays();
-    }
-    if (getHours() != other.getHours()) {
-      return getHours() - other.getHours();
-    }
-    if (getMinutes() != other.getMinutes()) {
-      return getMinutes() - other.getMinutes();
-    }
-    if (getMicros() != other.getMicros()) {
-      return getMicros() - other.getMicros();
-    }
-    return 0;
-  }
-
-  @Override
-  public int atomicCode() {
-    return Type.DUR_CODE;
-  }
-
-  @Override
   protected boolean zeroMonthsWhenZero() {
     return true;
   }

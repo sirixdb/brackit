@@ -113,7 +113,9 @@ public class DTD extends AbstractDuration {
 
   @Override
   public int atomicCmpInternal(Atomic atomic) {
-    DTD other = (DTD) atomic;
+    if (!(atomic instanceof DTD other)) {
+      return super.atomicCmpInternal(atomic);
+    }
     int res = Long.compare(signedMinutes(), other.signedMinutes());
     return res != 0 ? res : Integer.compare(signedMicros(), other.signedMicros());
   }
@@ -129,11 +131,6 @@ public class DTD extends AbstractDuration {
 
   private int signedMicros() {
     return hours < 0 ? -micros : micros;
-  }
-
-  @Override
-  public int atomicCode() {
-    return Type.DTD_CODE;
   }
 
   @Override

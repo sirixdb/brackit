@@ -164,14 +164,11 @@ public class YMD extends AbstractDuration {
 
   @Override
   public int atomicCmpInternal(Atomic atomic) {
-    YMD other = (YMD) atomic;
+    if (!(atomic instanceof YMD other)) {
+      return super.atomicCmpInternal(atomic);
+    }
     return Long.compare(totalMonths(months < 0, years, (byte) (months & 0x7F)),
                         totalMonths(other.months < 0, other.years, (byte) (other.months & 0x7F)));
-  }
-
-  @Override
-  public int atomicCode() {
-    return Type.YMD_CODE;
   }
 
   public YMD add(YMD other) throws QueryException {
