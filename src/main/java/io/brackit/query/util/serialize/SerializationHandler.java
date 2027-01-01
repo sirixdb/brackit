@@ -154,7 +154,7 @@ public class SerializationHandler {
     } else if (s instanceof Item) {
       if (s instanceof Atomic) {
         if (s instanceof Numeric) {
-          out.write(s.toString());
+          out.write(StringSerializer.jsonNumber((Numeric) s));
         } else if (s instanceof Bool) {
           out.write(((Bool) s).booleanValue() ? "true" : "false");
         } else {

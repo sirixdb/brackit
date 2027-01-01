@@ -289,7 +289,7 @@ public final class TupleSerializer {
       }
       final String json = serializeToJson(seq, MAX_INLINE_CHARS);
       if (json == null) {
-        // Too large to copy — hold on to the item itself and write a reference to it.
+        // Too large to copy, or JSON has no text for it — hold on to the item itself and write a reference to it.
         dos.writeByte(TAG_REF);
         dos.writeInt(ctx.reference(seq));
         return;
@@ -339,7 +339,8 @@ public final class TupleSerializer {
   }
 
   /**
-   * Renders an item as JSON, or returns {@code null} once the rendering passes {@code maxChars} —
+   * Renders an item as JSON, or returns {@code null} if it holds INF or NaN, which JSON does not have, or once the
+   * rendering passes {@code maxChars} —
    * the signal to spill it by reference. Stopping early is what keeps the decision cheap: a
    * document-sized column costs {@code maxChars}, not its full text, and only on first sight.
    */
@@ -349,6 +350,11 @@ public final class TupleSerializer {
       serializeTo(ser, capped, seq);
     } catch (CappedWriter.LimitReached e) {
       return null;
+    } catch (QueryException e) {
+      if (ErrorCode.ERR_SERIALIZE_NUMBER_NOT_IN_JSON.equals(e.getCode())) {
+        return null;
+      }
+      throw e;
     }
     return capped.isOverLimit() ? null : capped.toString();
   }

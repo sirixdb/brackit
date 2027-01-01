@@ -552,6 +552,13 @@ public class ErrorCode {
                                                                 "FOTY0012");
 
   /**
+   * err:SERE0020 - a number that JSON cannot represent
+   */
+  public static final QNm ERR_SERIALIZE_NUMBER_NOT_IN_JSON = new QNm(Namespaces.ERR_NSURI,
+                                                                     Namespaces.ERR_PREFIX,
+                                                                     "SERE0020");
+
+  /**
    * err:SENR0001
    */
   public static final QNm ERR_SERIALIZE_ATTRIBUTE_OR_NAMESPACE_NODE = new QNm(Namespaces.ERR_NSURI,

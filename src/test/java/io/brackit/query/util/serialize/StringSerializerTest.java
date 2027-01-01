@@ -2,17 +2,27 @@ package io.brackit.query.util.serialize;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import io.brackit.query.util.io.IOUtils;
 import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
+import io.brackit.query.QueryException;
+import io.brackit.query.atomic.Dbl;
+import io.brackit.query.atomic.Int32;
 import io.brackit.query.function.json.JSONParser;
+import io.brackit.query.jsonitem.array.DArray;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests of {@code org.brackit.xquery.util.StringSerializer}.
@@ -124,4 +134,54 @@ public class StringSerializerTest {
     return Files.readString(Path.of("src/test/resources/json/formatted-" + format + ".json"), UTF_8);
   }
 
+  /** Serialization 3.1 §9: a number that JSON does not have is an error, SERE0020, wherever it stands. */
+  @ParameterizedTest
+  @ValueSource(strings = { "[%]", "{\"a\":%}", "[1,[{\"a\":%}]]", "[(1,%)]", "{\"a\":(1,%)}", "(1,[%])" })
+  public void aNumberThatJsonDoesNotHaveIsAnError(String query) {
+    for (String number : new String[] { "xs:double('INF')", "xs:double('-INF')", "xs:double('NaN')", "xs:float('INF')",
+        "xs:float('-INF')", "xs:float('NaN')" }) {
+      for (boolean format : new boolean[] { false, true }) {
+        QueryException e = assertThrows(QueryException.class, () -> print(query.replace("%", number), format), number);
+        assertEquals("SERE0020", e.getCode().getLocalName(), number);
+      }
+      QueryException e = assertThrows(QueryException.class,
+                                      () -> print("bit:serialize(" + query.replace("%", number) + ")", false),
+                                      number);
+      assertEquals("SERE0020", e.getCode().getLocalName(), number);
+    }
+  }
+
+  /** Outside of arrays and objects the text of the number is written, as by the adaptive method. */
+  @Test
+  public void numbersOutsideOfJsonAreText() {
+    assertEquals("INF -INF NaN<a>INF</a>",
+                 print("xs:double('INF'), xs:float('-INF'), xs:double('NaN'), <a>{xs:double('INF')}</a>", false));
+    assertEquals("[\"INF\",\"NaN\"]", print("['INF', xs:untypedAtomic('NaN')]", false));
+  }
+
+  @Test
+  public void everyOtherNumberIsWritten() {
+    assertEquals("[0,-1,9,1.5,-0,0.5,100000,1.0E20,1.0E-10,3.4028235E38,99999999999999999999]",
+                 print("[0,-1,9,1.5,-0e0,0.5e0,1e5,1e20,1e-10,xs:float('3.4028235E38'),99999999999999999999]", false));
+  }
+
+  @Test
+  public void theHandlerOfBlocksWritesNoOtherNumbers() {
+    StringWriter out = new StringWriter();
+    SerializationHandler handler = new SerializationHandler(new PrintWriter(out));
+    handler.item(new DArray(List.of(new Int32(1), new Dbl(1.5))));
+    handler.end();
+    assertEquals("[1,1.5]", out.toString());
+    QueryException e = assertThrows(QueryException.class, () -> handler.item(new DArray(List.of(Dbl.NaN))));
+    assertEquals("SERE0020", e.getCode().getLocalName());
+  }
+
+  private static String print(String query, boolean format) {
+    StringWriter out = new StringWriter();
+    try (StringSerializer serializer = new StringSerializer(new PrintWriter(out))) {
+      serializer.setFormat(format);
+      serializer.serialize(new Query(query).execute(new BrackitQueryContext()));
+    }
+    return out.toString();
+  }
 }

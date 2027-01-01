@@ -27,6 +27,7 @@
  */
 package io.brackit.query.util.sort;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -39,6 +40,13 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import io.brackit.query.node.d2linked.AttributeD2Node;
+import io.brackit.query.atomic.QNm;
+import io.brackit.query.atomic.Flt;
+import io.brackit.query.atomic.Dbl;
+import io.brackit.query.atomic.Atomic;
+import io.brackit.query.QueryException;
+import io.brackit.query.ErrorCode;
 import io.brackit.query.Tuple;
 import io.brackit.query.atomic.Int64;
 import io.brackit.query.atomic.Str;
@@ -104,6 +112,28 @@ final class TupleSerializerSpillContextTest {
     final ByteArrayOutputStream out = new ByteArrayOutputStream();
     TupleSerializer.write(out, new TupleImpl(new Sequence[] { big }));
     assertTrue(out.size() > 64 * 1024, "no session means no references, so the column is written out in full");
+  }
+
+  /** JSON has no text for INF and NaN, but a sort and a grouping have to carry them. */
+  @Test
+  void numbersThatJsonDoesNotHaveSurvive() throws IOException {
+    for (Atomic number : new Atomic[] { Dbl.PINF, Dbl.NINF, Dbl.NaN, Flt.NaN }) {
+      final Sequence column = new DArray(List.of(new Int64(1), number));
+      final SpillContext ctx = new SpillContext();
+      final byte[] bytes = write(new TupleImpl(new Sequence[] { column, new Str("next") }), ctx);
+
+      final Tuple back = TupleSerializer.read(new ByteArrayInputStream(bytes), ctx);
+      assertEquals(number, ((Array) back.get(0)).at(1));
+      assertEquals("next", ((Str) back.get(1)).stringValue());
+    }
+  }
+
+  @Test
+  void aColumnThatCannotBeWrittenIsStillAnError() {
+    final Sequence attribute = new DArray(List.of(new AttributeD2Node(new QNm("a"), new Str("b"))));
+    final QueryException e = assertThrows(QueryException.class,
+                                          () -> write(new TupleImpl(new Sequence[] { attribute }), new SpillContext()));
+    assertEquals(ErrorCode.ERR_SERIALIZE_ATTRIBUTE_OR_NAMESPACE_NODE, e.getCode());
   }
 
   private static byte[] write(Tuple tuple, SpillContext ctx) throws IOException {

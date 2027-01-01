@@ -198,7 +198,7 @@ public class StringSerializer implements Serializer {
     } else if (sequence instanceof Item) {
       if (sequence instanceof Atomic) {
         if (sequence instanceof Numeric) {
-          out.write(sequence.toString());
+          out.write(jsonNumber((Numeric) sequence));
         } else if (((Atomic) sequence).type() == Type.BOOL) {
           out.write(sequence.booleanValue() ? "true" : "false");
         } else if (((Atomic) sequence).type() == Type.NULL) {
@@ -348,6 +348,16 @@ public class StringSerializer implements Serializer {
       out.write(value, plainFrom, length - plainFrom);
     }
     out.write('"');
+  }
+
+  /** The text of a number, or SERE0020: JSON has neither infinity nor NaN (Serialization 3.1 §9). */
+  static String jsonNumber(final Numeric number) {
+    final String text = number.stringValue();
+    // INF, -INF and NaN are the only ones that do not end with a digit
+    if (text.charAt(text.length() - 1) > '9') {
+      throw new QueryException(ErrorCode.ERR_SERIALIZE_NUMBER_NOT_IN_JSON, "JSON has no number %s", text);
+    }
+    return text;
   }
 
   private static String[] controlEscapes() {
