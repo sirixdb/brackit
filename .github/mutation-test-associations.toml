@@ -148,7 +148,7 @@ tests = ["io.brackit.query.compiler.parser.CharacterReferenceTest", "io.brackit.
 
 [[association]]
 class = "io.brackit.query.compiler.parser.JsoniqParser"
-tests = ["io.brackit.query.compiler.optimizer.WindowClauseTest", "io.brackit.query.compiler.parser.CharacterReferenceTest", "io.brackit.query.compiler.parser.IncompleteQueryTest", "io.brackit.query.compiler.parser.JsonLiteralTest", "io.brackit.query.compiler.parser.SupplementaryCharacterTest", "io.brackit.query.expr.ComputedNameTest", "io.brackit.query.function.FunctionTypeTest"]
+tests = ["io.brackit.query.compiler.optimizer.WindowClauseTest", "io.brackit.query.compiler.parser.CharacterReferenceTest", "io.brackit.query.compiler.parser.IncompleteQueryTest", "io.brackit.query.compiler.parser.JsonLiteralTest", "io.brackit.query.compiler.parser.SupplementaryCharacterTest", "io.brackit.query.expr.ComputedNameTest", "io.brackit.query.function.FunctionTypeTest", "io.brackit.query.expr.AxesTest"]
 
 [[association]]
 class = "io.brackit.query.jdm.XMLChar"

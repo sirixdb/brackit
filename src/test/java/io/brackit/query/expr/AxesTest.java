@@ -1,0 +1,193 @@
+package io.brackit.query.expr;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+import org.junit.jupiter.api.Test;
+
+import io.brackit.query.BrackitQueryContext;
+import io.brackit.query.Query;
+import io.brackit.query.QueryContext;
+import io.brackit.query.atomic.QNm;
+import io.brackit.query.jdm.Axis;
+import io.brackit.query.jdm.Item;
+import io.brackit.query.jdm.Iter;
+import io.brackit.query.jdm.Kind;
+import io.brackit.query.jdm.Sequence;
+import io.brackit.query.jdm.Stream;
+import io.brackit.query.jdm.node.Node;
+
+/**
+ * XQuery 3.1 §3.3.2.1 (axes), §3.5.3 (node comparisons) and XDM 3.1 §2.4 (document order), compared with a list of all
+ * nodes in document order with their parents. The trees are documents with comments and processing instructions beside
+ * the root element, and elements without a document.
+ */
+public class AxesTest {
+  private static final int TREES = 60;
+
+  /** All nodes of a tree in document order; the parent is an index, -1 for the root. */
+  private record Model(List<Node<?>> nodes, List<Integer> parents) {
+    static Model of(Node<?> root) {
+      Model model = new Model(new ArrayList<>(), new ArrayList<>());
+      model.add(root, -1);
+      return model;
+    }
+
+    private void add(Node<?> node, int parent) {
+      int index = nodes.size();
+      nodes.add(node);
+      parents.add(parent);
+      try (Stream<? extends Node<?>> attributes = node.getAttributes()) {
+        for (Node<?> attribute; (attribute = attributes.next()) != null;) {
+          nodes.add(attribute);
+          parents.add(index);
+        }
+      }
+      for (Node<?> child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
+        add(child, index);
+      }
+    }
+
+    boolean isAttribute(int node) {
+      return nodes.get(node).getKind() == Kind.ATTRIBUTE;
+    }
+
+    boolean isAncestor(int ancestor, int node) {
+      int parent = parents.get(node);
+      return parent >= 0 && (parent == ancestor || isAncestor(ancestor, parent));
+    }
+
+    /** Whether the axis has the node, seen from the context node. */
+    boolean has(Axis axis, int context, int node) {
+      boolean siblings = !isAttribute(context) && !isAttribute(node) && parents.get(context) >= 0 && parents.get(
+                                                                                                                 context)
+                                                                                                            .equals(parents.get(node));
+      return switch (axis) {
+        case SELF -> node == context;
+        case PARENT -> node == parents.get(context);
+        case CHILD -> parents.get(node) == context && !isAttribute(node);
+        case ATTRIBUTE -> parents.get(node) == context && isAttribute(node);
+        case ANCESTOR -> isAncestor(node, context);
+        case ANCESTOR_OR_SELF -> node == context || isAncestor(node, context);
+        case DESCENDANT -> isAncestor(context, node) && !isAttribute(node);
+        case DESCENDANT_OR_SELF -> node == context || isAncestor(context, node) && !isAttribute(node);
+        case FOLLOWING -> node > context && !isAncestor(context, node) && !isAttribute(node);
+        case PRECEDING -> node < context && !isAncestor(node, context) && !isAttribute(node);
+        case FOLLOWING_SIBLING -> siblings && node > context;
+        case PRECEDING_SIBLING -> siblings && node < context;
+        default -> throw new IllegalArgumentException(axis.toString());
+      };
+    }
+
+    List<Integer> select(Predicate<Integer> condition) {
+      List<Integer> result = new ArrayList<>();
+      for (int i = 0; i < nodes.size(); i++) {
+        if (condition.test(i)) {
+          result.add(i);
+        }
+      }
+      return result;
+    }
+
+    int indexOf(Item node) {
+      for (int i = 0; i < nodes.size(); i++) {
+        if (nodes.get(i) == node) {
+          return i;
+        }
+      }
+      return -1;
+    }
+  }
+
+  private static final List<Accessor> ACCESSORS = List.of(Accessor.SELF,
+                                                          Accessor.PARENT,
+                                                          Accessor.CHILD,
+                                                          Accessor.ATTRIBUTE,
+                                                          Accessor.ANCESTOR,
+                                                          Accessor.ANCESTOR_OR_SELF,
+                                                          Accessor.DESCENDANT,
+                                                          Accessor.DESCENDANT_OR_SELF,
+                                                          Accessor.FOLLOWING,
+                                                          Accessor.PRECEDING,
+                                                          Accessor.FOLLOWING_SIBLING,
+                                                          Accessor.PRECEDING_SIBLING);
+
+  private static String content(Random random, int depth) {
+    StringBuilder content = new StringBuilder();
+    boolean text = false; // adjacent texts would become one
+    for (int i = random.nextInt(4); i > 0; i--) {
+      int kind = random.nextInt(depth > 0 ? 6 : 3);
+      if (kind == 0 && text) {
+        continue;
+      }
+      text = kind == 0;
+      content.append(switch (kind) {
+        case 0 -> "t";
+        case 1 -> "<!--c-->";
+        case 2 -> "<?p x?>";
+        default -> element(random, depth - 1);
+      });
+    }
+    return content.toString();
+  }
+
+  private static String element(Random random, int depth) {
+    String name = random.nextBoolean() ? "a" : "b";
+    String attributes = List.of("", " i='1'", " i='1' j='2'").get(random.nextInt(3));
+    return "<" + name + attributes + ">" + content(random, depth) + "</" + name + ">";
+  }
+
+  private static String beside(Random random) {
+    return List.of("", "<!--c-->,", "<?p x?>,", "<!--c-->,<?p x?>,").get(random.nextInt(4));
+  }
+
+  private static void forEachTree(Consumer<Model> check) {
+    Random random = new Random(3);
+    for (int i = 0; i < TREES; i++) {
+      String element = element(random, 3);
+      String query = i % 3 == 0 ? element : "document {" + beside(random) + element + "," + beside(random) + "()}";
+      check.accept(Model.of((Node<?>) new Query(query).evaluate(new BrackitQueryContext())));
+    }
+  }
+
+  private static List<Integer> answer(Model model, String query, int... variables) {
+    QueryContext ctx = new BrackitQueryContext();
+    ctx.bind(new QNm("x"), model.nodes().get(variables[0]));
+    if (variables.length > 1) {
+      ctx.bind(new QNm("y"), model.nodes().get(variables[1]));
+    }
+    String declarations = "declare variable $x external; " + (variables.length > 1
+        ? "declare variable $y external; "
+        : "");
+    List<Integer> result = new ArrayList<>();
+    Sequence sequence = new Query(declarations + query).evaluate(ctx);
+    if (sequence != null) {
+      try (Iter items = sequence.iterate()) {
+        for (Item item; (item = items.next()) != null;) {
+          result.add(model.indexOf(item));
+        }
+      }
+    }
+    return result;
+  }
+
+  @Test
+  public void theAbbreviatedParentStepFindsEveryKindOfParent() {
+    forEachTree(model -> {
+      for (int i = 0; i < model.nodes().size(); i++) {
+        int context = i;
+        List<Integer> parent = model.select(node -> model.has(Axis.PARENT, context, node));
+        assertEquals(parent, answer(model, "$x/..", context));
+        assertEquals(parent, answer(model, "$x/parent::node()", context));
+        List<Integer> parents = model.select(node -> !parent.isEmpty() && model.has(Axis.PARENT, parent.get(0), node));
+        assertEquals(parents, answer(model, "$x/../..", context));
+      }
+    });
+  }
+
+}

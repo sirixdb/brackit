@@ -2708,9 +2708,7 @@ public class JsoniqParser extends Tokenizer {
     }
     AST axisSpec = new AST(XQ.AxisSpec);
     axisSpec.addChild(new AST(XQ.PARENT));
-    AST nameTest = new AST(XQ.NameTest);
-    nameTest.addChild(new AST(XQ.Wildcard));
-    return new AST[] { axisSpec, nameTest };
+    return new AST[] { axisSpec, new AST(XQ.KindTestAnyKind) }; // XPath 3.1 §3.3.5: parent::node()
   }
 
   private AST nodeTest() throws TokenizerException {
