@@ -98,7 +98,7 @@ public class Dec extends AbstractNumeric implements DecNumeric {
 
   @Override
   public boolean booleanValue() throws QueryException {
-    return v.intValue() != 0;
+    return v.signum() != 0;
   }
 
   @Override

@@ -94,7 +94,7 @@ public class Int extends AbstractNumeric implements IntNumeric {
 
   @Override
   public boolean booleanValue() throws QueryException {
-    return (!v.equals(BigDecimal.ZERO));
+    return v.signum() != 0;
   }
 
   @Override
