@@ -137,10 +137,14 @@ public abstract class Accessor {
   public static final Accessor FOLLOWING = new Accessor(Axis.FOLLOWING) {
     @Override
     public Stream<? extends Node<?>> performStep(Node<?> node) {
-      final Node<?> n = node;
+      final boolean attribute = node.getKind() == Kind.ATTRIBUTE;
+      final Node<?> n = attribute ? node.getParent() : node;
+      if (n == null) {
+        return new EmptyStream<>();
+      }
 
       return new Stream<>() {
-        Stream<? extends Node<?>> s;
+        Stream<? extends Node<?>> s = attribute ? contentOf(n) : null;
         Node<?> anchor = n;
         Node<?> current = n;
 
@@ -182,6 +186,14 @@ public abstract class Accessor {
       };
     }
   };
+
+  /** The descendants of an element; they follow its attributes. */
+  private static Stream<? extends Node<?>> contentOf(Node<?> element) {
+    Stream<? extends Node<?>> subtree = element.getDescendantOrSelf();
+    subtree.next(); // the element itself
+    return subtree;
+  }
+
   public static final Accessor FOLLOWING_SIBLING = new Accessor(Axis.FOLLOWING_SIBLING) {
     @Override
     public Stream<? extends Node<?>> performStep(Node<?> node) {
@@ -210,21 +222,19 @@ public abstract class Accessor {
   public static final Accessor PRECEDING = new Accessor(Axis.PRECEDING) {
     @Override
     public Stream<? extends Node<?>> performStep(Node<?> node) {
-      final Node<?> n = node;
-
-      // Climb to the TOPMOST non-document ancestor: the root element of the tree containing
-      // the context node, whose subtree (in document order, minus ancestors) is scanned. The
-      // old climb keyed on isDocumentRoot() — which is simply parent==null and therefore TRUE
-      // for the parentless root ELEMENT of every constructed fragment — so it stopped one
-      // level short: preceding nodes outside the context's immediate parent subtree were
-      // invisible, and nodes directly under a constructed root got an empty axis.
-      Node<?> top = node;
-      Node<?> par = top.getParent();
-      while (par != null && par.getKind() != Kind.DOCUMENT) {
-        top = par;
-        par = par.getParent();
+      // the same nodes stand before an attribute as before its element, which is an ancestor
+      final Node<?> n = node.getKind() == Kind.ATTRIBUTE ? node.getParent() : node;
+      if (n == null) {
+        return new EmptyStream<>();
       }
-      if (top == node) {
+
+      // Scan the whole tree up to the context node, without its ancestors. The root is the document
+      // node if there is one: comments and processing instructions stand beside the root element.
+      Node<?> top = n;
+      for (Node<?> parent = top.getParent(); parent != null; parent = parent.getParent()) {
+        top = parent;
+      }
+      if (top == n) {
         return new EmptyStream<>(); // the context node is the tree root: nothing precedes it
       }
 
@@ -272,7 +282,7 @@ public abstract class Accessor {
       final Node<?> n = node;
       final Node<?> p = node.getParent();
 
-      if (p == null) {
+      if (p == null || n.getKind() == Kind.ATTRIBUTE) {
         return new EmptyStream<>();
       }
 

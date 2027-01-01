@@ -503,3 +503,7 @@ tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler
 [[association]]
 class = "io.brackit.query.expr.NodeCmpExpr"
 tests = ["io.brackit.query.expr.AxesTest"]
+
+[[association]]
+class = "io.brackit.query.expr.Accessor"
+tests = ["io.brackit.query.expr.AxesTest"]

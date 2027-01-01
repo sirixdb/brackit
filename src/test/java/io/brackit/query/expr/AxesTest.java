@@ -6,6 +6,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -16,6 +17,7 @@ import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
 import io.brackit.query.QueryContext;
 import io.brackit.query.atomic.QNm;
+import io.brackit.query.atomic.Str;
 import io.brackit.query.atomic.Str;
 import io.brackit.query.jdm.Axis;
 import io.brackit.query.jdm.Item;
@@ -222,5 +224,89 @@ public class AxesTest {
     assertEquals("true true true true true false", out.toString());
   }
 
-  //TESTS
+  @Test
+  public void documentOrderHoldsAfterUpdates() {
+    Random random = new Random(4);
+    for (int i = 0; i < TREES; i++) {
+      Node<?> root = (Node<?>) new Query(element(random, 2)).evaluate(new BrackitQueryContext());
+      for (int j = 0; j < 40; j++) {
+        List<Node<?>> nodes = Model.of(root).nodes();
+        Node<?> node = nodes.get(random.nextInt(nodes.size()));
+        boolean inner = node != root && node.getKind() != Kind.ATTRIBUTE;
+        QNm name = new QNm("n" + j);
+        switch (random.nextInt(6)) {
+          case 0, 1 -> {
+            if (inner) {
+              node.insertBefore(Kind.ELEMENT, name, null);
+            }
+          }
+          case 2, 3 -> {
+            if (inner) {
+              node.insertAfter(Kind.ELEMENT, name, null);
+            }
+          }
+          case 4 -> {
+            if (node.getKind() == Kind.ELEMENT) {
+              node.prepend(Kind.ELEMENT, name, null);
+              node.setAttribute(name, new Str("v"));
+            }
+          }
+          default -> {
+            if (node != root && random.nextInt(3) == 0) {
+              node.delete();
+            }
+          }
+        }
+      }
+      List<Node<?>> nodes = Model.of(root).nodes();
+      for (int j = 0; j < nodes.size(); j++) {
+        for (int k = 0; k < nodes.size(); k++) {
+          assertEquals(Integer.signum(j - k), Integer.signum(nodes.get(j).cmp(nodes.get(k))));
+        }
+      }
+    }
+  }
+
+  @Test
+  public void axesHaveTheNodesOfTheModel() {
+    forEachTree(model -> {
+      for (int i = 0; i < model.nodes().size(); i++) {
+        int context = i;
+        for (Accessor accessor : ACCESSORS) {
+          Axis axis = accessor.getAxis();
+          List<Integer> expected = model.select(node -> model.has(axis, context, node));
+          List<Integer> actual = new ArrayList<>();
+          try (Stream<? extends Node<?>> stream = accessor.performStep(model.nodes().get(context))) {
+            for (Node<?> node; (node = stream.next()) != null;) {
+              actual.add(model.indexOf(node));
+            }
+          }
+          assertEquals(expected, actual, axis + " of " + model.nodes().get(context));
+          assertEquals(expected,
+                       model.select(node -> axis.check(model.nodes().get(node), model.nodes().get(context))),
+                       "check of " + axis + " of " + model.nodes().get(context));
+        }
+      }
+    });
+  }
+
+  @Test
+  public void pathsCountReverseAxesBackwards() {
+    forEachTree(model -> {
+      for (int i = 0; i < model.nodes().size(); i++) {
+        int context = i;
+        for (Accessor accessor : ACCESSORS) {
+          Axis axis = accessor.getAxis();
+          String step = "$x/" + axis.name().toLowerCase(Locale.ROOT).replace('_', '-') + "::node()";
+          List<Integer> expected = model.select(node -> model.has(axis, context, node));
+          assertEquals(expected, answer(model, step, context), step);
+          int first = axis.isForward() ? 0 : expected.size() - 1;
+          assertEquals(expected.isEmpty() ? expected : List.of(expected.get(first)),
+                       answer(model, step + "[?1]", context),
+                       step + "[?1]");
+        }
+      }
+    });
+  }
+
 }
