@@ -123,7 +123,12 @@ public class JsoniqParser extends Tokenizer {
     } catch (InvalidURIException e) {
       throw new QueryException(e, ErrorCode.ERR_INVALID_URI_LITERAL, e.getMessage());
     } catch (Exception e) {
-      throw new QueryException(e, ErrorCode.ERR_PARSING_ERROR, e.getMessage());
+      // a missing operand comes up as a null that cannot be added to the tree
+      throw new QueryException(e,
+                               ErrorCode.ERR_PARSING_ERROR,
+                               e instanceof TokenizerException
+                                   ? e.getMessage()
+                                   : "Expected an expression, a name or a type: " + paraphrase());
     }
   }
 
