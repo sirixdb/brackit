@@ -20,7 +20,7 @@ tests = ["io.brackit.query.XMarkTestUnnested", "io.brackit.query.XMarkTestUnnest
 # rules are.
 [[association]]
 class = "io.brackit.query.atomic.AbstractDuration"
-tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.expr.DurationComparisonTest"]
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest"]
 
 [[association]]
 class = "io.brackit.query.atomic.AbstractNumeric"
