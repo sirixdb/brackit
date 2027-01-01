@@ -10,5 +10,5 @@
 - Repair: it returns the object, as for `position()`
 - Left: in Brackit, `$x[…]` is the lookup in an array and `$x[?…]` the filter, so that `[1, 2][last()]` has no focus
 - Why tests missed it: they used `last()` in filters
-- Regression test: `ContextOutsideOfAFocusTest`; 8 of 11 cases failed before the change, all pass after it
+- Regression test: `ContextOutsideOfAFocusTest`; 7 of 11 cases failed before the change, all pass after it
 - Lesson: test each function of the context without one ([Lessons](../LESSONS.md)).

@@ -1363,12 +1363,12 @@ public class JsoniqParser extends Tokenizer {
     if (la == null) {
       return null;
     }
-    if (laSymSkipWS(la, "sliding") != null) {
+    if (laSymSkipWS(la, "tumbling") != null) {
       consume(la);
       AST clause = tumblingWindowClause();
       return new AST[] { clause };
     }
-    if (laSymSkipWS(la, "tumbling") != null) {
+    if (laSymSkipWS(la, "sliding") != null) {
       consume(la);
       AST clause = slidingWindowClause();
       return new AST[] { clause };
@@ -1377,7 +1377,7 @@ public class JsoniqParser extends Tokenizer {
   }
 
   private AST tumblingWindowClause() throws TokenizerException {
-    Token la = laSymSkipWS("sliding");
+    Token la = laSymSkipWS("tumbling");
     if (la == null) {
       return null;
     }
@@ -1456,7 +1456,7 @@ public class JsoniqParser extends Tokenizer {
   }
 
   private AST slidingWindowClause() throws TokenizerException {
-    Token la = laSymSkipWS("tumbling");
+    Token la = laSymSkipWS("sliding");
     if (la == null) {
       return null;
     }

@@ -27,6 +27,8 @@
  */
 package io.brackit.query.compiler.optimizer.walker.topdown;
 
+import io.brackit.query.ErrorCode;
+import io.brackit.query.QueryException;
 import io.brackit.query.compiler.AST;
 import io.brackit.query.compiler.XQ;
 import io.brackit.query.compiler.optimizer.walker.Walker;
@@ -75,10 +77,10 @@ public final class TopDownPipeline extends Walker {
         }
       default:
         // Reached for accepted-but-unimplemented clauses (e.g. tumbling/sliding WINDOW, which
-        // the parser and analyzer pass through but no operator implements). A bare
-        // IllegalStateException gave users no clue what failed.
-        throw new IllegalStateException("FLWOR clause is not supported by this processor (no operator implementation): "
-            + XQ.NAMES[clause.getType()]);
+        // the parser and analyzer pass through but no operator implements).
+        throw new QueryException(ErrorCode.BIT_DYN_RT_NOT_IMPLEMENTED_YET_ERROR,
+                                 "FLWOR clause is not supported by this processor (no operator implementation): %s",
+                                 XQ.NAMES[clause.getType()]);
     }
   }
 
