@@ -9,6 +9,6 @@
   `null` are the easiest to meet, as they look like unquoted names.
 - Root cause: after the test for a string the constructor cast whatever was left to a QName.
 - Why tests missed it: all tests wrote the key as a string literal.
-- Regression test: `ObjectConstructorKeyTest`; 22 of 25 cases failed before the change, all pass after it
+- Regression test: `ObjectConstructorKeyTest`; 23 of 25 cases failed before the change, all pass after it
 - Lesson: a cast after a chain of type tests is an assumption about every other type; give the rest a branch of its
   own that converts it or names the error ([Lessons](../LESSONS.md)).

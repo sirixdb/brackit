@@ -82,7 +82,7 @@ public final class ProjectionExpr implements Expr {
         names[i] = (QNm) f;
         vals[i] = r.get((QNm) f);
       } else if (f instanceof IntNumeric) {
-        names[i] = r.name(i);
+        names[i] = r.name((IntNumeric) f);
         vals[i] = r.value((IntNumeric) f);
       } else if (f instanceof Atomic) {
         final QNm name = new QNm(((Atomic) f).asStr().toString());

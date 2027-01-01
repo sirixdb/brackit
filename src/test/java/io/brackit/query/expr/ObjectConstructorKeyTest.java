@@ -28,13 +28,25 @@
 package io.brackit.query.expr;
 
 import io.brackit.query.BrackitQueryContext;
+import io.brackit.query.ErrorCode;
 import io.brackit.query.Query;
 import io.brackit.query.QueryException;
+import io.brackit.query.atomic.Int32;
+import io.brackit.query.atomic.QNm;
+import io.brackit.query.jdm.Sequence;
+import io.brackit.query.jdm.json.Array;
+import io.brackit.query.jdm.json.Object;
+import io.brackit.query.jsonitem.array.DArray;
+import io.brackit.query.jsonitem.object.ArrayObject;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -75,6 +87,40 @@ public class ObjectConstructorKeyTest {
       """)
   public void anyAtomicItemIsAKey(String query, String expected) {
     assertEquals(expected, result(query));
+  }
+
+  /** A projection keeps the name of each field that it selects, by key or by position. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+      {"a":1,"b":2,"c":3}{2}     | {"c":3}
+      {"a":1,"b":2,"c":3}{2,0}   | {"c":3,"a":1}
+      {"a":1,"b":2,"c":3}{"c",1} | {"c":3,"b":2}
+      {"a":1,"b":2,"c":3}.(2)    | 3
+      """)
+  public void aFieldCanBeSelectedByPosition(String query, String expected) {
+    assertEquals(expected, result(query));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "{\"a\":1}{1}", "{\"a\":1}{-1}", "{\"a\":1}.(1)", "{\"a\":1}.(-1)" })
+  public void aPositionWithoutAFieldIsAnError(String query) {
+    assertEquals(ErrorCode.ERR_INVALID_ARGUMENT_TYPE,
+                 assertThrows(QueryException.class, () -> result(query)).getCode());
+  }
+
+  @Test
+  public void aPositionWithoutAnEntryIsAnError() {
+    Object object = new ArrayObject(new QNm[] { new QNm("a") }, new Sequence[] { new Int32(1) });
+    Array slice = new DArray(List.of(new Int32(1), new Int32(2))).range(new Int32(1), new Int32(2));
+    assertEquals(new Int32(2), slice.at(0));
+    for (int position : new int[] { -1, 1 }) {
+      Int32 index = new Int32(position);
+      for (Executable access : new Executable[] { () -> object.name(position), () -> object.name(index), () -> object
+                                                                                                                     .value(position),
+          () -> object.value(index), () -> slice.at(position), () -> slice.at(index) }) {
+        assertEquals(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, assertThrows(QueryException.class, access).getCode());
+      }
+    }
   }
 
   @ParameterizedTest
