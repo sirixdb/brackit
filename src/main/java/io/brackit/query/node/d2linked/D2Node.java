@@ -80,21 +80,23 @@ public abstract class D2Node extends AbstractNode<D2Node> {
 
   protected ParentD2Node parent;
 
-  protected final int[] division;
+  /** The position of a child or an attribute among its siblings. A root that has no children keeps its number here. */
+  protected int[] division;
 
   /** The next sibling. */
   protected D2Node sibling;
 
-  /** The sibling before this child. An attribute does not keep it. */
+  /**
+   * The sibling before this child. The first child keeps the last one, so that its parent need not. An attribute does
+   * not keep it.
+   */
   D2Node previous;
-
-  protected int localFragmentID;
 
   protected D2Node(ParentD2Node parent, int[] division) {
     this.parent = parent;
     this.division = division;
     if (parent == null) {
-      this.localFragmentID = localFragmentID();
+      setFragmentID(nextFragmentID());
     }
   }
 
@@ -116,7 +118,18 @@ public abstract class D2Node extends AbstractNode<D2Node> {
     return NODE_CLASS_ID;
   }
 
-  private int localFragmentID() {
+  /**
+   * Roots are in the order of their numbers. Only roots have one, so that the nodes below them need no memory for it.
+   */
+  void setFragmentID(int id) {
+    division = new int[] { id };
+  }
+
+  private int fragmentID() {
+    return this instanceof ParentD2Node node ? node.fragmentID : division[0];
+  }
+
+  private static int nextFragmentID() {
     int localFragmentID = ID_SEQUENCE.incrementAndGet();
     while (localFragmentID < 0) {
       if (ID_SEQUENCE.compareAndSet(localFragmentID, 1)) {
@@ -135,7 +148,7 @@ public abstract class D2Node extends AbstractNode<D2Node> {
     parent = null;
     sibling = null;
     previous = null;
-    localFragmentID = localFragmentID();
+    setFragmentID(nextFragmentID());
   }
 
   @Override
@@ -143,10 +156,10 @@ public abstract class D2Node extends AbstractNode<D2Node> {
     if (node == this) {
       return 0;
     }
-    int fragment = getRoot().localFragmentID;
-    int otherFragment = node.getRoot().localFragmentID;
-    if (fragment != otherFragment) {
-      return fragment < otherFragment ? -1 : 1;
+    D2Node root = getRoot();
+    D2Node otherRoot = node.getRoot();
+    if (root != otherRoot) {
+      return Integer.compare(root.fragmentID(), otherRoot.fragmentID());
     }
     D2Node c = null;
     D2Node cp = this;

@@ -10,8 +10,8 @@
   sibling before were searched from the first child on
 - Repair: a parent keeps its last child and a child the sibling before it. One method links two children, and every
   change goes through it
-- Cost: an element, a text and a comment take 8 bytes more (48, 48 and 32 before), an attribute takes none. 30,000
-  children take 2 ms instead of 7,300 ms
+- Cost: an element, a text and a comment took 8 bytes more, which [another repair](nodes-larger-by-a-link.md) took back.
+  30,000 children take 2 ms instead of 7,300 ms
 - Why tests missed it: no test built a node with more than a few hundred children
 - Regression test: `SiblingLinksTest` counts how often a link between siblings is read for 1,000 and 10,000 children;
   eight of its tests failed before the change and pass after it. Random updates are compared with a list

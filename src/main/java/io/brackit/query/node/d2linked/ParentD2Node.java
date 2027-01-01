@@ -46,8 +46,8 @@ import io.brackit.query.jdm.node.Node;
 abstract class ParentD2Node extends D2Node {
   protected D2Node firstChild;
 
-  /** Kept so that no append has to walk over the children that are there already. */
-  private D2Node lastChild;
+  /** The number of this node among the roots. */
+  int fragmentID;
 
   protected static class SiblingStream implements Stream<D2Node> {
     D2Node node;
@@ -187,6 +187,11 @@ abstract class ParentD2Node extends D2Node {
     super(parent, division);
   }
 
+  @Override
+  final void setFragmentID(int id) {
+    fragmentID = id;
+  }
+
   protected boolean hasAttribute(D2Node attribute) {
     return false;
   }
@@ -211,7 +216,7 @@ abstract class ParentD2Node extends D2Node {
   }
 
   D2Node previousSiblingOf(D2Node node) {
-    return node.previous;
+    return node == firstChild ? null : node.previous;
   }
 
   void deleteChild(D2Node node) throws DocumentException {
@@ -219,21 +224,38 @@ abstract class ParentD2Node extends D2Node {
       throw new DocumentException("The root element must not be deleted");
     }
 
-    link(node.previous, node.sibling);
+    unlink(node);
+  }
+
+  private void unlink(D2Node node) {
+    D2Node right = node.sibling;
+    if (node == firstChild) {
+      firstChild = right;
+    } else {
+      node.previous.sibling = right;
+    }
+    if (right != null) {
+      right.previous = node.previous;
+    } else if (firstChild != null) {
+      firstChild.previous = node.previous;
+    }
     node.detach();
   }
 
-  /** Makes two children neighbours. Without the one the other becomes the last or the first child. */
-  private void link(D2Node left, D2Node right) {
+  /** Puts a new child between two neighbours. One of them can be missing. */
+  private void link(D2Node left, D2Node child, D2Node right) {
+    child.sibling = right;
     if (left == null) {
-      firstChild = right;
+      child.previous = firstChild.previous;
+      firstChild = child;
     } else {
-      left.sibling = right;
+      child.previous = left;
+      left.sibling = child;
     }
     if (right == null) {
-      lastChild = left;
+      firstChild.previous = child;
     } else {
-      right.previous = left;
+      right.previous = child;
     }
   }
 
@@ -248,14 +270,15 @@ abstract class ParentD2Node extends D2Node {
     }
 
     if (firstChild == null) {
-      return firstChild = lastChild = buildChild(null, null, kind, name, value);
+      firstChild = buildChild(null, null, kind, name, value);
+      return firstChild.previous = firstChild;
     }
     D2Node ps = null;
     D2Node ns;
     if (sibling == null) {
       if (right) {
         // insert as last child
-        ps = lastChild;
+        ps = firstChild.previous;
         ns = null;
       } else {
         // insert as first child
@@ -269,7 +292,7 @@ abstract class ParentD2Node extends D2Node {
       } else {
         // insert before sibling
         ns = sibling;
-        ps = sibling.previous;
+        ps = previousSiblingOf(sibling);
       }
     }
 
@@ -293,8 +316,7 @@ abstract class ParentD2Node extends D2Node {
     int[] psd = ps != null ? ps.division : null;
     int[] nsd = ns != null ? ns.division : null;
     D2Node c = buildChild(psd, nsd, kind, name, value);
-    link(ps, c);
-    link(c, ns);
+    link(ps, c, ns);
     return c;
   }
 
@@ -304,9 +326,8 @@ abstract class ParentD2Node extends D2Node {
     }
 
     D2Node child = buildChild(sibling.division, kind, name, value);
-    link(sibling.previous, child);
-    link(child, sibling.sibling);
-    sibling.detach();
+    link(sibling, child, sibling.sibling);
+    unlink(sibling);
 
     return child;
   }
@@ -382,7 +403,7 @@ abstract class ParentD2Node extends D2Node {
 
   @Override
   public D2Node getLastChild() throws DocumentException {
-    return lastChild;
+    return firstChild == null ? null : firstChild.previous;
   }
 
   @Override

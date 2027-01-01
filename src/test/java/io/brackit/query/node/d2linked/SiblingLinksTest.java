@@ -40,10 +40,12 @@ import java.lang.classfile.Opcode;
 import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -53,6 +55,7 @@ import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
+import io.brackit.query.atomic.Una;
 import io.brackit.query.jdm.Kind;
 import io.brackit.query.jdm.Stream;
 
@@ -158,8 +161,8 @@ public class SiblingLinksTest {
   public void workPerChildIsConstant(Class<? extends IntConsumer> work) throws Exception {
     long small = reads(work, 1_000);
     long large = reads(work, 10_000);
-    assertTrue(small <= 6 * 1_000, work.getSimpleName() + " 1,000 children: " + small);
-    assertTrue(large <= 6 * 10_000, work.getSimpleName() + " 10,000 children: " + large);
+    assertTrue(small <= 7 * 1_000, work.getSimpleName() + " 1,000 children: " + small);
+    assertTrue(large <= 7 * 10_000, work.getSimpleName() + " 10,000 children: " + large);
   }
 
   /**
@@ -242,6 +245,63 @@ public class SiblingLinksTest {
     assertLinks(List.of(parent.getFirstChild()), parent);
     parent.setValue(new Str(""));
     assertLinks(List.of(), parent);
+  }
+
+  /**
+   * Each path reads the nodes, so that larger ones make navigation slower: no node is larger than without the links.
+   */
+  @Test
+  public void linksTakeNoMemory() {
+    Str value = new Str("v");
+    Una text = new Una("v");
+    D2Node parent = new ElementD2Node(NAME);
+    ElementD2Node element = (ElementD2Node) parent;
+    assertEquals(48, size(() -> new ElementD2Node(element, D2Node.FIRST, NAME)));
+    assertEquals(48, size(() -> new ElementD2Node(NAME)));
+    assertEquals(32, size(() -> new TextD2Node(element, D2Node.FIRST, text)));
+    assertEquals(32, size(() -> new CommentD2Node(element, D2Node.FIRST, value)));
+    assertEquals(40, size(() -> new PID2Node(element, D2Node.FIRST, NAME, value)));
+    assertEquals(40, size(() -> new AttributeD2Node(element, D2Node.FIRST, NAME, text)));
+  }
+
+  private static Object sink;
+
+  private static long size(Supplier<D2Node> constructor) {
+    var threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+    long least = Long.MAX_VALUE;
+    for (int i = 0; i < 20; i++) {
+      long before = threads.getCurrentThreadAllocatedBytes();
+      for (int j = 0; j < 1_000; j++) {
+        sink = constructor.get();
+      }
+      least = Math.min(least, threads.getCurrentThreadAllocatedBytes() - before);
+    }
+    return least / 1_000;
+  }
+
+  /** A root without children keeps its number where a child keeps its position. */
+  @Test
+  public void rootsAreInTheOrderOfTheirCreation() {
+    List<D2Node> roots = new ArrayList<>();
+    for (int i = 0; i < 3; i++) {
+      roots.add(new ElementD2Node(NAME));
+      roots.add(new TextD2Node(new Str("t")));
+      roots.add(new AttributeD2Node(NAME, new Str("a")));
+      roots.add(new CommentD2Node(new Str("c")));
+      roots.add(new PID2Node(NAME, new Str("p")));
+      roots.add(new DocumentD2Node((String) null));
+    }
+    D2Node parent = parent(1);
+    for (Kind kind : List.of(Kind.COMMENT, Kind.ELEMENT, Kind.TEXT)) {
+      D2Node child = parent.append(kind, NAME, new Str("x"));
+      child.delete();
+      roots.add(child);
+    }
+    for (int i = 0; i < roots.size(); i++) {
+      for (int j = 0; j < roots.size(); j++) {
+        assertEquals(Integer.signum(i - j), Integer.signum(roots.get(i).cmp(roots.get(j))), i + " " + j);
+      }
+    }
   }
 
   private static void assertDetached(D2Node node) {
