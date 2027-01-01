@@ -115,7 +115,7 @@ public final class Functions {
                         new Signature(new SequenceType(AnyItemType.ANY, Cardinality.Zero))));
     predefine(new Error(new QNm(Namespaces.FN_NSURI, Namespaces.FN_PREFIX, "error"),
                         new Signature(new SequenceType(AnyItemType.ANY, Cardinality.Zero),
-                                      new SequenceType(AtomicType.QNM, Cardinality.One))));
+                                      new SequenceType(AtomicType.QNM, Cardinality.ZeroOrOne))));
     predefine(new Error(new QNm(Namespaces.FN_NSURI, Namespaces.FN_PREFIX, "error"),
                         new Signature(new SequenceType(AnyItemType.ANY, Cardinality.Zero),
                                       new SequenceType(AtomicType.QNM, Cardinality.ZeroOrOne),

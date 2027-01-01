@@ -86,6 +86,16 @@ public class XMLChar {
     return isNCName(s, 0, s.length());
   }
 
+  /** Whether a value is an xs:Name, which may have colons at any position. */
+  public static boolean isName(String s) {
+    return !s.isEmpty() && isNameStartChar(s.codePointAt(0)) && isNmtoken(s);
+  }
+
+  /** Whether a value is an xs:NMTOKEN: characters of names in any order. */
+  public static boolean isNmtoken(String s) {
+    return !s.isEmpty() && s.codePoints().allMatch(XMLChar::isNameChar);
+  }
+
   public static boolean isNCName(String s, int start, int end) {
     if (end <= start) {
       return false;
