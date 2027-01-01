@@ -33,6 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.List;
+import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,6 +43,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
+import io.brackit.query.node.parser.DocumentParser;
+import io.brackit.query.jdm.node.Node;
+import io.brackit.query.atomic.QNm;
 import io.brackit.query.QueryException;
 import io.brackit.query.jdm.XMLChar;
 
@@ -137,5 +142,88 @@ public class ComputedNameTest {
     assertTrue(XMLChar.isQName("a.b:c.d"));
     assertFalse(XMLChar.isQName("a:.d"));
     assertEquals("a.b", run("local-name-from-QName(QName('u', 'p:a.b'))"));
+  }
+
+  /** An element keeps its namespace when its parent has another default namespace, in the output and in memory. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "%s {<c/>} | <e xmlns=\"u\"><c xmlns=\"\"/></e>",
+      "%s {element c {<d/>}} | <e xmlns=\"u\"><c xmlns=\"\"><d/></c></e>",
+      "%s {element {QName('u', 'c')} {<d/>}} | <e xmlns=\"u\"><c><d xmlns=\"\"/></c></e>",
+      "%s {element {QName('u', 'c')} {element d {}}} | <e xmlns=\"u\"><c><d xmlns=\"\"/></c></e>",
+      "%s {<p:c><d/></p:c>} | <e xmlns=\"u\"><p:c xmlns:p=\"z\"><d xmlns=\"\"/></p:c></e>",
+      "%s {let $c := <p:c><d/></p:c> return $c} | <e xmlns=\"u\"><p:c xmlns:p=\"z\"><d xmlns=\"\"/></p:c></e>",
+      "%s {let $c := <c xmlns='w'><d/></c> return $c/*} | <e xmlns=\"u\"><d xmlns=\"w\"/></e>",
+      "%s {document {<c/>}} | <e xmlns=\"u\"><c xmlns=\"\"/></e>",
+      "%s {if (1 eq 1) then <c/> else ()} | <e xmlns=\"u\"><c xmlns=\"\"/></e>",
+      "<e xmlns='v'>{element {QName('', 'c')} {}}</e> | <e xmlns=\"v\"><c xmlns=\"\"/></e>",
+      "<e xmlns='v'><p:c>{element {QName('', 'c')} {}}</p:c></e> | <e xmlns=\"v\"><p:c xmlns:p=\"z\"><c xmlns=\"\"/></p:c></e>",
+      "element e {element {QName('u', 'f')} {element g {}}} | <e><f xmlns=\"u\"><g xmlns=\"\"/></f></e>",
+      "element {QName('u', 'p:e')} {<c/>} | <p:e xmlns:p=\"u\"><c/></p:e>",
+      "element e {element c {<d/>}} | <e><c><d/></c></e>", "%s {attribute c {1}} | <e xmlns=\"u\" c=\"1\"/>" })
+  public void noOtherNamespaceThroughTheParent(String constructor, String expected) {
+    String query = "declare namespace p = 'z'; " + constructor.formatted("element {QName('u', 'e')}");
+    assertEquals(expected, run(query));
+  }
+
+  /** What is read back from the output has the same names as the constructed tree, whatever the namespaces are. */
+  @Test
+  public void randomNamespaces() {
+    Random random = new Random(5);
+    String names =
+        "string-join(for $n in $e/descendant-or-self::* return concat('{', namespace-uri($n), '}', local-name($n)), ' ')";
+    for (int i = 0; i < 400; i++) {
+      StringBuilder expected = new StringBuilder();
+      String tree = tree(random, 3, expected);
+      String constructed = run("let $e := " + tree + " return " + names);
+      assertEquals(expected.toString().trim(), constructed, tree);
+      // the output is a direct constructor of the same tree
+      assertEquals(constructed, run("let $e := " + run(tree) + " return " + names), tree);
+      assertEquals(constructed.replace(" ", "|"),
+                   run("let $e := " + tree
+                       + " return string-join(for $n in $e/descendant-or-self::* return concat('{', "
+                       + "if (contains(name($n), ':')) then namespace-uri($n) "
+                       + "else namespace-uri-from-QName(resolve-QName('x', $n)), '}', local-name($n)), '|')"),
+                   tree);
+    }
+  }
+
+  /**
+   * The default namespace of a parsed document is declared once at its root, and has to come along with a part of it.
+   */
+  @Test
+  public void partsOfADocument() {
+    BrackitQueryContext ctx = new BrackitQueryContext();
+    Node<?> document = ctx.getNodeFactory()
+                          .build(new DocumentParser("<c xmlns='w' xmlns:p='z'><d><f xmlns=''/></d><p:g><h/></p:g></c>"));
+    ctx.bind(new QNm("doc"), document);
+    for (String[] parts : new String[][] { { "d", "<e><d xmlns=\"w\"><f xmlns=\"\"/></d></e>" }, { "p:g",
+        "<e><p:g xmlns:p=\"z\"><h xmlns=\"w\"/></p:g></e>" } }) {
+      StringWriter out = new StringWriter();
+      new Query("declare namespace p = 'z'; declare namespace w = 'w'; declare variable $doc external; <e>{$doc/w:c/"
+          + (parts[0].equals("d") ? "w:d" : parts[0]) + "}</e>").serialize(ctx, new PrintWriter(out, true));
+      assertEquals(parts[1], out.toString());
+    }
+  }
+
+  private static String tree(Random random, int depth, StringBuilder names) {
+    String uri = List.of("", "u", "v").get(random.nextInt(3));
+    String prefix = uri.isEmpty() || random.nextBoolean() ? "" : uri + "x:";
+    String name = "n" + random.nextInt(9);
+    names.append('{').append(uri).append('}').append(name).append(' ');
+    StringBuilder content = new StringBuilder();
+    for (int i = depth == 0 ? 0 : random.nextInt(3); i > 0; i--) {
+      String child = tree(random, depth - 1, names);
+      content.append(content.isEmpty() ? "" : ", ").append(switch (random.nextInt(4)) {
+        case 0 -> "let $c" + depth + " := " + child + " return $c" + depth;
+        case 1 -> "document {" + child + "}";
+        case 2 -> "(" + child + ", ())";
+        default -> child;
+      });
+    }
+    return switch (random.nextInt(2)) {
+      case 0 -> "<" + prefix + name + (prefix.isEmpty() ? " xmlns='" + uri + "'" : " xmlns:" + uri + "x='" + uri + "'")
+          + (content.isEmpty() ? "/>" : ">{" + content + "}</" + prefix + name + ">");
+      default -> "element {QName('" + uri + "', '" + prefix + name + "')} {" + content + "}";
+    };
   }
 }

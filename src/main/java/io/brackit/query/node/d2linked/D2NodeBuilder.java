@@ -44,6 +44,7 @@ public class D2NodeBuilder extends AbstractBuilder<D2Node> {
   private final D2Node sibling;
   private final boolean right;
   private final D2NodeCollection coll;
+  private boolean keepDefaultNamespaces;
 
   public D2NodeBuilder(String name) throws DocumentException {
     this(new D2NodeCollection(name));
@@ -66,6 +67,14 @@ public class D2NodeBuilder extends AbstractBuilder<D2Node> {
     this.coll = parent != null ? parent.getCollection() : null;
     this.sibling = sibling;
     this.right = right;
+  }
+
+  /**
+   * The default namespace of the parent is not the one of the nodes that come in. Names without a prefix then need a
+   * declaration to stay in their namespace.
+   */
+  void keepDefaultNamespaces() {
+    keepDefaultNamespaces = true;
   }
 
   @Override
@@ -113,6 +122,9 @@ public class D2NodeBuilder extends AbstractBuilder<D2Node> {
     e.nsMappings = nsMappings;
     // Resolve the original name against local declarations before keeping a substitute prefix.
     e.setName(name);
+    if (keepDefaultNamespaces && name.getPrefix().isEmpty() && !name.getNamespaceURI().equals(e.defaultNS())) {
+      e.setDefaultNS(name.getNamespaceURI());
+    }
     return e;
   }
 

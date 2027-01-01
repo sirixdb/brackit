@@ -915,7 +915,25 @@ public class Compiler implements Translator {
     }
 
     StaticContext sctx = node.getStaticContext();
-    return new ElementExpr(sctx, nameExpr, ns, contentExpr, bind, appendOnly);
+    return new ElementExpr(sctx, nameExpr, ns, contentExpr, bind, appendOnly, appendOnly && hasComputedName(node));
+  }
+
+  /**
+   * Whether the element or one that it is appended to has a name that is not known yet. If all names are written in the
+   * query, the default namespace of the parent is the one that the name of the element was resolved with.
+   */
+  private static boolean hasComputedName(AST element) {
+    AST node = element;
+    do {
+      if (node.getChild(0).getType() != XQ.QNm) {
+        return true;
+      }
+      node = node.getParent();
+      if (node != null && node.getType() == XQ.ContentSequence) {
+        node = node.getParent();
+      }
+    } while (node != null && node.getType() == XQ.CompElementConstructor);
+    return false;
   }
 
   protected Expr[] contentSequence(AST node) throws QueryException {

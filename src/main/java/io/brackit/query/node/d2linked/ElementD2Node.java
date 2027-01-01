@@ -278,7 +278,19 @@ public final class ElementD2Node extends ParentD2Node implements Scope {
 
   @Override
   public String defaultNS() throws DocumentException {
-    return resolvePrefix("");
+    ElementD2Node element = this;
+    while (true) {
+      if (element.nsMappings != null) {
+        final String uri = element.nsMappings.get("");
+        if (uri != null) {
+          return uri;
+        }
+      }
+      if (!(element.parent instanceof ElementD2Node ancestor)) {
+        return "";
+      }
+      element = ancestor;
+    }
   }
 
   @Override

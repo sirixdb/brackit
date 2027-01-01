@@ -362,8 +362,19 @@ abstract class ParentD2Node extends D2Node {
   @Override
   public D2Node append(Node<?> child) throws DocumentException {
     D2NodeBuilder builder = new D2NodeBuilder(this, null, true);
-    child.parse(builder);
+    return copy(child, builder);
+  }
+
+  private D2Node copy(Node<?> source, D2NodeBuilder builder) {
+    if (source.getKind() == Kind.ELEMENT && !source.getScope().defaultNS().equals(defaultNamespace())) {
+      builder.keepDefaultNamespaces();
+    }
+    source.parse(builder);
     return builder.root();
+  }
+
+  private String defaultNamespace() {
+    return this instanceof ElementD2Node element ? element.defaultNS() : "";
   }
 
   @Override
@@ -426,8 +437,7 @@ abstract class ParentD2Node extends D2Node {
   @Override
   public D2Node prepend(Node<?> child) throws DocumentException {
     D2NodeBuilder builder = new D2NodeBuilder(this, null, false);
-    child.parse(builder);
-    return builder.root();
+    return copy(child, builder);
   }
 
   @Override
@@ -443,8 +453,7 @@ abstract class ParentD2Node extends D2Node {
 
   D2Node insertBefore(D2Node node, Node<?> child) throws DocumentException {
     D2NodeBuilder builder = new D2NodeBuilder(this, node, false);
-    child.parse(builder);
-    return builder.root();
+    return copy(child, builder);
   }
 
   D2Node insertBefore(D2Node node, NodeSubtreeParser parser) throws DocumentException {
@@ -459,8 +468,7 @@ abstract class ParentD2Node extends D2Node {
 
   D2Node insertAfter(D2Node node, Node<?> child) throws DocumentException {
     D2NodeBuilder builder = new D2NodeBuilder(this, node, true);
-    child.parse(builder);
-    return builder.root();
+    return copy(child, builder);
   }
 
   D2Node insertAfter(D2Node node, NodeSubtreeParser parser) throws DocumentException {
@@ -481,8 +489,7 @@ abstract class ParentD2Node extends D2Node {
         return replace(node, kind, name, value);
       }
     };
-    child.parse(builder);
-    return builder.root();
+    return copy(child, builder);
   }
 
   D2Node replace(D2Node node, NodeSubtreeParser parser) throws DocumentException {
