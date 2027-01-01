@@ -109,8 +109,8 @@ and the first input node outside of a subtree ends the group of those inside.
 For `n` input nodes, a step MUST NOT make more than one call of `cmp` or `isAncestorOf` for each pair of neighbours as
 long as it finds no violation, and none if PATH-101 decides it. One more call for each pair tells whether the nodes are
 separate, if they were collected and the next step asks for it. Merging `r` runs of `n` results takes at most
-`n * (log2(r) + 1)` calls in addition. A path returns its first result before
-it reads the input nodes after the next one, unless point 3 of PATH-102 applies.
+`n * (log2(r) + 1)` calls in addition. A step reads the next input node before it returns the results for the one
+before, and more of them only if they are in its subtree or point 3 of PATH-102 applies.
 
 The result of a path that begins with `descendant` steps, with a reverse axis or with the value of another path is kept
 while it is passed on, so that a second use does not search the tree again.
