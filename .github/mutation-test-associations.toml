@@ -15,3 +15,157 @@ tests = ["io.brackit.query.XMarkTestUnnestedJoin"]
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.LeftJoinUnnesting"
 tests = ["io.brackit.query.XMarkTestUnnested", "io.brackit.query.XMarkTestUnnestedJoin"]
+
+# Comparison and order, truth value and printing of the atomic types are tested across the types, because their
+# rules are.
+[[association]]
+class = "io.brackit.query.atomic.AbstractDuration"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.expr.DurationComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.AbstractNumeric"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.FloatingPointPrintTest", "io.brackit.query.atomic.NumericCorrectnessTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.DTD"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Dur"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.YMD"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Dbl"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest", "io.brackit.query.atomic.FloatingPointPrintTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Flt"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest", "io.brackit.query.atomic.FloatingPointPrintTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Dec"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Int"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Int64"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest"]
+
+[[association]]
+class = "io.brackit.query.util.Cmp"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.expr.NumericComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.function.fn.DeepEqual"
+tests = ["io.brackit.query.expr.NumericComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.function.fn.IndexOf"
+tests = ["io.brackit.query.expr.NumericComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.util.aggregator.Grouping"
+tests = ["io.brackit.query.expr.NumericComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.util.join.MultiTypeJoinTable"
+tests = ["io.brackit.query.expr.NumericComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.util.join.SortedJoinTable"
+tests = ["io.brackit.query.expr.NumericComparisonTest"]
+
+
+# One test class covers the JSON updates of all expressions, and another one when they are applied.
+[[association]]
+class = "io.brackit.query.update.json.AppendJsonArrayValue"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.DeleteJson"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.InsertJson"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.JsonUpdateRules"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.RenameJsonField"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.ReplaceJsonValue"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.PendingJsonUpdates"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.DeleteArrayIndexOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.InsertIntoArrayOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.InsertIntoRecordOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.RenameRecordFieldOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ReplaceArrayValueOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.translator.Compiler"
+tests = ["io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.compiler.parser.CharacterReferenceTest"]
+
+[[association]]
+class = "io.brackit.query.Query"
+tests = ["io.brackit.query.update.QuerySnapshotTest"]
+
+[[association]]
+class = "io.brackit.query.update.UpdateList"
+tests = ["io.brackit.query.update.QuerySnapshotTest", "io.brackit.query.update.json.JsonUpdateTest"]
+
+
+# The characters, references and literals of a query are tested through whole queries.
+[[association]]
+class = "io.brackit.query.compiler.parser.Tokenizer"
+tests = ["io.brackit.query.compiler.parser.CharacterReferenceTest", "io.brackit.query.compiler.parser.SupplementaryCharacterTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.parser.JsoniqParser"
+tests = ["io.brackit.query.compiler.parser.CharacterReferenceTest", "io.brackit.query.compiler.parser.JsonLiteralTest", "io.brackit.query.compiler.parser.SupplementaryCharacterTest"]
+
+[[association]]
+class = "io.brackit.query.jdm.XMLChar"
+tests = ["io.brackit.query.compiler.parser.SupplementaryCharacterTest"]
+
+[[association]]
+class = "io.brackit.query.node.d2linked.PID2Node"
+tests = ["io.brackit.query.compiler.parser.SupplementaryCharacterTest", "io.brackit.query.update.ReplaceValueTest"]
+
+[[association]]
+class = "io.brackit.query.update.Insert"
+tests = ["io.brackit.query.update.ReplaceValueTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.ConstantFolding"
+tests = ["io.brackit.query.compiler.optimizer.ConstantFoldingTest", "io.brackit.query.compiler.parser.JsonLiteralTest"]

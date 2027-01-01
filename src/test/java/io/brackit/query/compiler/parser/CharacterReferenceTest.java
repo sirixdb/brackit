@@ -11,6 +11,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -85,7 +87,8 @@ public class CharacterReferenceTest {
         "'" + reference }) {
       QueryException e = assertThrows(QueryException.class, () -> new Query(query), query);
       assertEquals(code, e.getCode().getLocalName(), query);
-      assertEquals(false, e.getMessage().contains("Format specifier"), e.getMessage());
+      assertInstanceOf(Tokenizer.TokenizerException.class, e.getCause(), query);
+      assertFalse(e.getMessage().contains("Format specifier"), e.getMessage());
     }
   }
 

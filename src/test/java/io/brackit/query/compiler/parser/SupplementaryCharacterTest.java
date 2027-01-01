@@ -18,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -109,7 +110,7 @@ public class SupplementaryCharacterTest {
     for (String name : new String[] { "\uDB80\uDC00", "a\uDB80\uDC00", "\uDBFF\uDFFF", "\u0300a", "1a", "-a",
         "a\uD800" }) {
       assertEquals("XPST0003", refusal("<" + name + "/>"), name);
-      assertEquals("XPST0003", refusal("<?" + name + " v?>"), name);
+      assertSyntaxError("<?" + name + " v?>");
       assertEquals(false, XMLChar.isNCName(name), name);
       assertThrows(DocumentException.class, () -> new PID2Node(new QNm(name), new Str("v")), name);
     }
@@ -123,6 +124,35 @@ public class SupplementaryCharacterTest {
   public void charactersAreContentOfAPragma() {
     assertEquals("1", print("declare namespace p='p'; (# p:x \uD83D\uDE00 #) {1}"));
     assertEquals("XPST0003", refusal("declare namespace p='p'; (# p:x \uD83D #) {1}"));
-    assertEquals("XPST0003", refusal("declare namespace p='p'; (# p:x \uD83D\uDE00"));
+    for (String end : new String[] { "", " ", "#", " #", " #)" }) {
+      assertSyntaxError("declare namespace p='p'; (# p:x \uD83D\uDE00" + end);
+    }
+  }
+
+  private static void assertSyntaxError(String query) {
+    QueryException e = assertThrows(QueryException.class, () -> new Query(query), query);
+    assertEquals("XPST0003", e.getCode().getLocalName(), query);
+    assertInstanceOf(Tokenizer.TokenizerException.class, e.getCause(), query);
+  }
+
+  /** §3.9.1.1: a doubled quotation mark is one. */
+  @Test
+  public void escapedQuotationMarks() {
+    assertEquals("\"x\"y\"\"z\"", value("string(<a b=\"\"\"x\"\"y\"\"\"\"z\"\"\"/>/@b)"));
+    assertEquals("'x'y''z'", value("string(<a b='''x''y''''z'''/>/@b)"));
+    assertEquals("x''y", value("string(<a b=\"x''y\"/>/@b)"));
+    assertEquals("x\"\"y", value("string(<a b='x\"\"y'/>/@b)"));
+  }
+
+  /** A query that ends inside a constructor is a syntax error, and is reported as one. */
+  @Test
+  public void everyPrefixOfAConstructorIsRefused() {
+    for (String query : new String[] { "<a b='x''y' c=\"z\">t</a>", "<!--a-b-->", "<?p a?b?>",
+        "<a><![CDATA[x]]y]]></a>", "<\uD842\uDFB7>\uD83D\uDE00</\uD842\uDFB7>", "'x&#x41;&#65;&amp;'" }) {
+      new Query(query);
+      for (int length = 1; length < query.length(); length++) {
+        assertSyntaxError(query.substring(0, length));
+      }
+    }
   }
 }

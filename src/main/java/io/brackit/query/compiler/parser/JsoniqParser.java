@@ -3526,6 +3526,9 @@ public class JsoniqParser extends Tokenizer {
       }
     }
     Token target = laPITarget(false);
+    if (target == null) {
+      throw new TokenizerException("Expected PITarget: %s", paraphrase());
+    }
     consume(target);
     AST piCon = new AST(XQ.DirPIConstructor);
     piCon.addChild(new AST(XQ.Str, target.string()));

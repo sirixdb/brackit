@@ -52,7 +52,8 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
   /**
    * Magnitude of the result of {@link Atomic#cmp(Atomic)} if an operand is NaN. NaN is not ordered
    * (F&O 3.1 §4.3), so no comparison operator but {@code ne} holds for such a result. It travels in
-   * the result so that an operator needs no further look at its operands.
+   * the result so that an operator needs no further look at its operands. Its sign puts NaN above every
+   * other value, for callers that sort by it.
    */
   public static final int UNORDERED = Integer.MAX_VALUE;
 
@@ -389,18 +390,18 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
     double magnitude = Math.abs(value);
     int exponent = shortest.indexOf('E');
     if (magnitude >= 1e-6 && magnitude < 1e6) {
-      if (exponent < 0) {
+      if (exponent == -1) {
         return shortest.endsWith(".0") ? shortest.substring(0, shortest.length() - 2) : shortest;
       }
       return shiftPointLeft(shortest, exponent);
     }
-    return exponent < 0 ? toMillions(shortest) : shortest;
+    return exponent == -1 ? toMillions(shortest) : shortest;
   }
 
   /** {@code d.dddE-n}, n from 4 to 6, as a decimal fraction without an exponent. */
   private static String shiftPointLeft(String shortest, int exponent) {
     int first = shortest.charAt(0) == '-' ? 1 : 0;
-    StringBuilder decimal = new StringBuilder(shortest.length() + 4).append(shortest, 0, first).append("0.");
+    StringBuilder decimal = new StringBuilder(32).append(shortest, 0, first).append("0.");
     for (int zeros = shortest.charAt(exponent + 2) - '1'; zeros > 0; zeros--) {
       decimal.append('0');
     }
@@ -415,10 +416,10 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
   private static String toMillions(String shortest) {
     int first = shortest.charAt(0) == '-' ? 1 : 0;
     int point = first + 7;
-    StringBuilder canonical = new StringBuilder(shortest.length() + 2).append(shortest, 0, first + 1)
-                                                                      .append('.')
-                                                                      .append(shortest, first + 1, point)
-                                                                      .append(shortest, point + 1, shortest.length());
+    StringBuilder canonical = new StringBuilder(32).append(shortest, 0, first + 1)
+                                                   .append('.')
+                                                   .append(shortest, first + 1, point)
+                                                   .append(shortest, point + 1, shortest.length());
     int end = canonical.length();
     while (canonical.charAt(end - 1) == '0' && canonical.charAt(end - 2) != '.') {
       end--;

@@ -93,8 +93,8 @@ public final class UpdateList {
   /** Drops the pending updates of a context except for the first {@code count} ones. */
   public static void dropPending(QueryContext ctx, int count) {
     final UpdateList updates = ctx.getUpdateList();
-    if (updates != null && updates.ops.size() > count) {
-      updates.ops.subList(count, updates.ops.size()).clear();
+    while (countPending(ctx) > count) {
+      updates.ops.removeLast();
     }
   }
 

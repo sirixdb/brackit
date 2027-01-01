@@ -17,8 +17,10 @@ import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.JsonItem;
+import io.brackit.query.jdm.json.UpdatableJsonItem;
 import io.brackit.query.jsonitem.array.DArray;
 import io.brackit.query.jsonitem.object.ArrayObject;
+import io.brackit.query.sequence.ItemSequence;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -341,5 +343,51 @@ public class JsonUpdateTest {
       result.append(i < entries.size() - 1 && !deleted.contains(i) && !rest.isEmpty() ? rest.removeFirst() : "-");
     }
     return result + rest.stream().filter(entry -> !entry.isEmpty()).reduce("", String::concat);
+  }
+
+  /** An item of a store that can be replaced and deleted itself, without a path to it. */
+  private static final class StoredItem extends Int32 implements UpdatableJsonItem {
+    private final List<Object> calls = new ArrayList<>();
+
+    private StoredItem(int value) {
+      super(value);
+    }
+
+    @Override
+    public void replaceValue(Sequence newValue) {
+      calls.add(newValue);
+    }
+
+    @Override
+    public void delete() {
+      calls.add("deleted");
+    }
+  }
+
+  @Test
+  public void aStoredItemIsATargetWithoutAPath() {
+    StoredItem first = new StoredItem(1);
+    StoredItem second = new StoredItem(2);
+    run("delete json $d", bind(new ItemSequence(first, second)));
+    assertEquals(List.of("deleted"), first.calls);
+    assertEquals(List.of("deleted"), second.calls);
+
+    StoredItem third = new StoredItem(3);
+    run("replace json value of $d with 5", bind(third));
+    assertEquals(List.of(new Int32(5)), third.calls);
+    run("replace json value of $d with 6", bind(new ItemSequence(third)));
+    assertEquals(List.of(new Int32(5), new Int32(6)), third.calls);
+  }
+
+  /** The codes of XQuery Update 1.0 §2.4.2 and §2.4.3 for a target without a path. */
+  @Test
+  public void targetsWithoutAPathFollowXQueryUpdate() {
+    StoredItem item = new StoredItem(1);
+    assertRefused("XUTY0007", new Int32(1), "delete json $d");
+    assertRefused("XUTY0008", new Int32(1), "replace json value of $d with 5");
+    assertRefused("XUTY0008", new ItemSequence(item, item), "replace json value of $d with 5");
+    assertRefused("XUDY0027", new ItemSequence(), "replace json value of $d with 5");
+    run("delete json $d", bind(new ItemSequence()));
+    assertEquals(List.of(), item.calls);
   }
 }

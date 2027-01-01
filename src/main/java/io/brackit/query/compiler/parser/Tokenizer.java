@@ -29,6 +29,7 @@ package io.brackit.query.compiler.parser;
 
 import java.math.BigInteger;
 import java.util.Arrays;
+import java.util.HexFormat;
 import javax.xml.namespace.QName;
 
 import io.brackit.query.Query;
@@ -875,11 +876,8 @@ public class Tokenizer {
 
   private Token laPragma(int pos, boolean cond) throws TokenizerException {
     int e = pos;
-    if (e >= end) {
-      return null;
-    }
     while (e < end) {
-      if (input[e] == '#' && e + 1 < end && input[e + 1] == ')') {
+      if (la(e, "#)") != null) {
         return new Token(pos, e);
       }
       int next = skipChar(e);
@@ -887,9 +885,7 @@ public class Tokenizer {
         if (cond) {
           return null;
         }
-        throw new TokenizerException("Invalid pragma content '%s': %s",
-                                     new String(input, pos, e + 1 - pos),
-                                     paraphrase());
+        throw new TokenizerException("Invalid character U+%04X in a pragma: %s", (int) input[e], paraphrase());
       }
       e = next;
     }
@@ -1024,7 +1020,7 @@ public class Tokenizer {
     boolean hasEscapes = false;
     while (e < end) {
       char c = input[e];
-      if (c == escapeChar && e + 1 < end && input[e + 1] == escapeChar) {
+      if (la(e, escapeStr) != null) {
         hasEscapes = true;
         e += 2;
       } else if (c == escapeChar || c == '{' || c == '}' || c == '<' || c == '&') {
@@ -1069,21 +1065,13 @@ public class Tokenizer {
 
   private String scanCDataSectionContents(int pos) throws TokenizerException {
     int e = pos;
-    if (e >= end) {
-      return null;
-    }
     while (e < end) {
-      if (input[e] == ']') {
-        if (end - e <= 2) {
-          return null;
-        }
-        if (input[e + 1] == ']' && input[e + 2] == '>') {
-          break;
-        }
+      if (la(e, "]]>") != null) {
+        break;
       }
       int next = skipChar(e);
       if (next == e) {
-        throw new TokenizerException("Illegal character in CDATA section: '%s': %s", input[e], paraphrase());
+        throw new TokenizerException("Invalid character U+%04X in a CDATA section: %s", (int) input[e], paraphrase());
       }
       e = next;
     }
@@ -1259,13 +1247,13 @@ public class Tokenizer {
       e++; // consume 'x'
     }
     int s = e;
-    while (e < end && Character.digit(input[e], radix) >= 0 && input[e] < 0x80) {
+    while (e < end && HexFormat.isHexDigit(input[e]) && Character.digit(input[e], radix) >= 0) {
       e++;
     }
     int len = e - s;
     if (len == 0 || e == end || input[e] != ';') {
       throw new TokenizerException("Illegal Unicode character reference '%s': %s",
-                                   new String(input, pos, Math.min(e + 1, end) - pos),
+                                   new String(Arrays.copyOfRange(input, pos, e)),
                                    paraphrase());
     }
     String tmp = new String(input, s, len);
@@ -1359,12 +1347,9 @@ public class Tokenizer {
 
   private String scanCommentContents(int pos, boolean cond) throws TokenizerException {
     int e = pos;
-    if (e >= end) {
-      return null;
-    }
     while (e < end) {
-      if (input[e] == '-' && e + 1 < end && input[e + 1] == '-') {
-        if (e + 2 < end && input[e + 2] == '>') {
+      if (la(e, "--") != null) {
+        if (la(e, "-->") != null) {
           break;
         }
         if (cond) {
@@ -1407,10 +1392,7 @@ public class Tokenizer {
 
   private String scanPIContents(int pos) {
     int e = pos;
-    if (e >= end) {
-      return null;
-    }
-    while (e < end && !(input[e] == '?' && e + 1 < end && input[e + 1] == '>')) {
+    while (e < end && la(e, "?>") == null) {
       int next = skipChar(e);
       if (next == e) {
         break;

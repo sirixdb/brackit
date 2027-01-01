@@ -84,20 +84,17 @@ public final class PendingJsonUpdates {
    * lowest. Deletions of the same position are one deletion.
    *
    * @param ops the updates in the order of their application
-   * @return the same list if nothing has to be moved
+   * @return the updates in an order that can be applied one after the other
    */
   public static List<UpdateOp> resolvePositions(List<UpdateOp> ops) {
     Map<Array, List<ArrayPositionOp>> byArray = null;
-    boolean several = false;
     for (final UpdateOp op : ops) {
       if (op instanceof ArrayPositionOp positioned && positioned.getPosition() >= 0) {
         byArray = byArray == null ? new HashMap<>() : byArray;
-        final List<ArrayPositionOp> updates = byArray.computeIfAbsent(positioned.getTarget(), key -> new ArrayList<>());
-        updates.add(positioned);
-        several |= updates.size() > 1;
+        byArray.computeIfAbsent(positioned.getTarget(), key -> new ArrayList<>()).add(positioned);
       }
     }
-    if (!several) {
+    if (byArray == null) {
       return ops;
     }
 

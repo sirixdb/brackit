@@ -211,4 +211,31 @@ public class AtomicOrderPropertyTest {
       };
     }), Comparator.<BigDecimal>naturalOrder());
   }
+
+  /** The order of xs:duration is the one of xs:yearMonthDuration and xs:dayTimeDuration where these apply. */
+  @Test
+  public void durationsAreSortedLikeTheirSubtypes() {
+    for (String[] ascending : new String[][] { { "-P2Y", "-P1Y", "-P1M", "P0M", "P1M", "P1Y", "P2Y" }, { "-P2D", "-P1D",
+        "-PT1S", "PT0S", "PT1S", "P1D", "P2D" } }) {
+      for (int l = 0; l < ascending.length; l++) {
+        for (int r = 0; r < ascending.length; r++) {
+          assertEquals(Integer.compare(l, r),
+                       Integer.signum(new Dur(ascending[l]).atomicCmp(new Dur(ascending[r]))),
+                       ascending[l] + " and " + ascending[r]);
+        }
+      }
+    }
+  }
+
+  /** {@link AbstractNumeric#UNORDERED}: the sign of a comparison with NaN puts NaN above every other value. */
+  @Test
+  public void theSignOfAComparisonSortsNaNLast() {
+    Atomic[] values = { new Dbl(Double.POSITIVE_INFINITY), new Flt(1), new Int32(1), new Dec(BigDecimal.ONE) };
+    for (Atomic value : values) {
+      for (Atomic nan : new Atomic[] { new Dbl(Double.NaN), new Flt(Float.NaN) }) {
+        assertEquals(AbstractNumeric.UNORDERED, nan.cmp(value));
+        assertEquals(-AbstractNumeric.UNORDERED, value.cmp(nan));
+      }
+    }
+  }
 }
