@@ -38,7 +38,6 @@ import io.brackit.query.jdm.Item;
 import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Array;
-import io.brackit.query.jdm.json.JsonItem;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.jdm.json.UpdatableJsonItem;
 import io.brackit.query.update.json.op.ReplaceArrayValueOp;
@@ -69,53 +68,51 @@ public final class ReplaceJsonValue extends ConstructedNodeBuilder implements Ex
   @Override
   public Item evaluateToItem(QueryContext ctx, Tuple tuple) throws QueryException {
     final Sequence target = targetExpr.evaluate(ctx, tuple);
-    final Item targetItem;
-
-    if (target == null) {
-      throw new QueryException(ErrorCode.ERR_UPDATE_INSERT_TARGET_IS_EMPTY_SEQUENCE);
-    } else if (target instanceof Item) {
-      targetItem = (Item) target;
-    } else {
-      try (Iter it = target.iterate()) {
-        targetItem = it.next();
-
-        if (targetItem == null) {
-          throw new QueryException(ErrorCode.ERR_UPDATE_INSERT_TARGET_IS_EMPTY_SEQUENCE);
-        }
-        if (it.next() != null) {
-          throw new QueryException(ErrorCode.ERR_UPDATE_REPLACE_TARGET_NOT_A_EATCP_NODE);
-        }
-      }
-    }
-    if (!(targetItem instanceof JsonItem)) {
-      throw new QueryException(ErrorCode.ERR_UPDATE_REPLACE_TARGET_NOT_A_EATCP_NODE,
-                               "Target item is atomic value %s",
-                               targetItem);
-    }
-
-    final Sequence source = sourceExpr.evaluateToItem(ctx, tuple);
 
     // Handle direct item replacement (when no field/index is specified, e.g., sdb:select-item)
     if (recordFieldOrArrayIndex == null) {
-      if (!(targetItem instanceof UpdatableJsonItem)) {
-        throw new QueryException(ErrorCode.ERR_UPDATE_REPLACE_TARGET_NOT_A_EATCP_NODE,
-                                 "Target item does not support direct replacement: %s",
-                                 targetItem);
-      }
-      ctx.addPendingUpdate(new ReplaceJsonItemOp((UpdatableJsonItem) targetItem, source));
+      final UpdatableJsonItem updatable = updatableTarget(target);
+      ctx.addPendingUpdate(new ReplaceJsonItemOp(updatable, sourceExpr.evaluateToItem(ctx, tuple)));
       return null;
     }
 
     // Standard path-based replacement (parent.field or array[index])
+    final Item targetItem = JsonUpdateRules.singleTarget(target);
+
     if (targetItem instanceof Array array) {
       final int index = JsonUpdateRules.position(array, recordFieldOrArrayIndex, ctx, tuple);
-      ctx.addPendingUpdate(new ReplaceArrayValueOp(array, index, source));
+      ctx.addPendingUpdate(new ReplaceArrayValueOp(array, index, sourceExpr.evaluateToItem(ctx, tuple)));
+    } else if (targetItem instanceof Object object) {
+      final QNm field = JsonUpdateRules.existingKey(object, recordFieldOrArrayIndex, ctx, tuple);
+      ctx.addPendingUpdate(new ReplaceRecordValueOp(object, field, sourceExpr.evaluateToItem(ctx, tuple)));
     } else {
-      final QNm field = JsonUpdateRules.key(recordFieldOrArrayIndex, ctx, tuple);
-      ctx.addPendingUpdate(new ReplaceRecordValueOp((Object) targetItem, field, source));
+      throw JsonUpdateRules.wrongTarget(targetItem);
     }
 
     return null;
+  }
+
+  private static UpdatableJsonItem updatableTarget(Sequence target) {
+    Item targetItem = null;
+    if (target instanceof Item item) {
+      targetItem = item;
+    } else if (target != null) {
+      try (Iter it = target.iterate()) {
+        targetItem = it.next();
+        if (targetItem != null && it.next() != null) {
+          throw new QueryException(ErrorCode.ERR_UPDATE_REPLACE_TARGET_NOT_A_EATCP_NODE);
+        }
+      }
+    }
+    if (targetItem == null) {
+      throw new QueryException(ErrorCode.ERR_UPDATE_INSERT_TARGET_IS_EMPTY_SEQUENCE);
+    }
+    if (!(targetItem instanceof UpdatableJsonItem updatable)) {
+      throw new QueryException(ErrorCode.ERR_UPDATE_REPLACE_TARGET_NOT_A_EATCP_NODE,
+                               "Target item does not support direct replacement: %s",
+                               targetItem);
+    }
+    return updatable;
   }
 
   @Override

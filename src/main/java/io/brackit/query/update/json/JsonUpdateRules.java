@@ -37,6 +37,7 @@ import io.brackit.query.atomic.IntNumeric;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.Expr;
 import io.brackit.query.jdm.Item;
+import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
@@ -75,7 +76,7 @@ final class JsonUpdateRules {
    * The key that a selector names. A lookup reads an integer as the position of a field and any other atomic item
    * as its string, so an integer names no key.
    */
-  static QNm key(Expr selector, QueryContext ctx, Tuple tuple) {
+  private static QNm key(Expr selector, QueryContext ctx, Tuple tuple) {
     final Item item = selector.evaluateToItem(ctx, tuple);
     if (item instanceof QNm key) {
       return key;
@@ -108,6 +109,22 @@ final class JsonUpdateRules {
       }
     }
     return false;
+  }
+
+  /** The single item of a target sequence. */
+  static Item singleTarget(Sequence target) {
+    if (target instanceof Item item) {
+      return item;
+    }
+    if (target != null) {
+      try (Iter it = target.iterate()) {
+        final Item item = it.next();
+        if (item != null && it.next() == null) {
+          return item;
+        }
+      }
+    }
+    throw wrongTarget(target);
   }
 
   /** The error for a target that is not exactly one object or array. */

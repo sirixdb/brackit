@@ -87,15 +87,17 @@ public class JsonUpdateTest {
       """)
   public void aTargetThatIsNoObjectOrArrayIsRefused(String json, String target) {
     assertRefused("JNUP0008", json, "delete json " + target);
+    assertRefused("JNUP0008", json, "replace json value of " + target + " with 5");
   }
 
   /** The stored numbers of a database are items of a JSON document as well as numbers. */
   @Test
   public void aStoredNumberIsNoTarget() {
-    for (String target : new String[] { "$d[0].n.a", "$d[0].n[0]" }) {
+    for (String update : new String[] { "delete json $d[0].n.a", "delete json $d[0].n[0]",
+        "replace json value of $d[0].n.a with 5", "replace json value of $d[0].n[0] with 5" }) {
       Array data = new DArray(List.of(new ArrayObject(new QNm[] { new QNm("n") },
                                                       new Sequence[] { new StoredNumber(5) })));
-      assertRefused("JNUP0008", data, "delete json " + target);
+      assertRefused("JNUP0008", data, update);
     }
   }
 
@@ -115,6 +117,18 @@ public class JsonUpdateTest {
       """)
   public void aMissingKeyIsRefused(String json, String target) {
     assertRefused("JNUP0016", json, "delete json " + target);
+  }
+
+  @Test
+  public void replaceRefusesAMissingKey() {
+    assertRefused("JNUP0016", "{\"a\":1}", "replace json value of $d.b with 5");
+    assertRefused("JNUP0016", "[{}]", "replace json value of $d[].a with 5");
+  }
+
+  /** The specification allows one object or array as the target of a replacement. */
+  @Test
+  public void replaceRefusesSeveralTargets() {
+    assertRefused("JNUP0008", "[{\"a\":1},{\"a\":2}]", "replace json value of $d[].a with 5");
   }
 
   /** JNUP0007: the selector is not a single position of an array or key of an object. */
@@ -171,6 +185,7 @@ public class JsonUpdateTest {
       {"a":1,"b":2} | $d.a                | {"a":5,"b":2}
       {"a":1,"b":2} | $d.(concat("","b")) | {"a":1,"b":5}
       {"1.5":1}     | $d.(1.5)            | {"1.5":5}
+      {"a":()}      | $d.a                | {"a":5}
       [{"a":1}]     | $d[].a              | [{"a":5}]
       """)
   public void replaceChangesWhatItsPathReads(String json, String target, String expected) {
