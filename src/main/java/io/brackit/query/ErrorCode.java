@@ -744,4 +744,25 @@ public class ErrorCode {
   public static final QNm BIT_DYN_DOCUMENT_ACCESS_ERROR = new QNm(BIT_NSURI, BIT_PREFIX, "BIDY0200");
 
   public static final QNm BIT_DYN_INT_ERROR = new QNm(BIT_NSURI, BIT_PREFIX, "BIDY0300");
+
+  /**
+   * jerr:JNUP0007 - the selector of an update is no key of an object and no position in an array
+   */
+  public static final QNm JSON_UPDATE_SELECTOR_NOT_A_KEY_OR_POSITION = new QNm(Namespaces.JERR_NSURI,
+                                                                               Namespaces.JERR_PREFIX,
+                                                                               "JNUP0007");
+
+  /**
+   * jerr:JNUP0008 - the target of an update is not exactly one object or array
+   */
+  public static final QNm JSON_UPDATE_TARGET_NOT_AN_OBJECT_OR_ARRAY = new QNm(Namespaces.JERR_NSURI,
+                                                                              Namespaces.JERR_PREFIX,
+                                                                              "JNUP0008");
+
+  /**
+   * jerr:JNUP0016 - the object has no such key, or the array no such position
+   */
+  public static final QNm JSON_UPDATE_SELECTOR_NOT_RESOLVED = new QNm(Namespaces.JERR_NSURI,
+                                                                      Namespaces.JERR_PREFIX,
+                                                                      "JNUP0016");
 }

@@ -1,0 +1,88 @@
+/*
+ * [New BSD License]
+ * Copyright (c) 2011-2012, Brackit Project Team <info@brackit.org>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the Brackit Project Team nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package io.brackit.query.update.json;
+
+import io.brackit.query.ErrorCode;
+import io.brackit.query.QueryContext;
+import io.brackit.query.QueryException;
+import io.brackit.query.Tuple;
+import io.brackit.query.atomic.Atomic;
+import io.brackit.query.atomic.Int32;
+import io.brackit.query.atomic.IntNumeric;
+import io.brackit.query.atomic.QNm;
+import io.brackit.query.jdm.Expr;
+import io.brackit.query.jdm.Item;
+import io.brackit.query.jdm.json.Array;
+
+/**
+ * The rules that the JSON update expressions share, from the JSONiq Extension to XQuery, section "Updating
+ * expressions". They are checked when the expression is evaluated, before its update becomes pending, so that an
+ * error leaves the data as it was.
+ */
+final class JsonUpdateRules {
+  private JsonUpdateRules() {
+  }
+
+  /**
+   * The position in the array that a selector names. As in a lookup, it has to be an integer: casting a fraction
+   * or a string would update an entry that the same path does not read.
+   */
+  static int position(Array array, Expr selector, QueryContext ctx, Tuple tuple) {
+    final Item item = selector.evaluateToItem(ctx, tuple);
+    if (!(item instanceof IntNumeric position)) {
+      throw new QueryException(ErrorCode.JSON_UPDATE_SELECTOR_NOT_A_KEY_OR_POSITION,
+                               "The selector of an array is not a single position: %s",
+                               item);
+    }
+    final IntNumeric length = array.length();
+    if (position.cmp(Int32.ZERO) < 0 || position.cmp(length) >= 0) {
+      throw new QueryException(ErrorCode.JSON_UPDATE_SELECTOR_NOT_RESOLVED,
+                               "The array of length %s has no position %s",
+                               length,
+                               position);
+    }
+    return position.intValue();
+  }
+
+  /**
+   * The key that a selector names. A lookup reads an integer as the position of a field and any other atomic item
+   * as its string, so an integer names no key.
+   */
+  static QNm key(Expr selector, QueryContext ctx, Tuple tuple) {
+    final Item item = selector.evaluateToItem(ctx, tuple);
+    if (item instanceof QNm key) {
+      return key;
+    }
+    if (item instanceof Atomic key && !(item instanceof IntNumeric)) {
+      return new QNm(key.stringValue());
+    }
+    throw new QueryException(ErrorCode.JSON_UPDATE_SELECTOR_NOT_A_KEY_OR_POSITION,
+                             "The selector of an object is not a single key: %s",
+                             item);
+  }
+}

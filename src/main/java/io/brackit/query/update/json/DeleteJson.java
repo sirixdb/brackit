@@ -31,9 +31,6 @@ import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
 import io.brackit.query.Tuple;
-import io.brackit.query.atomic.Int32;
-import io.brackit.query.atomic.QNm;
-import io.brackit.query.atomic.Str;
 import io.brackit.query.jdm.Expr;
 import io.brackit.query.jdm.Item;
 import io.brackit.query.jdm.Iter;
@@ -106,17 +103,10 @@ public final class DeleteJson implements Expr {
     }
 
     // Path-based deletion (e.g., delete json $obj.field or delete json $arr[idx])
-    if (item instanceof Array) {
-      ctx.addPendingUpdate(new DeleteArrayIndexOp((Array) item,
-                                                  ((Int32) fieldOrIndex.evaluateToItem(ctx, tuple)).intValue()));
+    if (item instanceof Array array) {
+      ctx.addPendingUpdate(new DeleteArrayIndexOp(array, JsonUpdateRules.position(array, fieldOrIndex, ctx, tuple)));
     } else {
-      final Item evaluatedItem = fieldOrIndex.evaluateToItem(ctx, tuple);
-
-      if (evaluatedItem instanceof QNm qNm) {
-        ctx.addPendingUpdate(new DeleteRecordFieldOp((Object) item, qNm));
-      } else if (evaluatedItem instanceof Str) {
-        ctx.addPendingUpdate(new DeleteRecordFieldOp((Object) item, new QNm(evaluatedItem.toString())));
-      }
+      ctx.addPendingUpdate(new DeleteRecordFieldOp((Object) item, JsonUpdateRules.key(fieldOrIndex, ctx, tuple)));
     }
   }
 
