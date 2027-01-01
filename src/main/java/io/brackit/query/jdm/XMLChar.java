@@ -68,7 +68,7 @@ public class XMLChar {
 
   public static boolean isChar(int c) {
     return c == '\t' || c == '\n' || c == '\r' || '\u0020' <= c && c <= '\uD7FF' || '\uE000' <= c && c <= '\uFFFD'
-        || 0x10000 <= c && c <= 0xEFFFF;
+        || 0x10000 <= c && c <= 0x10FFFF;
   }
 
   public static String toString(int c) {
@@ -93,13 +93,12 @@ public class XMLChar {
     if (end <= start) {
       return false;
     }
-    int i = start;
-    char c = s.charAt(i++);
+    int c = s.codePointAt(start);
     if (c == ':' || c == '.' || !isNameStartChar(c)) {
       return false;
     }
-    while (i < end) {
-      c = s.charAt(i++);
+    for (int i = start + Character.charCount(c); i < end; i += Character.charCount(c)) {
+      c = s.codePointAt(i);
       if (c == ':' || c == '.' || !isNameChar(c)) {
         return false;
       }
