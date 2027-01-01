@@ -114,10 +114,11 @@ public class SupplementaryCharacterTest {
       assertEquals(false, XMLChar.isNCName(name), name);
       assertThrows(DocumentException.class, () -> new PID2Node(new QNm(name), new Str("v")), name);
     }
-    for (String name : new String[] { "", ":", ".", "a:b", "a.b", "a:" }) {
+    for (String name : new String[] { "", ":", ".", "a:b", ".b", "a:" }) {
       assertEquals(false, XMLChar.isNCName(name), name);
     }
     assertEquals(true, XMLChar.isNCName("a\u0300-1"));
+    assertEquals(true, XMLChar.isNCName("a.b"));
   }
 
   @Test

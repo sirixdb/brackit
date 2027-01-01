@@ -129,7 +129,7 @@ public class ComputedNameTest {
     assertEquals(expected, run(query), query);
   }
 
-  /** XML Names: a full stop is a character of a name, but not its first one. In a query it ends the name. */
+  /** XML Names: a full stop is a character of a name, but not its first one. */
   @Test
   public void namesWithFullStops() {
     assertTrue(XMLChar.isQName("a.b"));
@@ -138,10 +138,27 @@ public class ComputedNameTest {
     assertFalse(XMLChar.isQName("a:b:c"));
     assertFalse(XMLChar.isQName(":a"));
     assertFalse(XMLChar.isQName("a:"));
-    assertFalse(XMLChar.isNCName("a.b"));
+    assertTrue(XMLChar.isNCName("a.b"));
+    assertFalse(XMLChar.isNCName(".b"));
     assertTrue(XMLChar.isQName("a.b:c.d"));
     assertFalse(XMLChar.isQName("a:.d"));
     assertEquals("a.b", run("local-name-from-QName(QName('u', 'p:a.b'))"));
+  }
+
+  /** Nothing but a name can follow there, so that the full stop is part of it and accesses no field. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "<a.b/> | <a.b/>", "<a.b>x</a.b > | <a.b>x</a.b>",
+      "<a.b><c.d e.f='1'/></a.b> | <a.b><c.d e.f=\"1\"/></a.b>", "<e a.b='1' c='2'/> | <e a.b=\"1\" c=\"2\"/>",
+      "<p.q:a.b xmlns:p.q='u'/> | <p.q:a.b xmlns:p.q=\"u\"/>", "<a./> | <a./>", "<a..b/> | <a..b/>",
+      "<?a.b v?> | <?a.b v?>", "processing-instruction {' a.b '} {'v'} | <?a.b v?>",
+      "count(<e><?a.b v?><?a v?></e>/processing-instruction('a.b')) | 1",
+      "<e>{let $o := {'x': {'y': 5}} return <f.g h.i='{$o.x.y}'>{$o.x.y}</f.g>}</e> | <e><f.g h.i=\"5\">5</f.g></e>",
+      "processing-instruction {'.b'} {'v'} | err:XQDY0041", "processing-instruction {'a:b'} {'v'} | err:XQDY0041",
+      "<.a/> | err:XPST0003", "<a .b='1'/> | err:XPST0003", "<a.b></a.c> | err:XPST0003", "<a.b></a> | err:XPST0003",
+      "<a></a.b> | err:XPST0003", "let $a := {'b': 1} return $a.b | 1", "<e><a>1</a></e>/a.b | err:XPST0003",
+      "let $o := {'x': <e><y>1</y></e>} return $o.x/y/text() | 1" })
+  public void fullStopsInMarkupAndStrings(String query, String expected) {
+    assertEquals(expected, run(query));
   }
 
   /** An element keeps its namespace when its parent has another default namespace, in the output and in memory. */

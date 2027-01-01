@@ -514,23 +514,28 @@ public class Tokenizer {
   }
 
   protected EQNameToken laQName() {
-    return laQName(pos);
+    return laQName(pos, false);
+  }
+
+  /** A name in a direct constructor, in which a full stop is a character of the name and no access to a field. */
+  protected EQNameToken laQNameInMarkup() {
+    return laQName(pos, true);
   }
 
   protected EQNameToken laQNameSkipWS(Token token) {
-    return laQName(token.end + ws(token.end));
+    return laQName(token.end + ws(token.end), false);
   }
 
   protected EQNameToken laQNameSkipWS() {
-    return laQName(pos + ws(pos));
+    return laQName(pos + ws(pos), false);
   }
 
   protected EQNameToken laQName(Token token) {
-    return laQName(token.end);
+    return laQName(token.end, false);
   }
 
-  private EQNameToken laQName(int pos) {
-    Token la = laNCName(pos);
+  private EQNameToken laQName(int pos, boolean fullStops) {
+    Token la = laNCName(pos, fullStops);
     if (la == null) {
       return null;
     }
@@ -542,7 +547,7 @@ public class Tokenizer {
     if (c != ':') {
       return new EQNameToken(la.start, la.end, null, null, la.string());
     }
-    Token la2 = laNCName(e);
+    Token la2 = laNCName(e, fullStops);
     if (la2 == null) {
       // TODO illegal? throw exception?
       return new EQNameToken(la.start, la.end, null, null, la.string());
@@ -568,7 +573,7 @@ public class Tokenizer {
   }
 
   private EQNameToken laEQName(int pos, boolean cond) throws TokenizerException {
-    EQNameToken la = laQName(pos);
+    EQNameToken la = laQName(pos, false);
     if (la != null) {
       return la;
     }
@@ -609,17 +614,21 @@ public class Tokenizer {
   }
 
   private Token laNCName(int pos) {
+    return laNCName(pos, false);
+  }
+
+  private Token laNCName(int pos, boolean fullStops) {
     if (pos >= end) {
       return null;
     }
     int c = Character.codePointAt(input, pos, end);
-    if (c == ':' || c == '.' || !XMLChar.isNameStartChar(c)) {
+    if (c == ':' || !XMLChar.isNameStartChar(c)) {
       return null;
     }
     int e = pos + Character.charCount(c);
     while (e < end) {
       c = Character.codePointAt(input, e, end);
-      if (c == ':' || c == '.' || !XMLChar.isNameChar(c)) {
+      if (c == ':' || c == '.' && !fullStops || !XMLChar.isNameChar(c)) {
         break;
       }
       e += Character.charCount(c);

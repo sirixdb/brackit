@@ -3339,7 +3339,7 @@ public class JsoniqParser extends Tokenizer {
       }
     }
     // name is expanded after (possible) declaration of in-scope namespaces
-    AST stag = qnameLiteral(false, false);
+    AST stag = markupName(false);
     assert stag != null;
     QNm name = (QNm) stag.getValue();
     AST elem = new AST(XQ.DirElementConstructor);
@@ -3365,7 +3365,7 @@ public class JsoniqParser extends Tokenizer {
       }
       consume("</");
       skipS();
-      EQNameToken la = laQName();
+      EQNameToken la = laQNameInMarkup();
       // match nesting based on literal qname string
       if (la == null || !la.string().equals(name.toString())) {
         throw new IllegalNestingException(name.toString());
@@ -3382,7 +3382,7 @@ public class JsoniqParser extends Tokenizer {
   private AST dirAttribute(boolean expand) throws TokenizerException {
     skipS();
     // name is expanded later in parent element constructor
-    AST attName = qnameLiteral(true, false);
+    AST attName = markupName(true);
     if (attName == null) {
       return null;
     }
@@ -3934,8 +3934,9 @@ public class JsoniqParser extends Tokenizer {
     return new AST(XQ.QNm, la.qname());
   }
 
-  private AST qnameLiteral(boolean cond, boolean skipWS) throws TokenizerException {
-    EQNameToken la = skipWS ? laQNameSkipWS() : laQName();
+  /** A name in a direct constructor. */
+  private AST markupName(boolean cond) throws TokenizerException {
+    EQNameToken la = laQNameInMarkup();
     if (la == null) {
       if (cond) {
         return null;
