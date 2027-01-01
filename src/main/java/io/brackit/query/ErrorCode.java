@@ -753,6 +753,18 @@ public class ErrorCode {
   public static final QNm BIT_DYN_INT_ERROR = new QNm(BIT_NSURI, BIT_PREFIX, "BIDY0300");
 
   /**
+   * err:FOTY0014 - the string value of a function item
+   */
+  public static final QNm ERR_FUNCTION_ITEM_HAS_NO_STRING_VALUE = new QNm(Namespaces.ERR_NSURI,
+                                                                          Namespaces.ERR_PREFIX,
+                                                                          "FOTY0014");
+
+  /**
+   * jerr:JNTY0024 - the string value of an object or an array
+   */
+  public static final QNm JSON_NO_STRING_VALUE = new QNm(Namespaces.JERR_NSURI, Namespaces.JERR_PREFIX, "JNTY0024");
+
+  /**
    * jerr:JNUP0005 - two updates insert a field of the same name into an object
    */
   public static final QNm JSON_UPDATE_DUPLICATE_INSERT = new QNm(Namespaces.JERR_NSURI,

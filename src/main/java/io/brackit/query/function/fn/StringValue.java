@@ -31,11 +31,13 @@ import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
 import io.brackit.query.jdm.Item;
+import io.brackit.query.jdm.json.JsonItem;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.Signature;
 import io.brackit.query.jdm.node.Node;
 import io.brackit.query.module.StaticContext;
 import io.brackit.query.QueryContext;
+import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
 import io.brackit.query.function.AbstractFunction;
 
@@ -63,8 +65,12 @@ public class StringValue extends AbstractFunction {
       return item;
     } else if (item instanceof Atomic) {
       return new Str(((Atomic) item).stringValue());
+    } else if (item instanceof Node<?> node) {
+      return new Str(node.atomize().stringValue());
+    } else if (item instanceof JsonItem) {
+      throw new QueryException(ErrorCode.JSON_NO_STRING_VALUE, "An object or an array has no string value");
     } else {
-      return new Str(((Node<?>) item).atomize().stringValue());
+      throw new QueryException(ErrorCode.ERR_FUNCTION_ITEM_HAS_NO_STRING_VALUE, "A function has no string value");
     }
   }
 }
