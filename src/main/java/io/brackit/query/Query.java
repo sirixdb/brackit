@@ -29,6 +29,8 @@ package io.brackit.query;
 
 import java.io.PrintStream;
 import java.io.PrintWriter;
+import java.util.ArrayList;
+import java.util.List;
 
 import io.brackit.query.jdm.Expr;
 import io.brackit.query.jdm.Item;
@@ -36,6 +38,7 @@ import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.module.Module;
 import io.brackit.query.operator.TupleImpl;
+import io.brackit.query.sequence.ItemSequence;
 import io.brackit.query.update.UpdateList;
 import io.brackit.query.util.Cfg;
 import io.brackit.query.util.serialize.Serializer;
@@ -100,11 +103,17 @@ public class Query {
     if (!lazy || body.isUpdating()) {
       // iterate possibly lazy result sequence to "pull-in" all pending updates
       if (result != null && !(result instanceof Item)) {
+        final List<Item> items = body.isUpdating() ? new ArrayList<>() : null;
         try (Iter it = result.iterate()) {
-          //noinspection StatementWithEmptyBody
-          while (it.next() != null) {
-            // Intentionally left empty.
+          for (Item item; (item = it.next()) != null;) {
+            if (items != null) {
+              items.add(item);
+            }
           }
+        }
+        if (items != null) {
+          // the sequence would evaluate the updates again, and on the changed data
+          result = new ItemSequence(items.toArray(new Item[0]));
         }
       }
       try {
