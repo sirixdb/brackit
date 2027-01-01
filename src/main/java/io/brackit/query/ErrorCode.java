@@ -746,6 +746,13 @@ public class ErrorCode {
   public static final QNm BIT_DYN_INT_ERROR = new QNm(BIT_NSURI, BIT_PREFIX, "BIDY0300");
 
   /**
+   * jerr:JNUP0005 - two updates insert a field of the same name into an object
+   */
+  public static final QNm JSON_UPDATE_DUPLICATE_INSERT = new QNm(Namespaces.JERR_NSURI,
+                                                                 Namespaces.JERR_PREFIX,
+                                                                 "JNUP0005");
+
+  /**
    * jerr:JNUP0006 - an update would give an object two fields of the same name
    */
   public static final QNm JSON_UPDATE_DUPLICATE_KEY = new QNm(Namespaces.JERR_NSURI,
@@ -765,6 +772,13 @@ public class ErrorCode {
   public static final QNm JSON_UPDATE_TARGET_NOT_AN_OBJECT_OR_ARRAY = new QNm(Namespaces.JERR_NSURI,
                                                                               Namespaces.JERR_PREFIX,
                                                                               "JNUP0008");
+
+  /**
+   * jerr:JNUP0009 - two updates replace the value of the same field or array position
+   */
+  public static final QNm JSON_UPDATE_DUPLICATE_REPLACE = new QNm(Namespaces.JERR_NSURI,
+                                                                  Namespaces.JERR_PREFIX,
+                                                                  "JNUP0009");
 
   /**
    * jerr:JNUP0016 - the object has no such key, or the array no such position

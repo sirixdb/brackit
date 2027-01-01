@@ -40,6 +40,8 @@ import io.brackit.query.QueryException;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
+import io.brackit.query.jdm.node.Node;
+import io.brackit.query.update.op.OpType;
 import io.brackit.query.update.op.UpdateOp;
 
 /**
@@ -50,31 +52,50 @@ public final class PendingJsonUpdates {
   }
 
   /**
-   * Several updates may not give one object two fields of the same name (JNUP0006).
+   * Two updates may not replace the value of the same target (JNUP0009), nor give one object two fields of the same
+   * name (JNUP0005 for two insertions, otherwise JNUP0006).
    *
    * @throws QueryException before any of the updates has been applied
    */
-  public static void checkNewKeys(List<UpdateOp> ops) {
+  public static void checkConflicts(List<UpdateOp> ops) {
+    checkReplacements(ops);
+    checkNewKeys(ops);
+  }
+
+  private static void checkReplacements(List<UpdateOp> ops) {
+    Set<java.lang.Object> replaced = null;
+    for (final UpdateOp op : ops) {
+      if (op.getType() == OpType.REPLACE_VALUE && !(op.getTarget() instanceof Node<?>)) {
+        replaced = replaced == null ? new HashSet<>() : replaced;
+        if (!replaced.add(op.getTargetIdentity())) {
+          throw new QueryException(ErrorCode.JSON_UPDATE_DUPLICATE_REPLACE,
+                                   "More than one update replaces the same value of %s",
+                                   op.getTarget());
+        }
+      }
+    }
+  }
+
+  private static void checkNewKeys(List<UpdateOp> ops) {
+    // All insertions come before the renamings.
     Set<TargetFieldIdentity> newKeys = null;
     for (final UpdateOp op : ops) {
       if (op instanceof InsertIntoRecordOp insert) {
         newKeys = newKeys == null ? new HashSet<>() : newKeys;
         final Object source = insert.getSource();
         for (int i = 0, length = source.len(); i < length; i++) {
-          addNewKey(newKeys, insert.getTarget(), source.name(i));
+          addNewKey(newKeys, insert.getTarget(), source.name(i), ErrorCode.JSON_UPDATE_DUPLICATE_INSERT);
         }
       } else if (op instanceof RenameRecordFieldOp rename) {
         newKeys = newKeys == null ? new HashSet<>() : newKeys;
-        addNewKey(newKeys, rename.getTarget(), rename.getNewFieldName());
+        addNewKey(newKeys, rename.getTarget(), rename.getNewFieldName(), ErrorCode.JSON_UPDATE_DUPLICATE_KEY);
       }
     }
   }
 
-  private static void addNewKey(Set<TargetFieldIdentity> newKeys, Object target, QNm key) {
+  private static void addNewKey(Set<TargetFieldIdentity> newKeys, Object target, QNm key, QNm code) {
     if (!newKeys.add(new TargetFieldIdentity(target, key))) {
-      throw new QueryException(ErrorCode.JSON_UPDATE_DUPLICATE_KEY,
-                               "More than one update gives the object a key '%s'",
-                               key);
+      throw new QueryException(code, "More than one update gives the object a key '%s'", key);
     }
   }
 

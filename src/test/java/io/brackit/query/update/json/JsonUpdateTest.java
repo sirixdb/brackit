@@ -2,6 +2,9 @@ package io.brackit.query.update.json;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -276,12 +279,43 @@ public class JsonUpdateTest {
     assertEquals(expected, updated(json, updates));
   }
 
-  /** JNUP0006 for two updates that give an object the same new key. */
+  /** JNUP0006 for an insertion and a renaming that give an object the same new key. */
+  @Test
+  public void severalUpdatesMayNotCreateTheSameKey() {
+    assertRefused("JNUP0006", "{\"a\":1}", "(insert json {\"y\":1} into $d, rename json $d.a as \"y\")");
+  }
+
+  /**
+   * JSONiq, merging of updates: two updates of one kind may not have the same target and selector; JNUP0009 for two
+   * replacements and JNUP0005 for two insertions. Neither of the two values may be dropped without a word.
+   */
   @ParameterizedTest
-  @ValueSource(strings = { "insert json {\"x\":1,\"y\":1} into $d, insert json {\"z\":1,\"y\":2} into $d",
-      "insert json {\"y\":1} into $d, rename json $d.a as \"y\"" })
-  public void severalUpdatesMayNotCreateTheSameKey(String updates) {
-    assertRefused("JNUP0006", "{\"a\":1}", "(" + updates + ")");
+  @CsvSource(delimiter = '|',
+      textBlock = """
+          JNUP0009 | {"a":1,"b":2} | replace json value of $d.a with 5, replace json value of $d.a with 6
+          JNUP0009 | {"a":1,"b":2} | replace json value of $d.a with 5, replace json value of $d.a with 5
+          JNUP0009 | {"a":1,"b":2} | for $i in (5,6) return replace json value of $d.a with $i
+          JNUP0009 | {"a":1,"b":2} | replace json value of $d.b with 3, replace json value of $d.a with 5, replace json value of $d.("a") with 6
+          JNUP0009 | {"a":1,"b":2} | replace json value of $d.a with 5, delete json $d.a, replace json value of $d.a with 6
+          JNUP0009 | [1,2]         | replace json value of $d[1] with 5, replace json value of $d[1] with 6
+          JNUP0009 | [[1],[1]]     | replace json value of $d[0][0] with 5, replace json value of $d[1][0] with 5, replace json value of $d[1][0] with 6
+          JNUP0005 | {"a":1}       | insert json {"x":1,"y":1} into $d, insert json {"z":1,"y":2} into $d
+          JNUP0005 | {"a":1}       | insert json ({"y":1},{"y":1}) into $d
+          """)
+  public void twoUpdatesOfOneTargetAreRefused(String code, String json, String updates) {
+    assertRefused(code, json, "(" + updates + ")");
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+      {"a":1,"b":1} | replace json value of $d.a with 5, replace json value of $d.b with 6       | {"a":5,"b":6}
+      [1,1]         | replace json value of $d[0] with 5, replace json value of $d[1] with 6     | [5,6]
+      [[1],[1]]     | replace json value of $d[0][0] with 5, replace json value of $d[1][0] with 6 | [[5],[6]]
+      [{"a":1},{"a":1}] | for $o in $d[] return replace json value of $o.a with 5                | [{"a":5},{"a":5}]
+      [{},{}]       | for $o in $d[] return insert json {"a":5} into $o                          | [{"a":5},{"a":5}]
+      """)
+  public void updatesOfDifferentTargetsAreAllApplied(String json, String updates, String expected) {
+    assertEquals(expected, updated(json, "(" + updates + ")"));
   }
 
   /** Any set of updates of one array against a model that marks the entries of the original array. */
@@ -379,6 +413,49 @@ public class JsonUpdateTest {
     assertEquals(List.of(new Int32(5), new Int32(6)), third.calls);
   }
 
+  /** Two items of a store are different targets even if they have the same value. */
+  @Test
+  public void storedItemsOfTheSameValueAreDifferentTargets() {
+    String both = "declare variable $e external; (%s, %s)";
+    StoredItem first = new StoredItem(1);
+    StoredItem second = new StoredItem(1);
+    QueryContext ctx = bind(first);
+    ctx.bind(new QNm("e"), second);
+    run(both.formatted("replace json value of $d with 5", "replace json value of $e with 6"), ctx);
+    assertEquals(List.of(new Int32(5)), first.calls);
+    assertEquals(List.of(new Int32(6)), second.calls);
+
+    run(both.formatted("delete json $d", "replace json value of $e with 7"), ctx);
+    assertEquals(List.of(new Int32(5), "deleted"), first.calls);
+    assertEquals(List.of(new Int32(6), new Int32(7)), second.calls);
+
+    run("(delete json $d, replace json value of $d with 8)", ctx);
+    assertEquals(List.of(new Int32(5), "deleted", "deleted"), first.calls);
+
+    QueryException e = assertThrows(QueryException.class,
+                                    () -> run("(replace json value of $d with 8, replace json value of $d with 9)",
+                                              ctx));
+    assertEquals("JNUP0009", e.getCode().getLocalName());
+    assertEquals(3, first.calls.size());
+  }
+
+  /** A store may hand out a new object for the same array or object on each access; they are equal. */
+  @Test
+  public void equalObjectsAndArraysOfAStoreAreOneTarget() {
+    for (String target : new String[] { "{\"a\":1}", "[1]" }) {
+      String selector = target.startsWith("{") ? ".a" : "[0]";
+      Sequence data = data(target);
+      QueryContext ctx = bind(StoredView.of(data));
+      ctx.bind(new QNm("e"), StoredView.of(data));
+      String update = "declare variable $e external; (replace json value of $d%1$s with 5, %2$s $e%1$s %3$s)";
+      QueryException e = assertThrows(QueryException.class,
+                                      () -> run(update.formatted(selector, "replace json value of", "with 6"), ctx));
+      assertEquals("JNUP0009", e.getCode().getLocalName(), target);
+      run(update.formatted(selector, "delete json", ""), ctx);
+      assertEquals(target.startsWith("{") ? "{}" : "[]", print(data));
+    }
+  }
+
   /** The codes of XQuery Update 1.0 §2.4.2 and §2.4.3 for a target without a path. */
   @Test
   public void targetsWithoutAPathFollowXQueryUpdate() {
@@ -389,5 +466,26 @@ public class JsonUpdateTest {
     assertRefused("XUDY0027", new ItemSequence(), "replace json value of $d with 5");
     run("delete json $d", bind(new ItemSequence()));
     assertEquals(List.of(), item.calls);
+  }
+
+  /** The data of a store as it is seen through one access: another object each time, equal by the node. */
+  private record StoredView(Sequence data) implements InvocationHandler {
+    static Sequence of(Sequence data) {
+      Class<?> type = data instanceof Array ? Array.class : io.brackit.query.jdm.json.Object.class;
+      return (Sequence) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type }, new StoredView(data));
+    }
+
+    @Override
+    public Object invoke(Object proxy, Method method, Object[] arguments) throws Throwable {
+      if (method.getName().equals("hashCode")) {
+        return System.identityHashCode(data);
+      }
+      if (method.getName().equals("equals")) {
+        return Proxy.isProxyClass(arguments[0].getClass()) && Proxy.getInvocationHandler(
+                                                                                         arguments[0]) instanceof StoredView other
+            && data == other.data;
+      }
+      return method.invoke(data, arguments);
+    }
   }
 }

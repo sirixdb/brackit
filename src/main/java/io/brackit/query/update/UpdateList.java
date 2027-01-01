@@ -117,7 +117,9 @@ public final class UpdateList {
 
     for (int i = 0, size = ops.size(); i < size; i++) {
       final var firstOperator = ops.get(i);
-      if (checkOps.contains(firstOperator.getType())) {
+      if (checkOps.contains(firstOperator.getType()) && (firstOperator.getTarget() instanceof Node<?> || firstOperator
+                                                                                                                      .getType()
+          == OpType.RENAME)) {
         for (int j = i + 1; j < ops.size(); j++) {
           final var secondOperator = ops.get(j);
 
@@ -129,7 +131,7 @@ public final class UpdateList {
       }
     }
 
-    PendingJsonUpdates.checkNewKeys(ops);
+    PendingJsonUpdates.checkConflicts(ops);
 
     // Collect all target identities marked for deletion
     final Set<Object> deletedTargetIdentities = new HashSet<>();
@@ -252,14 +254,6 @@ public final class UpdateList {
         }
         break;
       case REPLACE_NODE:
-        if (op1.getTarget().itemType().isObject() && op2.getTarget().itemType().isObject()) {
-          return;
-        }
-
-        if (op1.getTarget().itemType().isArray() && op2.getTarget().itemType().isArray()) {
-          return;
-        }
-
         if (op1.getTarget().equals(op2.getTarget())) {
           throw new QueryException(ErrorCode.ERR_UPDATE_DUPLICATE_REPLACE_NODE_TARGET,
                                    "Node %s is target of more than one replace node operation.",
@@ -267,14 +261,6 @@ public final class UpdateList {
         }
         break;
       case REPLACE_VALUE:
-        if (op1.getTarget().itemType().isObject() && op2.getTarget().itemType().isObject()) {
-          return;
-        }
-
-        if (op1.getTarget().itemType().isArray() && op2.getTarget().itemType().isArray()) {
-          return;
-        }
-
         if (op1.getTarget().equals(op2.getTarget())) {
           throw new QueryException(ErrorCode.ERR_UPDATE_DUPLICATE_REPLACE_VALUE_TARGET,
                                    "Node %s is target of more than one replace value operation.",

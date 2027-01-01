@@ -27,9 +27,11 @@
  */
 package io.brackit.query.update.json.op;
 
+import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
+import io.brackit.query.jdm.json.UpdatableJsonItem;
 
 import java.util.Objects;
 
@@ -41,6 +43,9 @@ import java.util.Objects;
  * <p>
  * Important: These must be shared types (not private inner classes) so that
  * {@code Set.contains()} can match identities across different operation classes.
+ * <p>
+ * Objects and arrays are compared with {@code equals}: it is the identity for those in memory, and a store may hand
+ * out a new instance for the same node on each access.
  */
 record TargetIndexIdentity(Array target, int index) {
   @Override
@@ -51,12 +56,12 @@ record TargetIndexIdentity(Array target, int index) {
     if (!(o instanceof TargetIndexIdentity that)) {
       return false;
     }
-    return target == that.target && index == that.index;
+    return target.equals(that.target) && index == that.index;
   }
 
   @Override
   public int hashCode() {
-    return System.identityHashCode(target) * 31 + index;
+    return target.hashCode() * 31 + index;
   }
 }
 
@@ -69,11 +74,25 @@ record TargetFieldIdentity(Object target, QNm field) {
     if (!(o instanceof TargetFieldIdentity that)) {
       return false;
     }
-    return target == that.target && Objects.equals(field, that.field);
+    return target.equals(that.target) && Objects.equals(field, that.field);
   }
 
   @Override
   public int hashCode() {
-    return System.identityHashCode(target) * 31 + Objects.hashCode(field);
+    return target.hashCode() * 31 + Objects.hashCode(field);
+  }
+}
+
+/** An item of a store without a path to it. Atomic items are equal by their value, which does not tell them apart. */
+record TargetItemIdentity(UpdatableJsonItem target) {
+  @Override
+  public boolean equals(java.lang.Object o) {
+    return o instanceof TargetItemIdentity that && (target == that.target || !(target instanceof Atomic) && target
+                                                                                                                  .equals(that.target));
+  }
+
+  @Override
+  public int hashCode() {
+    return target.hashCode();
   }
 }
