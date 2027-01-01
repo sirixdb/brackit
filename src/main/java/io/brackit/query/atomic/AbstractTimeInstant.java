@@ -43,6 +43,8 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
 
   public static final DTD MAX_TIMEZONE = new DTD(false, (byte) 14, (byte) 0, (byte) 0, (byte) 0);
 
+  private static final int MINUTES_PER_DAY = 24 * 60;
+
   /**
    * The timezone of this machine when the class was loaded.
    *
@@ -65,7 +67,48 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
   /** Equal points in time have one hash, whatever timezone they are written with. */
   @Override
   public final int hashCode() {
-    return (int) (instant() * 0x9E3779B97F4A7C15L >>> 32);
+    final DTD timezone = getTimezone();
+    if (timezone == null || timezone == UTC_TIMEZONE) {
+      return hash(getYear(), getMonth(), getDay(), getHours(), getMinutes(), getMicros());
+    }
+    final int offset = timezone.getHours() * 60 + timezone.getMinutes();
+    final int minutes = getHours() * 60 + getMinutes() + (timezone.isNegative() ? offset : -offset);
+    if (minutes >= 0 && minutes < MINUTES_PER_DAY) {
+      return hash(getYear(), getMonth(), getDay(), minutes / 60, minutes % 60, getMicros());
+    }
+    return hashOfOtherDay(minutes);
+  }
+
+  /** The hash of a point in time that is on another day in UTC, the given minutes after the start of the day here. */
+  private int hashOfOtherDay(int minutes) {
+    // a type without month or day counts them from 0, the calendar from 1
+    final int firstMonth = Math.min(getMonth(), 1);
+    final int firstDay = Math.min(getDay(), 1);
+    int year = getYear();
+    int month = getMonth() - firstMonth + 1;
+    int day = getDay() - firstDay + 1 + Math.floorDiv(minutes, MINUTES_PER_DAY);
+    if (day < 1) {
+      month--;
+      if (month < 1) {
+        month = 12;
+        year--;
+      }
+      day += maxDayInMonth(year, month);
+    } else if (day > maxDayInMonth(year, month)) {
+      day -= maxDayInMonth(year, month);
+      month++;
+      if (month > 12) {
+        month = 1;
+        year++;
+      }
+    }
+    final int minutesOfDay = Math.floorMod(minutes, MINUTES_PER_DAY);
+    return hash(year, month - 1 + firstMonth, day - 1 + firstDay, minutesOfDay / 60, minutesOfDay % 60, getMicros());
+  }
+
+  private static int hash(int year, int month, int day, int hours, int minutes, int micros) {
+    final int days = (year << 9) ^ (month << 5) ^ day;
+    return AbstractDuration.mix((days << 11) ^ (hours << 6) ^ minutes) ^ micros;
   }
 
   protected DTD parseTimezone(String str, char[] charArray, int pos, int length) throws QueryException {
