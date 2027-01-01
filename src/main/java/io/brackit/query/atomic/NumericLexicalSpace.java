@@ -42,10 +42,11 @@ final class NumericLexicalSpace {
    */
   static boolean isPlain(String str) {
     final int length = str.length();
-    final char last = length > 0 ? str.charAt(length - 1) : ' ';
-    return last >= '0' && last <= '9' && str.charAt(0) > ' ' && (length < 5 || (str.charAt(1) | 0x20) != 'x' && (str
-                                                                                                                    .charAt(2)
-        | 0x20) != 'x');
+    return switch (length > 0 ? str.charAt(length - 1) : ' ') {
+      case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> str.charAt(0) > ' ' && (length < 5 || (str.charAt(1)
+          | 0x20) != 'x' && (str.charAt(2) | 0x20) != 'x');
+      default -> false;
+    };
   }
 
   /** Whether the string has only characters of a decimal numeral with an exponent. */
