@@ -45,6 +45,7 @@ import io.brackit.query.jdm.Item;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.JsonItem;
 import io.brackit.query.jdm.json.Object;
+import io.brackit.query.sequence.ItemSequence;
 
 /**
  * @author Sebastian Baechle
@@ -76,7 +77,7 @@ public class ObjectExpr implements Expr {
       } else {
         final var names = new ArrayList<QNm>();
         final var values = new ArrayList<Sequence>();
-        try (var iter = i.iterate()) {
+        try (var iter = (i == null ? new ItemSequence() : i).iterate()) {
           Item item;
           while ((item = iter.next()) != null) {
             if (!(item instanceof final Object object)) {
