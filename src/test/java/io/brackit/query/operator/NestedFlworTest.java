@@ -59,7 +59,8 @@ public class NestedFlworTest {
       "for $a in (0,1) group by $a let $x := for $b in 2 return $a where $x = $a return $a | 0 1",
       "for $a in (2,0) let $x := for $d in 1 for $e in $d let $y := for $f in $a return $f where $a < $y group by $e return $y return ($a, [$x]) | 2 [] 0 []",
       "for $a in 1 let $x := for $b in 1 where $a eq $b let $y := for $c in () return $c return $b return $x | 1",
-      "for $a in 1 let $x := let $y := for $b in () return $b return $a return $x | 1" })
+      "for $a in 1 let $x := let $y := for $b in () return $b return $a return $x | 1",
+      "for $a in (1,2) for $b in (1,2) let $x := for $c in (1,2,3) for $d in ($a,$b) where $c = $d return $c return [$x] | [1,1] [1,2] [1,2] [2,2]" })
   public void anEmptyNestedExpressionKeepsTheTupleOnce(String query, String expected) {
     assertEquals(expected, run(query), query);
   }
@@ -74,7 +75,8 @@ public class NestedFlworTest {
       "for $a in (1,2,3) let $g := 1 group by $g order by fn:count($a) return [fn:max($a), $a] | [3,1,2,3]",
       "for $a in (1,2) let $x := for $b in (1,2,2) where $b eq $a return $b where fn:count($x) ge 1 for $c in (1,2) where $c eq $a return ($x,';') | 1 ; 2 2 ;",
       "for $a in (1,2) let $x := for $b in (1,2,2) where $b eq $a return $b for $c in (1,2) where $c eq $a return (fn:count($x),';') | 1 ; 2 ;",
-      "for $a in (1,2) let $k := 1 let $x := for $b in (1,2,2) where $b = $a return $b let $s := fn:sum($x) group by $k let $t := fn:count($x) group by $t return ($t, fn:count($s)) | 3 2" })
+      "for $a in (1,2) let $k := 1 let $x := for $b in (1,2,2) where $b = $a return $b let $s := fn:sum($x) group by $k let $t := fn:count($x) group by $t return ($t, fn:count($s)) | 3 2",
+      "for $a in (1,2) let $k := 1 let $x := for $b in (1,2,2) where $b = $a return $b group by $k return fn:sum($x) | 5" })
   public void groupedVariablesKeepAllValuesForLaterClauses(String query, String expected) {
     assertEquals(expected, run(query), query);
   }

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -39,6 +40,38 @@ public class OptimizedPlanTest {
       """)
   public void aSumOfANestedLoopNeedsNoList(String query, int sums) {
     assertEquals(sums, count(optimized(query), XQ.SumAgg));
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', textBlock = """
+      for $a in (1,2) return for $b in (2,3) where $b = $a return $b | 1
+      for $a in (1,2) return for $b in (2,3) order by $b return $b | 2
+      for $a in (1,2) return for $b in (2,3) group by $b return $b | 2
+      for $a in (1,2) return for $b in (2,3) count $n return $n | 2
+      """)
+  public void aLoopAfterReturnBelongsToTheSamePipelineIfItSeesSingleRows(String query, int pipelines) {
+    assertEquals(pipelines, count(optimized(query), XQ.PipeExpr));
+  }
+
+  /** The join of the nested loops also keeps the rows without a match; a second join would only do that. */
+  @Test
+  public void nestedLoopsOfALetNeedOneJoin() {
+    AST plan = optimized(
+                         "for $a in (1,2) let $x := for $b in (1,2) for $c in (2,3) where $b = $c return $c return [$x]");
+    AST join = find(plan, XQ.Join);
+    assertEquals(1, count(plan, XQ.Join));
+    assertEquals(1, count(join.getChild(2), XQ.GroupBy));
+  }
+
+  private static AST find(AST node, int type) {
+    for (int i = 0; i < node.getChildCount(); i++) {
+      AST child = node.getChild(i);
+      AST found = child.getType() == type ? child : find(child, type);
+      if (found != null) {
+        return found;
+      }
+    }
+    return null;
   }
 
   private static AST optimized(String query) {

@@ -84,12 +84,12 @@ public abstract class AggFunChecker extends ScopeWalker {
       }
       return REFERENCED;
     }
-    boolean grouping = node.getType() == XQ.GroupBy && node.getChild(node.getChildCount() - 2).getChild(0).getType()
-        == XQ.SequenceAgg;
+    if (state == NOT_GROUPED && node.getType() == XQ.GroupBy && node.getChild(node.getChildCount() - 2)
+                                                                    .getChild(0)
+                                                                    .getType() == XQ.SequenceAgg) {
+      state = GROUPED;
+    }
     for (int i = 0; i < node.getChildCount(); i++) {
-      if (grouping && i == node.getChildCount() - 1 && state == NOT_GROUPED) {
-        state = GROUPED;
-      }
       state = collect(var, node.getChild(i), nodes, state);
     }
     return state;

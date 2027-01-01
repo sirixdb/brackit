@@ -350,7 +350,7 @@ tests = ["io.brackit.query.compiler.optimizer.CorrelatedTableJoinTest", "io.brac
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.TopDownPipeline"
-tests = ["io.brackit.query.compiler.optimizer.WindowClauseTest", "io.brackit.query.operator.NestedFlworTest"]
+tests = ["io.brackit.query.compiler.optimizer.WindowClauseTest", "io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.OptimizedPlanTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.ScopeWalker"
@@ -514,4 +514,4 @@ tests = ["io.brackit.query.expr.AxesTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.LeftJoinLifting"
-tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest"]
+tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest", "io.brackit.query.compiler.optimizer.OptimizedPlanTest"]
