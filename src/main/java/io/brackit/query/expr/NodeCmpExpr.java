@@ -51,13 +51,13 @@ public class NodeCmpExpr implements Expr {
     Preceding {
       @Override
       public Bool compare(QueryContext ctx, Node<?> left, Node<?> right) {
-        return left.isPrecedingOf(right) ? Bool.TRUE : Bool.FALSE;
+        return left.cmp(right) < 0 ? Bool.TRUE : Bool.FALSE;
       }
     },
     Following {
       @Override
       public Bool compare(QueryContext ctx, Node<?> left, Node<?> right) {
-        return left.isFollowingOf(right) ? Bool.TRUE : Bool.FALSE;
+        return left.cmp(right) > 0 ? Bool.TRUE : Bool.FALSE;
       }
     };
 

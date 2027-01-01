@@ -2,6 +2,8 @@ package io.brackit.query.expr;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -14,6 +16,7 @@ import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
 import io.brackit.query.QueryContext;
 import io.brackit.query.atomic.QNm;
+import io.brackit.query.atomic.Str;
 import io.brackit.query.jdm.Axis;
 import io.brackit.query.jdm.Item;
 import io.brackit.query.jdm.Iter;
@@ -190,4 +193,34 @@ public class AxesTest {
     });
   }
 
+  @Test
+  public void nodeComparisonsFollowDocumentOrder() {
+    forEachTree(model -> {
+      for (int i = 0; i < model.nodes().size(); i++) {
+        for (int j = 0; j < model.nodes().size(); j++) {
+          Node<?> left = model.nodes().get(i);
+          Node<?> right = model.nodes().get(j);
+          assertEquals(Integer.signum(i - j), Integer.signum(left.cmp(right)), left + " and " + right);
+          assertEquals(i < j, compare(NodeCmpExpr.NodeCmp.Preceding, left, right), left + " << " + right);
+          assertEquals(i > j, compare(NodeCmpExpr.NodeCmp.Following, left, right), left + " >> " + right);
+          assertEquals(i == j, compare(NodeCmpExpr.NodeCmp.Is, left, right), left + " is " + right);
+        }
+      }
+    });
+  }
+
+  private static boolean compare(NodeCmpExpr.NodeCmp comparison, Node<?> left, Node<?> right) {
+    return comparison.compare(null, left, right).bool;
+  }
+
+  @Test
+  public void nodesOfDifferentTreesHaveOneOrder() {
+    String query = "let $a := <a i='1'/> let $b := <b/> return (($a << $b) = ($a/@i << $b), ($a << $b) != ($b << $a), "
+        + "($a << $b) = ($b >> $a), $a << $a/@i, $a/@i >> $a, $a << $a)";
+    StringWriter out = new StringWriter();
+    new Query(query).serialize(new BrackitQueryContext(), new PrintWriter(out, true));
+    assertEquals("true true true true true false", out.toString());
+  }
+
+  //TESTS
 }

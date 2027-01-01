@@ -499,3 +499,7 @@ tests = ["io.brackit.query.operator.NestedFlworTest"]
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.JoinGroupDemarcation"
 tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest"]
+
+[[association]]
+class = "io.brackit.query.expr.NodeCmpExpr"
+tests = ["io.brackit.query.expr.AxesTest"]
