@@ -85,7 +85,7 @@ public class PullEvaluation extends Walker {
 
     // the join gets its marker with its left input and the post-join part
     List<QNm> check2 = appendCheck(check, postJoinVar);
-    int enclosing = check2.size() - 1;
+    List<QNm> enclosing = IterationChecks.checks(join);
     IterationChecks.add(left, enclosing, postJoinVar);
     IterationChecks.add(post, enclosing, postJoinVar);
     join.setProperty("check", check2);

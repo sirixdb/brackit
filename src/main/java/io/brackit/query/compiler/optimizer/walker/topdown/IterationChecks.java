@@ -48,13 +48,18 @@ final class IterationChecks {
    * iteration
    * for which it has no match.
    */
-  static void add(AST operator, int enclosing, QNm checkVar) {
+  static void add(AST operator, List<QNm> enclosing, QNm checkVar) {
     for (AST op = operator; op.getType() != XQ.End; op = op.getLastChild()) {
-      if (op.getType() == XQ.Start) {
+      if (op.getType() == XQ.Start || op.checkProperty(JoinGroupDemarcation.RUNS_ON)) {
         continue;
       }
-      List<QNm> checks = new ArrayList<>(checks(op));
-      checks.add(Math.min(enclosing, checks.size()), checkVar);
+      List<QNm> checks = new ArrayList<>(enclosing);
+      checks.add(checkVar);
+      for (QNm nested : checks(op)) {
+        if (!enclosing.contains(nested)) {
+          checks.add(nested);
+        }
+      }
       op.setProperty("check", checks);
       if (op.getType() == XQ.Join) {
         op.setProperty("leftJoin", Boolean.TRUE);
@@ -65,7 +70,7 @@ final class IterationChecks {
   }
 
   @SuppressWarnings("unchecked")
-  private static List<QNm> checks(AST operator) {
+  static List<QNm> checks(AST operator) {
     List<QNm> checks = (List<QNm>) operator.getProperty("check");
     return checks == null ? List.of() : checks;
   }

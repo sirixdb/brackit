@@ -140,6 +140,7 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
 - **`group by` followed by a join or a second `group by`:** grouped variables had only their first value there (`fn:sum($b)` gave 5 instead of 22). Now they have all values.
 - **`where` after `count $c`:** the condition was evaluated first, so that `$c` numbered only the remaining rows. Now `$c` is the number of the row before the condition.
 - **Queries with many variables in nested loops:** some failed with `IllegalArgumentException: Comparison method violates its general contract!`. Now they are compiled.
+- **Two or more joins in nested loops, or a join after `count` or `group by`:** some queries used the rows of an earlier outer row, or numbered the wrong rows. Now each outer row has its own.
 - **`where` after `satisfies` and in `catch`:** it raised an internal error. Now it works.
 - **`allowing empty` with filters:** it raised an internal error. Now it works.
 - **Endless recursion and too deep nesting:** they ended in a StackOverflowError. Now they raise bit:BIDY0006, which
@@ -263,6 +264,8 @@ of an error. In the updates `$d` is changed, and the result is `$d` after the qu
 | `for $a in (1,1) for $b in (5,6) let $g := 1 group by $g for $c in (1,2) where $g = $c return (fn:sum($b), fn:count($b))` | `5 1` | `22 4` |
 | `for $a in (1,2,3) let $g := $a mod 2 let $h := 1 group by $g, $h group by $h return fn:count($a)` | `2` | `3` |
 | `for $a in (2,1) count $c where $a eq 1 return $c` | `1` | `2` |
+| `for $a in 1 let $x := for $c at $p in (2,1) for $e in (0,1) where $e < $a for $d in 2 where $p != $d and $p = $d return 5 return [$x]` | `[5]` | `[]` |
+| `for $a in (0,1) let $x := 1 count $n for $d in $x where $d eq $n and $d = $a return $d` | `1` | nothing |
 | `last()` | `BIDY0001` | `XPDY0002` |
 | `for tumbling window $w in (1, 2, 3) start when true() return count($w)` | `XPST0003` | `BIDY0005` |
 | `typeswitch ({}.a) case xs:integer return 1 default return 2` | Exception | `2` |

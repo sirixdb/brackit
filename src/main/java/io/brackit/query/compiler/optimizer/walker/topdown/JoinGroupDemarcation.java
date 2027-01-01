@@ -39,6 +39,9 @@ import io.brackit.query.compiler.XQ;
  */
 public class JoinGroupDemarcation extends ScopeWalker {
 
+  /** A count that does not start again with each iteration: two join groups never have the same number. */
+  static final String RUNS_ON = "runsOn";
+
   private int tableJoinGroupVar;
 
   private QNm createGroupVarName() {
@@ -53,18 +56,23 @@ public class JoinGroupDemarcation extends ScopeWalker {
 
     // find closest scope from which
     // right input is independent of
-    VarRef refs = findVarRefs(join.getChild(1));
-    Scope[] scopes = sortScopes(refs);
     Scope local = findScope(join);
-
-    AST stopAt = null;
-    for (int i = scopes.length - 1; i >= 0; i--) {
-      Scope scope = scopes[i];
-      if (scope.compareTo(local) < 0) {
-        stopAt = scope.node;
-        break;
+    Scope closest = null;
+    for (VarRef ref = findVarRefs(join.getChild(1)); ref != null; ref = ref.next) {
+      Scope scope = ref.var.scope;
+      if (scope == local) {
+        // the join binds the variables of its output again; look for the one that goes into it
+        Var input = local.parent.resolve(ref.var.var);
+        if (input == null) {
+          continue;
+        }
+        scope = input.scope;
+      }
+      if (scope.compareTo(local) < 0 && (closest == null || scope.compareTo(closest) > 0)) {
+        closest = scope;
       }
     }
+    AST stopAt = closest == null ? null : closest.node;
 
     // locate farthest scope we can go to
     AST anc = join.getParent();
@@ -74,6 +82,9 @@ public class JoinGroupDemarcation extends ScopeWalker {
       if (anc.getType() == XQ.Start) {
         if (anc.getParent().getType() != XQ.Join) {
           return join;
+        }
+        if (reachedStopAt && anc.getChildIndex() == 2) {
+          break; // the right input depends on the output of the join before this one
         }
         anc = anc.getParent().getParent();
       } else if (anc.getType() == XQ.LetBind) {
@@ -96,6 +107,7 @@ public class JoinGroupDemarcation extends ScopeWalker {
     AST runVarBinding = new AST(TypedVariableBinding);
     runVarBinding.addChild(new AST(Variable, joingroupVar));
     count.addChild(runVarBinding);
+    count.setProperty(RUNS_ON, Boolean.TRUE);
     count.addChild(anc.getLastChild().copyTree());
     anc.replaceChild(anc.getChildCount() - 1, count);
     refreshScopes(anc, true);

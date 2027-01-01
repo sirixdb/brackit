@@ -51,7 +51,13 @@ public class NestedFlworTest {
       "for $a in (4,3) let $x := for $b in (1,2) for $c in () return $b return ($a, [$x]) | 4 [] 3 []",
       "for $a in (4,3) let $x := for $b in (1,2,3) for $c in {'b':7}[?$b eq 2].b return ($b,$c) return ($a, [$x]) | 4 [2,7] 3 [2,7]",
       "for $a in (4,3) let $x := for $b in (1,2,3) for $c in (1 to 3)[?$b eq 1] return $c return ($a, [$x]) | 4 [1,2,3] 3 [1,2,3]",
-      "for $a in (4,3) let $x := for $b in (1,2) for $c in () return 5 let $y := for $d in (4,5) where $d eq $a return $d return ($a, [$y]) | 4 [4] 3 []" })
+      "for $a in (4,3) let $x := for $b in (1,2) for $c in () return 5 let $y := for $d in (4,5) where $d eq $a return $d return ($a, [$y]) | 4 [4] 3 []",
+      "for $a in (2,0) let $x := for $b in 1 let $y := for $c in () return $c return $y return $a | 2 0",
+      "for $a in (2,0) let $x := for $b in 1 let $y := for $c in (1,2) where $c eq $a return $c return ($b,$y) return ($a, [$x]) | 2 [1,2] 0 [1]",
+      "for $a in (2,1) let $x := for $b in 2 let $d := 2 where $b = $d for $c in 1 where $a < $b or $c = 7 where $c < $b return $c return [$x] | [] [1]",
+      "for $a in 1 let $x := for $c at $p in (2,1) for $e in (0,1) where $e < $a for $d in 2 where $p != $d and $p = $d return 5 return [$x] | []",
+      "for $a in (0,1) group by $a let $x := for $b in 2 return $a where $x = $a return $a | 0 1",
+      "for $a in (2,0) let $x := for $d in 1 for $e in $d let $y := for $f in $a return $f where $a < $y group by $e return $y return ($a, [$x]) | 2 [] 0 []" })
   public void anEmptyNestedExpressionKeepsTheTupleOnce(String query, String expected) {
     assertEquals(expected, run(query), query);
   }
@@ -76,7 +82,10 @@ public class NestedFlworTest {
       "for $a in (2,1,3) count $c where $a ge 2 count $d return [$c,$d] | [1,1] [3,2]",
       "for $a in (2,1,3) where $a ge 2 count $c return $c | 1 2",
       "for $a in (2,1,3) count $c for $b in (1,2) where $a eq $b return $c | 1 2",
-      "for $a in (1,2,3) let $g := $a mod 2 group by $g where $g eq 1 return [$a] | [1,3]" })
+      "for $a in (1,2,3) let $g := $a mod 2 group by $g where $g eq 1 return [$a] | [1,3]",
+      "for $a in (0,1) let $x := 1 count $n for $d in $x where $d eq $n and $d = $a return $d | ''",
+      "for $a in (1,0) let $x := 1 count $n for $d in $x where $d eq $n and $d = $a return [$a,$n,$d] | [1,1,1]",
+      "for $a in (1,2) let $x := 2 count $n for $d in $x where $d eq $n and $d = $a return [$a,$n,$d] | [2,2,2]" })
   public void countNumbersTheTuplesBeforeALaterWhere(String query, String expected) {
     assertEquals(expected, run(query), query);
   }

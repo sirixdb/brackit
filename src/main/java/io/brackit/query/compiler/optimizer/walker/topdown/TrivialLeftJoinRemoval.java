@@ -77,7 +77,7 @@ public final class TrivialLeftJoinRemoval extends Walker {
     appendTo = copyPipeline(appendTo, join.getChild(2).getChild(0));
     AST end = new AST(XQ.End);
     appendTo.addChild(end);
-    IterationChecks.add(count.getLastChild(), check == null ? 0 : check.size(), checkVar);
+    IterationChecks.add(count.getLastChild(), IterationChecks.checks(join), checkVar);
     appendTo.replaceChild(end.getChildIndex(), join.getChild(3).copyTree());
 
     AST parent = join.getParent();
