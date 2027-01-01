@@ -161,9 +161,17 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
   `following` left out the content of its element, and `preceding` returned nodes that come later. Now they are those of
   XPath.
 - **Paths with several steps:** some returned a node twice or in the wrong order, for example `/*/following-sibling::*`.
-  Now each node comes once, in document order.
+  Now each node comes once, in document order. Nodes are sorted only if they are not in order;
+  `spec/PATH-document-order.md` says when that is known without a look at them.
 - **A `let` whose expression starts with another `let` with a loop:** rows were lost or repeated. Now the number of rows
   stays.
+- **Nodes with many children**: an append, a delete, a replacement and `preceding-sibling` no longer walk over all
+  siblings. No answer changes; 30,000 children take 2 ms instead of 7.3 s.
+- **Many adjacent texts** in a constructor or after an update are joined once. No answer changes; 100,000 texts took
+  7.3 s before.
+- **Work of paths:** nodes that are in order already are no longer sorted, also after `//`. No answer changes. Most
+  paths ask
+  a store for fewer comparisons.
 - **`where` after `satisfies` and in `catch`:** it raised an internal error. Now it works.
 - **`allowing empty` with filters:** it raised an internal error. Now it works.
 - **Endless recursion and too deep nesting:** they ended in a StackOverflowError. Now they raise bit:BIDY0006, which

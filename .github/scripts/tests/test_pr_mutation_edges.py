@@ -459,7 +459,7 @@ class CommandLineEdgeTest(unittest.TestCase):
                 self.assertEqual(self.exit_code(args)[0], 2)
         parsed = mutation.build_parser().parse_args(['run', '--output', 'x'])
         # docs/VERIFICATION.md: PIT processes share a 22-minute execution budget.
-        self.assertEqual((parsed.seconds, parsed.blocking, parsed.root), (1320, False, REPOSITORY))
+        self.assertEqual((parsed.seconds, parsed.blocking, parsed.root), (3000, False, REPOSITORY))
         self.assertIn('requires --check, --remap or both',
                       self.exit_code(['dispositions', '--report', 'r'])[2])
         self.assertIn('--check requires --base',

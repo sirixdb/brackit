@@ -27,6 +27,8 @@
  */
 package io.brackit.query.expr;
 
+import java.util.Arrays;
+
 import io.brackit.query.atomic.IntNumeric;
 import io.brackit.query.atomic.Numeric;
 import io.brackit.query.jdm.*;
@@ -37,7 +39,6 @@ import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
 import io.brackit.query.Tuple;
 import io.brackit.query.jdm.json.Array;
-import org.magicwerk.brownies.collections.GapList;
 
 /**
  * @author Sebastian Baechle
@@ -72,37 +73,45 @@ public final class ArrayIndexSliceExpr implements Expr {
     final Numeric upper = integer(secondIndex.evaluateToItem(ctx, tuple));
     final Numeric stepSize = integer(step.evaluateToItem(ctx, tuple));
     final int by = stepSize == null ? 1 : toInt(stepSize);
-    if (by == 0) {
-      throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "The step of an array slice must not be zero");
-    }
-    return by > 0 ? forwards(array, lower, upper, by) : backwards(array, lower, upper, by);
+    return switch (Integer.signum(by)) {
+      case 1 -> forwards(array, lower, upper, by);
+      case -1 -> backwards(array, lower, upper, by);
+      default -> throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE,
+                                          "The step of an array slice must not be zero");
+    };
   }
 
   private static Array forwards(Array array, Numeric lower, Numeric upper, int step) {
     final int length = array.len();
     final int start = lower == null ? 0 : position(lower, length, 0, length);
     final int end = upper == null ? length : position(upper, length, 0, length);
-    final var buffer = new GapList<Item>(Math.max(end - start, 0));
+    final Item[] items = new Item[size((long) end - start, step)];
+    int size = 0;
     try (Iter it = array.iterate()) {
       Item item;
       for (int i = 0; i < end && (item = it.next()) != null; i++) {
         if (i >= start && (i - start) % step == 0) {
-          buffer.add(item);
+          items[size++] = item;
         }
       }
     }
-    return new DArray(buffer);
+    return new DArray(Arrays.asList(items));
   }
 
   private static Array backwards(Array array, Numeric lower, Numeric upper, int step) {
     final int length = array.len();
     final int start = lower == null ? length - 1 : position(lower, length, -1, length - 1);
     final int end = upper == null ? -1 : position(upper, length, -1, length);
-    final var buffer = new GapList<Item>(Math.max(start - end, 0));
-    for (long i = start; i > end; i += step) {
-      buffer.add(ExprUtil.asItem(array.at((int) i)));
+    final Item[] items = new Item[size((long) start - end, -(long) step)];
+    for (int i = 0; i < items.length; i++) {
+      items[i] = ExprUtil.asItem(array.at((int) (start + (long) i * step)));
     }
-    return new DArray(buffer);
+    return new DArray(Arrays.asList(items));
+  }
+
+  /** The number of steps that fit into a distance, which is negative if the bounds are the wrong way round. */
+  private static int size(long distance, long step) {
+    return distance > 0 ? (int) ((distance - 1) / step) + 1 : 0;
   }
 
   /** The position that a bound stands for: a negative one counts from the end, and no position is out of bounds. */

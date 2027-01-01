@@ -144,12 +144,10 @@ public final class PendingJsonUpdates {
   }
 
   private static void addFromHighestPosition(List<ArrayPositionOp> updates, List<UpdateOp> result) {
-    // At one position: replace, then delete the entry, then insert before it, the last insertion first. The sort is
-    // stable.
+    // At one position: delete the entry, then insert before it, the last insertion first. Insertions come first in the
+    // order of the kinds, so that they are last now, and the sort is stable. A deleted entry is not replaced.
     Collections.reverse(updates);
-    updates.sort(Comparator.comparingInt(ArrayPositionOp::getPosition)
-                           .reversed()
-                           .thenComparing(op -> op instanceof InsertIntoArrayOp));
+    updates.sort(Comparator.comparingInt(ArrayPositionOp::getPosition).reversed());
     int deleted = -1;
     for (final ArrayPositionOp op : updates) {
       if (op instanceof DeleteArrayIndexOp) {

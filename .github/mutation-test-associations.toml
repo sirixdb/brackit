@@ -519,3 +519,19 @@ tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler
 [[association]]
 class = "io.brackit.query.expr.NodeRuns"
 tests = ["io.brackit.query.expr.NodeRunsTest", "io.brackit.query.expr.PathWorkTest", "io.brackit.query.expr.AxesTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ArrayPositionOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.ErrorCode"
+tests = ["io.brackit.query.expr.AttributeContentTest", "io.brackit.query.atomic.DurationArithmeticTest", "io.brackit.query.util.serialize.StringSerializerTest"]
+
+[[association]]
+class = "io.brackit.query.BrackitQueryContext"
+tests = ["io.brackit.query.atomic.ImplicitTimezoneTest"]
+
+[[association]]
+class = "io.brackit.query.QueryContext"
+tests = ["io.brackit.query.atomic.ImplicitTimezoneTest"]
