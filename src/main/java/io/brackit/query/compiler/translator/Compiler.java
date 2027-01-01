@@ -1239,8 +1239,18 @@ public class Compiler implements Translator {
       case XQ.KindTestArray -> new ArrayType();
       case XQ.KindTestNull -> new NullType();
       case XQ.JsonItemTest -> new AnyJsonItemType();
+      case XQ.FunctionTest -> functionTest(node);
       default -> kindTest(node);
     };
+  }
+
+  private ItemType functionTest(AST node) throws QueryException {
+    // annotations may precede the test
+    if (node.getChild(node.getChildCount() - 1).getType() == XQ.AnyFunctionType) {
+      return new AnyFunctionType();
+    }
+    throw new QueryException(ErrorCode.BIT_DYN_RT_NOT_IMPLEMENTED_YET_ERROR,
+                             "Tests for the signature of a function are not implemented yet");
   }
 
   protected ItemType atomicOrUnionType(AST node) throws QueryException {

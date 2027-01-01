@@ -140,8 +140,8 @@ public class StringSerializer implements Serializer {
           json(item, printer, false, depth);
           first = false;
         } else {
-          throw new QueryException(ErrorCode.BIT_DYN_RT_NOT_IMPLEMENTED_YET_ERROR,
-                                   "Serialization of item type '%s' not implemented yet.",
+          throw new QueryException(ErrorCode.ERR_SERIALIZE_ATTRIBUTE_OR_NAMESPACE_NODE,
+                                   "An item of type %s cannot be serialized",
                                    item.itemType());
         }
       }
@@ -257,8 +257,8 @@ public class StringSerializer implements Serializer {
         // TODO: We should serialize XML trees as JSON record...
         serializeNode(node, p, out);
       } else {
-        throw new QueryException(ErrorCode.BIT_DYN_RT_NOT_IMPLEMENTED_YET_ERROR,
-                                 "Serialization of item type '%sequence' not implemented yet.",
+        throw new QueryException(ErrorCode.ERR_SERIALIZE_ATTRIBUTE_OR_NAMESPACE_NODE,
+                                 "An item of type %s cannot be serialized",
                                  ((Item) sequence).itemType());
       }
     } else {

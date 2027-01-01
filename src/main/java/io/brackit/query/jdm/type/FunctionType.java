@@ -93,6 +93,11 @@ public final class FunctionType implements ItemType {
   }
 
   @Override
+  public String toString() {
+    return "function" + signature;
+  }
+
+  @Override
   public boolean equals(Object obj) {
     return ((obj instanceof FunctionType) && (((FunctionType) obj).signature.equals(signature)));
   }

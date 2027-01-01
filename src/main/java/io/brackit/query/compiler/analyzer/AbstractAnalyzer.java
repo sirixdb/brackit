@@ -99,13 +99,16 @@ public abstract class AbstractAnalyzer {
     }
     int pos = 0;
     AST annotationOrTest = type.getChild(pos);
-    while (annotationOrTest.getType() == XQ.Annotation) {
-      QNm name = (QNm) annotationOrTest.getChild(0).getValue();
+    for (; annotationOrTest.getType() == XQ.Annotation; annotationOrTest = type.getChild(++pos)) {
+      if (!(annotationOrTest.getValue() instanceof QNm name)) {
+        // the keyword updating
+        continue;
+      }
       // expands to default function namespace
       // if no prefix is present
       // expand and update AST
       name = expand(name, DefaultNS.FUNCTION);
-      annotationOrTest.getChild(0).setValue(name);
+      annotationOrTest.setValue(name);
       String uri = name.getNamespaceURI();
       if (uri.equals(Namespaces.XML_NSURI) || uri.equals(Namespaces.XS_NSURI) || uri.equals(Namespaces.XSI_NSURI) || uri
                                                                                                                         .equals(Namespaces.FN_NSURI)
@@ -117,8 +120,7 @@ public abstract class AbstractAnalyzer {
       }
     }
     if (annotationOrTest.getType() == XQ.AnyFunctionType) {
-      SequenceType any = new SequenceType(AnyItemType.ANY, Cardinality.ZeroOrMany);
-      return new FunctionType(new Signature(any, true, null, any));
+      return new AnyFunctionType();
     } else if (annotationOrTest.getType() == XQ.TypedFunctionType) {
       return typedFunctionTest(annotationOrTest);
     } else {
