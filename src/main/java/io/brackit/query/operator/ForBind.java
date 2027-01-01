@@ -90,9 +90,12 @@ public class ForBind extends Check implements Operator {
         Sequence s = bind.evaluate(ctx, t);
         pos = Int32.ZERO;
         if (s == null) {
-          Tuple tmp = allowingEmpty ? emit(t, null) : check ? passthroughUncheck(t, local()) : null;
-          t = null;
-          return tmp;
+          if (allowingEmpty) {
+            return emit(t, null);
+          }
+          if (check) {
+            return passthroughUncheck(t, local());
+          }
         } else if (s instanceof Item && !(s instanceof Array)) {
           return emit(t, s);
         } else {
@@ -157,7 +160,7 @@ public class ForBind extends Check implements Operator {
       } else if (bindPos) {
         return t.conreplace((Sequence) null, check, null);
       } else {
-        return t;
+        return t.replace(check, null);
       }
     }
 
