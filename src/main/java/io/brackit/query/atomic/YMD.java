@@ -214,7 +214,7 @@ public class YMD extends AbstractDuration {
   /** Build a normalized {@link YMD} from a signed total-month count. */
   private static YMD ymdFromSignedMonths(final long signedMonths) throws QueryException {
     final boolean negative = signedMonths < 0;
-    final long magnitude = Math.abs(signedMonths);
+    final long magnitude = Math.abs(Math.max(signedMonths, -Long.MAX_VALUE));
     final long years = magnitude / 12;
     final long months = magnitude % 12;
 
@@ -226,8 +226,8 @@ public class YMD extends AbstractDuration {
   }
 
   public Numeric divide(YMD dur) throws QueryException {
-    int a = getYears() * 12 + getMonths();
-    int b = dur.getYears() * 12 + dur.getMonths();
+    long a = totalMonths(isNegative(), getYears(), getMonths());
+    long b = totalMonths(dur.isNegative(), dur.getYears(), dur.getMonths());
 
     if (b == 0) {
       throw new QueryException(ErrorCode.ERR_DIVISION_BY_ZERO);

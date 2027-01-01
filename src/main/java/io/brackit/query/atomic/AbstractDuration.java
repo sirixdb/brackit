@@ -121,7 +121,7 @@ public abstract class AbstractDuration extends AbstractAtomic implements Duratio
   public final String stringValue() {
     boolean fieldSet = false;
     boolean timeSet = false;
-    StringBuilder out = !isNegative() ? new StringBuilder("P") : new StringBuilder("-P");
+    StringBuilder out = !isNegative() || isZero() ? new StringBuilder("P") : new StringBuilder("-P");
     short years = getYears();
     byte months = getMonths();
     int days = getDays();

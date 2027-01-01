@@ -278,7 +278,7 @@ public class Dur extends AbstractDuration {
 
   @Override
   protected boolean zeroMonthsWhenZero() {
-    return true;
+    return false;
   }
 
   @Override

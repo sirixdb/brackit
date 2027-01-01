@@ -396,9 +396,9 @@ public class ErrorCode {
   public static final QNm ERR_INVALID_LEXICAL_VALUE = new QNm(Namespaces.ERR_NSURI, Namespaces.ERR_PREFIX, "FOCA0002");
 
   /**
-   * err:FOCA0004
+   * err:FOCA0005
    */
-  public static final QNm ERR_PARAMETER_NAN = new QNm(Namespaces.ERR_NSURI, Namespaces.ERR_PREFIX, "FOCA0004");
+  public static final QNm ERR_PARAMETER_NAN = new QNm(Namespaces.ERR_NSURI, Namespaces.ERR_PREFIX, "FOCA0005");
 
   /**
    * err:FOAR0002
