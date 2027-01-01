@@ -39,7 +39,6 @@ import java.util.Set;
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
 import io.brackit.query.atomic.QNm;
-import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.update.op.UpdateOp;
 
@@ -100,8 +99,8 @@ final class PendingObjectUpdates {
   /** Returns all keys that the object has before or after the updates. */
   private Set<QNm> checkKeys() {
     final Set<QNm> before = new HashSet<>();
-    for (final Sequence key : target.names().values()) {
-      before.add((QNm) key);
+    for (int i = 0, length = target.len(); i < length; i++) {
+      before.add(target.name(i));
     }
     final Set<QNm> after = new HashSet<>(before);
     after.removeAll(deletions.keySet());

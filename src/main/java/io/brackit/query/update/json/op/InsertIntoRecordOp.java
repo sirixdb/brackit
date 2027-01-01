@@ -1,8 +1,6 @@
 package io.brackit.query.update.json.op;
 
-import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.Sequence;
-import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.update.op.OpType;
 
@@ -27,12 +25,9 @@ public final class InsertIntoRecordOp implements ObjectUpdateOp, ContentOp {
 
   @Override
   public void apply() {
-    final Array names = source.names();
-
-    names.values().forEach(name -> {
-      final Sequence value = source.get((QNm) name);
-      target.insert((QNm) name, value);
-    });
+    for (int i = 0, length = source.len(); i < length; i++) {
+      target.insert(source.name(i), source.value(i));
+    }
   }
 
   Object getSource() {

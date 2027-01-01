@@ -85,9 +85,10 @@ public class ObjectExpr implements Expr {
                                        item.itemType());
             }
 
-            //noinspection SuspiciousToArrayCall
-            Collections.addAll(names, object.names().values().toArray(new QNm[0]));
-            Collections.addAll(values, object.values().values().toArray(new Sequence[0]));
+            for (int k = 0, length = object.len(); k < length; k++) {
+              names.add(object.name(k));
+              values.add(object.value(k));
+            }
           }
         }
 
