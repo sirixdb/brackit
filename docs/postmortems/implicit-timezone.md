@@ -11,7 +11,7 @@
   tie-break made the undecided ones different. The context had an implicit timezone, the one of the machine, that only
   the adjust functions used.
 - Why tests missed it: the tests pinned the partial order for pairs of values and never looked at three of them.
-- Regression test: `ImplicitTimezoneTest`; 21 of 27 cases failed before the change, all pass after it. It checks
+- Regression test: `ImplicitTimezoneTest`; 20 of 27 cases failed before the change, all pass after it. It checks
   symmetry, transitivity and the agreement with `equals` and `hashCode` over random values of all eight types.
   `LocalTimezoneTest` runs the same queries under six timezones of the machine.
 - Cost: the order of two values with the same timezone or none reads the same fields as before. With different

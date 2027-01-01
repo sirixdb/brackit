@@ -170,7 +170,7 @@ tests = ["io.brackit.query.compiler.optimizer.ConstantFoldingTest", "io.brackit.
 # Keys, hashes, numbers in JSON output and the content of constructed nodes are tested through whole queries.
 [[association]]
 class = "io.brackit.query.atomic.AbstractTimeInstant"
-tests = ["io.brackit.query.atomic.DateAndDurationHashTest", "io.brackit.query.atomic.DateTimeTest"]
+tests = ["io.brackit.query.atomic.DateAndDurationHashTest", "io.brackit.query.atomic.DateTimeTest", "io.brackit.query.atomic.ImplicitTimezoneTest"]
 
 [[association]]
 class = "io.brackit.query.atomic.Int32"

@@ -222,9 +222,9 @@ public class DateTime extends AbstractTimeInstant {
     }
 
     if (hour == 24) {
-      if (minute != 0) {
+      if (minute != 0 || micros != 0) {
         throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST,
-                                 "Cannot cast '%s' to xs:dateTime: 24 hours is not allowed when minutes is non-zero",
+                                 "Cannot cast '%s' to xs:dateTime: 24 hours is only allowed in 24:00:00",
                                  str);
       }
 
