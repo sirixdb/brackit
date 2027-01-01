@@ -1043,7 +1043,8 @@ public class Tokenizer {
       // the pattern matching
       content = content.replace(escapeStr, replace);
     }
-    return content;
+    // XML 1.0 §3.3.3: written whitespace is a space; references are scanned elsewhere and keep their character
+    return content.replace('\t', ' ').replace('\n', ' ');
   }
 
   private String scanElemContentChar(int pos) {

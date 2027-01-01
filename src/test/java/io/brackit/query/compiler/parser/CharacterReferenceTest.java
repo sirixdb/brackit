@@ -103,16 +103,43 @@ public class CharacterReferenceTest {
   @Test
   public void writtenLineEndingsAreNormalized() {
     for (String place : PLACES) {
-      assertEquals("a\nb", value(place.replace("%", "a\rb")), place);
-      assertEquals("a\nb", value(place.replace("%", "a\r\nb")), place);
-      assertEquals("a\n\nb", value(place.replace("%", "a\r\rb")), place);
-      assertEquals("a\n\nb", value(place.replace("%", "a\n\rb")), place);
+      String lf = place.contains("b='%'") || place.contains("b=\"%\"") ? " " : "\n";
+      assertEquals("a" + lf + "b", value(place.replace("%", "a\rb")), place);
+      assertEquals("a" + lf + "b", value(place.replace("%", "a\r\nb")), place);
+      assertEquals("a" + lf + lf + "b", value(place.replace("%", "a\r\rb")), place);
+      assertEquals("a" + lf + lf + "b", value(place.replace("%", "a\n\rb")), place);
       assertEquals("a\u0085\u2028b", value(place.replace("%", "a\u0085\u2028b")), place);
     }
     assertEquals("a\nb", value("string(<a><![CDATA[a\r\nb]]></a>)"));
     assertEquals("a\nb", value("string(<!--a\rb-->)"));
     assertEquals("a\nb", value("string(<?p a\rb?>)"));
     assertEquals("3", value("1\r+\r\n2"));
+  }
+
+  /**
+   * XQuery 3.1 §3.9.1.1 and XML 1.0 §3.3.3: each tab, line feed and carriage return of an attribute value is a space.
+   * References, enclosed expressions and computed attributes keep their characters.
+   */
+  @Test
+  public void writtenWhitespaceInAnAttributeIsASpace() {
+    for (String written : new String[] { "\t", "\n", "\r", "\r\n" }) {
+      String kept = written.startsWith("\r") ? "\n" : written;
+      assertAttribute(" a  b ", "\"%a%%b%\"", written);
+      assertAttribute(" a  b ", "'%a%%b%'", written);
+      assertAttribute("\t \n\r", "\"&#9;%&#10;&#xD;\"", written);
+      assertAttribute(" \" \"", "\"%\"\"%\"\"\"", written);
+      assertAttribute(" ' '", "'%''%'''", written);
+      assertAttribute(" { } ", "\"%{{%}}%\"", written);
+      assertAttribute(" < ", "\"%&lt;%\"", written);
+      assertAttribute(" a" + kept + "b ", "\"%{'a%b'}%\"", written);
+      assertAttribute(" a" + kept + "b ", "\"%{%<c>a%b</c>%}%\"", written);
+      assertEquals("a" + kept + "b", value("string(attribute b {'a%b'})".replace("%", written)));
+    }
+    assertEquals("<a b=\"x y&#x9;z\"/>", print("<a b=\"x\ty&#9;z\"/>"));
+  }
+
+  private static void assertAttribute(String expected, String literal, String written) {
+    assertEquals(expected, value("string(<a b=" + literal.replace("%", written) + "/>/@b)"), literal);
   }
 
   /** XQST0090: the reference names a character that XML does not have. */
