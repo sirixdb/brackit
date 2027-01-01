@@ -390,7 +390,7 @@ tests = ["io.brackit.query.SequenceTypeStrictnessTest", "io.brackit.query.expr.T
 
 [[association]]
 class = "io.brackit.query.expr.PathStepExpr"
-tests = ["io.brackit.query.expr.PathStepItemsTest", "io.brackit.query.expr.AxesTest"]
+tests = ["io.brackit.query.expr.PathStepItemsTest", "io.brackit.query.expr.AxesTest", "io.brackit.query.expr.PathWorkTest"]
 
 [[association]]
 class = "io.brackit.query.expr.TryCatchExpr"
@@ -458,7 +458,7 @@ tests = ["io.brackit.query.expr.DocumentConstructorTest", "io.brackit.query.expr
 
 [[association]]
 class = "io.brackit.query.sequence.TypedSequence"
-tests = ["io.brackit.query.expr.TypeErrorsOfOperandsTest"]
+tests = ["io.brackit.query.expr.TypeErrorsOfOperandsTest", "io.brackit.query.expr.PathWorkTest"]
 
 [[association]]
 class = "io.brackit.query.update.ReplaceNode"
@@ -510,8 +510,12 @@ tests = ["io.brackit.query.expr.AxesTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.PathDDOElimination"
-tests = ["io.brackit.query.expr.AxesTest"]
+tests = ["io.brackit.query.expr.AxesTest", "io.brackit.query.expr.PathWorkTest", "io.brackit.query.expr.PathStepItemsTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.LeftJoinLifting"
 tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest", "io.brackit.query.compiler.optimizer.OptimizedPlanTest"]
+
+[[association]]
+class = "io.brackit.query.expr.NodeRuns"
+tests = ["io.brackit.query.expr.NodeRunsTest", "io.brackit.query.expr.PathWorkTest", "io.brackit.query.expr.AxesTest"]

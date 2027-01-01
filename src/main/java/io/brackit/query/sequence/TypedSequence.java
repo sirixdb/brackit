@@ -113,6 +113,11 @@ public class TypedSequence extends AbstractSequence {
     this.code = code;
   }
 
+  /** The sequence without the check of its type if each sequence has this type, or this sequence. */
+  public Sequence unconstrained() {
+    return type.getItemType().isAnyItem() && type.getCardinality() == Cardinality.ZeroOrMany ? arg : this;
+  }
+
   @Override
   public Iter iterate() {
     return new TypedIter();

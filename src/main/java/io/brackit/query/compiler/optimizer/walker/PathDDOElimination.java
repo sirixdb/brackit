@@ -66,61 +66,53 @@ public class PathDDOElimination extends Walker {
     return node;
   }
 
+  /** Applies the rules of <code>spec/PATH-document-order.md</code> from the first step to the last one. */
   private void markSteps(AST node) {
-    int stepCount = node.getChildCount();
-    // What is known of the nodes that go into a step. They are in document order without duplicates.
-    boolean single = true; // at most one
-    boolean separate = true; // none contains another
-    // Both hold only if the path starts with at most one node; if that is not known, it is checked at runtime.
-    boolean startUnknown = !isAtomicOrEmpty(node.getChild(0));
+    // What is known of the nodes that go into a step
+    boolean single = isAtomicOrEmpty(node.getChild(0)); // at most one
+    boolean ordered = single; // in document order without duplicates
+    boolean separate = single; // none contains another
 
-    for (int i = 1; i < stepCount; i++) {
+    boolean hasDescendants = false;
+
+    for (int i = 1; i < node.getChildCount(); i++) {
       AST step = node.getChild(i);
       int axis = step.getType() == XQ.StepExpr ? getAxis(step) : -1;
-      boolean first = i == 1;
-      switch (axis) {
-        case XQ.DESCENDANT, XQ.DESCENDANT_OR_SELF -> {
-          if (separate && i + 1 == stepCount) {
-            skipSort(step, first, startUnknown);
-          }
-          return; // be conservative: stop trying to skip DDO after a '//'
-
-        }
-        case XQ.CHILD -> {
-          if (separate) {
-            skipSort(step, first, startUnknown);
-          }
-          single = false;
-        }
-        case XQ.SELF -> skipSort(step, first, separate && startUnknown);
-        case XQ.ATTRIBUTE -> {
-          skipSort(step, first, first && startUnknown);
-          single = false;
-          separate = true;
-          startUnknown = false; // holds for the attributes of any nodes
-        }
-        case XQ.FOLLOWING_SIBLING, XQ.FOLLOWING -> {
-          if (single) {
-            skipSort(step, first, startUnknown);
-          }
-          separate = single && axis == XQ.FOLLOWING_SIBLING;
-          single = false;
-        }
-        case XQ.PARENT -> {
-          single &= !startUnknown;
-          separate = single;
-        }
-        default -> {
-          single = false;
-          separate = false;
-        }
+      boolean skip = switch (axis) {
+        case XQ.SELF, XQ.ATTRIBUTE -> ordered;
+        case XQ.CHILD, XQ.DESCENDANT, XQ.DESCENDANT_OR_SELF -> separate;
+        case XQ.PARENT, XQ.ANCESTOR, XQ.ANCESTOR_OR_SELF, XQ.FOLLOWING, XQ.FOLLOWING_SIBLING, XQ.PRECEDING,
+            XQ.PRECEDING_SIBLING -> single;
+        default -> false;
+      };
+      if (skip) {
+        step.setProperty("skipDDO", Boolean.TRUE);
+      } else if (i == 1 && isForward(axis)) {
+        // It is not known whether the path starts with one node; this is looked up before the step.
+        step.setProperty("checkInput", Boolean.TRUE);
       }
+      separate = switch (axis) {
+        case XQ.ATTRIBUTE -> true;
+        case XQ.SELF, XQ.CHILD -> separate;
+        case XQ.PARENT, XQ.FOLLOWING_SIBLING, XQ.PRECEDING_SIBLING -> single;
+        default -> false;
+      };
+      single &= axis == XQ.SELF || axis == XQ.PARENT;
+      ordered = true; // what is not in order is sorted after the step
+      if (hasDescendants) {
+        // A search in the whole tree is not repeated if a variable with the result is used again.
+        step.setProperty("keepResult", Boolean.TRUE);
+      }
+      hasDescendants |= axis == XQ.DESCENDANT || axis == XQ.DESCENDANT_OR_SELF;
     }
   }
 
-  /** Marks a step whose result needs no sorting, if need be on a condition that is checked at runtime. */
-  private static void skipSort(AST step, boolean first, boolean startUnknown) {
-    step.setProperty(!startUnknown ? "skipDDO" : first ? "checkInput" : "followInput", Boolean.TRUE);
+  private static boolean isForward(int axis) {
+    return switch (axis) {
+      case XQ.SELF, XQ.CHILD, XQ.ATTRIBUTE, XQ.DESCENDANT, XQ.DESCENDANT_OR_SELF, XQ.FOLLOWING, XQ.FOLLOWING_SIBLING ->
+        true;
+      default -> false;
+    };
   }
 
   /**

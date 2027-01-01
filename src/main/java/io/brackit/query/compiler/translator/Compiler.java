@@ -1138,8 +1138,18 @@ public class Compiler implements Translator {
       boolean lastStep = i + 1 == node.getChildCount();
       boolean skipDDO = step.checkProperty("skipDDO");
       boolean checkInput = step.checkProperty("checkInput");
-      boolean followInput = step.checkProperty("followInput");
-      e1 = new PathStepExpr(e1, e2, bindItem, bindPos, bindSize, lastStep, skipDDO, checkInput, followInput);
+      Axis axis = step.getType() == XQ.StepExpr ? axis(step.getChild(0).getChild(0)).getAxis() : null;
+      e1 = new PathStepExpr(e1,
+                            e2,
+                            bindItem,
+                            bindPos,
+                            bindSize,
+                            lastStep,
+                            skipDDO,
+                            checkInput,
+                            axis,
+                            step.getChildCount() > 2,
+                            step.checkProperty("keepResult"));
     }
     return e1;
   }

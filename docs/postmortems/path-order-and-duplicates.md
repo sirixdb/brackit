@@ -10,8 +10,8 @@
   another, and for the following axes only if there is one input node
 - Repair: the optimizer keeps track of both properties. If it does not know whether a path starts with one node, this
   is checked once per path, not per node
-- Cost: paths from one node take the same time as before. A path from several nodes sorts after each step: 1,500 nodes
-  and three steps 0.31 before, 0.48 ms after
+- Cost: the first repair sorted a path from several nodes after each step, 1,500 nodes and three steps 0.31 ms before
+  and 0.48 ms after. [The next one](path-steps-sorted-without-need.md) took this back
 - Why tests missed it: the tests went down from one node
 - Regression test: `AxesTest.pathsReturnEachNodeOnceInDocumentOrder` compares 4,800 random paths with the model; it
   failed before the change and passes after it

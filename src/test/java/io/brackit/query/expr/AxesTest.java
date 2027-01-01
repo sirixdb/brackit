@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -333,9 +334,22 @@ public class AxesTest {
         boolean inner = path.indexOf("($$") > 0;
         for (int j = random.nextInt(4); j >= 0; j--) {
           Axis axis = ACCESSORS.get(random.nextInt(ACCESSORS.size())).getAxis();
-          List<Integer> input = expected;
-          expected = model.select(node -> input.stream().anyMatch(context -> model.has(axis, context, node)));
+          String predicate = List.of("", "", "[?1]", "[?last()]").get(random.nextInt(4));
+          TreeSet<Integer> selected = new TreeSet<>();
+          for (int context : expected) {
+            List<Integer> nodes = model.select(node -> model.has(axis, context, node));
+            if (!predicate.isEmpty() && !nodes.isEmpty()) {
+              nodes = List.of(nodes.get(axis.isForward() == predicate.equals("[?1]") ? 0 : nodes.size() - 1));
+            }
+            selected.addAll(nodes);
+          }
+          expected = List.copyOf(selected);
           path.append("/").append(axis.name().toLowerCase(Locale.ROOT).replace('_', '-')).append("::node()");
+          path.append(predicate);
+          if (!inner && random.nextInt(4) == 0) {
+            // the rest of the path starts with the value of a variable
+            path.insert(0, "let $p := ").append(" return $p");
+          }
         }
         assertEquals(expected, answer(model, path + (inner ? ")" : ""), first, second), path.toString());
       }
@@ -367,7 +381,8 @@ public class AxesTest {
       "fn:exists($x/descendant::b[?P])", "fn:exists($x/b/descendant::c[?P])", "fn:exists($x/b/self::b[?P])",
       "fn:exists($x/b/@i[?P])", "fn:exists($x/b/@i/self::node()[?P])", "fn:exists($f/following-sibling::b[?P])",
       "fn:exists($f/following-sibling::b/c[?P])", "fn:exists($f/self::first/following-sibling::b[?P])",
-      "fn:exists($f/following::b[?P])", "$x/fn:exists($$/b[?P])", "$x/fn:exists($$/b/c[?P])",
+      "fn:exists($f/following::b[?P])", "$f/fn:exists($$/self::first/following::b[?P])",
+      "$f/fn:exists($$/../following::b[?P])", "$x/fn:exists($$/b[?P])", "$x/fn:exists($$/b/c[?P])",
       "$f/fn:exists($$/../b[?P])", "$f/fn:exists($$/../b/c[?P])", "$f/fn:exists($$/../../r/b[?P])",
       "$f/fn:exists($$/../following-sibling::b[?P])", "$x/fn:exists($$/descendant::b[?P])" })
   public void pathsFromOneNodeAreLazy(String path) {

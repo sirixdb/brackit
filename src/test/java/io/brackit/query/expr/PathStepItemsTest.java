@@ -64,7 +64,11 @@ public class PathStepItemsTest {
       "declare function local:f() { [1, 2] }; <x/>/local:f() | [1,2]", "<x/>/jn:parse('[1, 2]') | [1,2]",
       "<x/>/[[1], [2]][0] | [1]", "<x/>/[<y/>]/z | err:XPTY0019", "count(<x><y/></x>/y/string()) | 1",
       "<x/>/(1, 2) | 1 2", "<x a='1'/>/@a/string($$) | 1", "count(<x/>/y/[1]) | 0", "reverse((1, 2, 3)) | 3 2 1",
-      "count(reverse(())) | 0", "reverse(1) | 1" })
+      "count(reverse(())) | 0", "reverse(1) | 1", "<x><a/><b/></x>/(b, a)/name() | a b",
+      "<x><a/><b/></x>/(b, a, b) | <a/><b/>",
+      "let $x := <x><y><a/><b/></y><y><a/><b/></y></x> return $x/y/(b, a)/name() | a b a b",
+      "<x/>/(position(), last(), name($$)) | 1 1 x", "<x><y/><y/></x>/y/(position(), last(), name($$)) | 1 2 y 2 2 y",
+      "<x><y><b/></y></x>/y/(b, 1)/c | err:XPTY0018", "<x><y><b/></y></x>/y/(1, b)/c | err:XPTY0019" })
   public void itemsThatAreNoNodes(String query, String expected) {
     assertEquals(expected, run(query), query);
   }
