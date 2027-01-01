@@ -27,11 +27,14 @@
  */
 package io.brackit.query.function;
 
+import java.util.Arrays;
+
 import io.brackit.query.QueryContext;
 import io.brackit.query.Tuple;
 import io.brackit.query.jdm.*;
 import io.brackit.query.util.ExprUtil;
 import io.brackit.query.QueryException;
+import io.brackit.query.module.StaticContext;
 
 /**
  * @author Johannes Lichtenberger
@@ -39,8 +42,35 @@ import io.brackit.query.QueryException;
 public class InlineFunctionExpr implements Expr {
   private final Function function;
 
-  public InlineFunctionExpr(Function function) throws QueryException {
+  private final Expr[] captured;
+
+  /** An inline function with the values that the variables around it had when it was created. */
+  private static final class Closure extends AbstractFunction {
+    private final Function function;
+
+    private final Sequence[] values;
+
+    Closure(Function function, Sequence[] values) {
+      super(function.getName(), function.getSignature(), false, function.isUpdating());
+      this.function = function;
+      this.values = values;
+    }
+
+    @Override
+    public Sequence execute(StaticContext sctx, QueryContext ctx, Sequence[] args) throws QueryException {
+      final Sequence[] all = Arrays.copyOf(values, values.length + args.length);
+      System.arraycopy(args, 0, all, values.length, args.length);
+      return function.execute(sctx, ctx, all);
+    }
+  }
+
+  /**
+   * @param function the function, which finds the values of the captured variables in front of its arguments
+   * @param captured the variables around the function that it uses
+   */
+  public InlineFunctionExpr(Function function, Expr... captured) throws QueryException {
     this.function = function;
+    this.captured = captured;
   }
 
   public Signature getSignature() {
@@ -49,7 +79,14 @@ public class InlineFunctionExpr implements Expr {
 
   @Override
   public Sequence evaluate(QueryContext ctx, Tuple tuple) throws QueryException {
-    return function;
+    if (captured.length == 0) {
+      return function;
+    }
+    final Sequence[] values = new Sequence[captured.length];
+    for (int i = 0; i < values.length; i++) {
+      values[i] = captured[i].evaluate(ctx, tuple);
+    }
+    return new Closure(function, values);
   }
 
   @Override

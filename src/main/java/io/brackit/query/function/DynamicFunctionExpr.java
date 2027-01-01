@@ -124,16 +124,6 @@ public class DynamicFunctionExpr implements Expr {
 
     if (functionItem instanceof Function function) {
       function.getSignature().checkArity(argumentsSize);
-      int pos = 0;
-      if (!function.isBuiltIn()) {
-        for (Sequence sequence : tuple.array()) {
-          if (sequence == functionItem) {
-            break;
-          }
-          pos++;
-        }
-      }
-
       final ItemType dftCtxItemType = function.getSignature().defaultCtxItemType();
       final SequenceType dftCtxType;
       if (dftCtxItemType != null) {
@@ -151,18 +141,13 @@ public class DynamicFunctionExpr implements Expr {
         args = new Sequence[] { ctxItem };
       } else {
         SequenceType[] params = function.getSignature().getParams();
-        args = new Sequence[arguments.length + pos];
-
-        for (int i = 0; i < pos; i++) {
-          args[i] = tuple.get(i);
-        }
+        args = new Sequence[arguments.length];
 
         for (int i = 0; i < arguments.length; i++) {
           SequenceType sType = i < params.length ? params[i] : params[params.length - 1];
-          int slot = pos + i;
-          args[slot] = arguments[i].evaluate(ctx, tuple);
+          args[i] = arguments[i].evaluate(ctx, tuple);
           if (!sType.getCardinality().many() || !sType.getItemType().isAnyItem()) {
-            args[slot] = FunctionConversionSequence.asTypedSequence(sType, args[slot], false);
+            args[i] = FunctionConversionSequence.asTypedSequence(sType, args[i], false);
           }
         }
       }

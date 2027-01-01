@@ -99,20 +99,13 @@ public class PartiallyAppliedFunction extends AbstractFunction {
 
   @Override
   public Sequence execute(StaticContext sctx, QueryContext ctx, Sequence[] args) throws QueryException {
-    // The expected number of arguments equals the number of placeholders
-    int expectedArgCount = placeholderPositions.length;
-
-    // DynamicFunctionExpr may prepend closure variables to args.
-    // We need to skip them and only use the last expectedArgCount arguments.
-    int offset = args.length - expectedArgCount;
-
     // Combine bound arguments with the new arguments
     Sequence[] fullArgs = new Sequence[boundArgs.length];
     System.arraycopy(boundArgs, 0, fullArgs, 0, boundArgs.length);
 
     // Fill in the placeholder positions with the provided arguments
     for (int i = 0; i < placeholderPositions.length; i++) {
-      fullArgs[placeholderPositions[i]] = args[offset + i];
+      fullArgs[placeholderPositions[i]] = args[i];
     }
 
     return originalFunction.execute(sctx, ctx, fullArgs);

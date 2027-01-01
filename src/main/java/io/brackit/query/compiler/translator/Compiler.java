@@ -122,36 +122,6 @@ public class Compiler implements Translator {
     return e;
   }
 
-  public Expr inlineFunction(Module module, StaticContext ctx, UDF udf, QNm[] params, AST expr, boolean allowUpdate)
-      throws QueryException {
-    final var bound = this.table.bound();
-    table = new VariableTable(module);
-    for (final Binding binding : bound) {
-      table.bind(binding.getName(), binding.getType());
-    }
-    for (final Binding binding : bound) {
-      table.resolve(binding.getName());
-    }
-    this.ctx = ctx;
-    // bind parameter
-    SequenceType[] types = udf.getSignature().getParams();
-    for (int i = 0; i < params.length; i++) {
-      table.bind(params[i], types[i]);
-    }
-    // ensure fixed parameter positions
-    for (final QNm param : params) {
-      table.resolve(param);
-    }
-    // compile body
-    Expr body = expr(expr, !allowUpdate);
-    // unbind parameters
-    for (int i = 0; i < params.length; i++) {
-      table.unbind();
-    }
-    table.resolvePositions();
-    return body;
-  }
-
   @Override
   public Expr function(Module module, StaticContext ctx, UDF udf, QNm[] params, AST expr, boolean allowUpdate)
       throws QueryException {
@@ -265,10 +235,38 @@ public class Compiler implements Translator {
     final var body = node.getChild(node.getChildCount() - 1);
     final var pNames = (QNm[]) node.getProperty("paramNames");
 
-    final var functionBody = inlineFunction(table.module, node.getStaticContext(), udf, pNames, body, udf.isUpdating());
-    udf.setExpr(functionBody);
-
-    return new InlineFunctionExpr(udf);
+    final VariableTable outerTable = table;
+    final StaticContext outerContext = ctx;
+    final Binding[] outer = outerTable.bound();
+    final Binding[] inner = new Binding[outer.length];
+    final List<Expr> captured = new ArrayList<>();
+    table = new VariableTable(outerTable.module);
+    ctx = node.getStaticContext();
+    try {
+      for (int i = 0; i < outer.length; i++) {
+        inner[i] = table.bind(outer[i].getName(), outer[i].getType());
+      }
+      final SequenceType[] types = udf.getSignature().getParams();
+      for (int i = 0; i < pNames.length; i++) {
+        table.bind(pNames[i], types[i]);
+      }
+      // ensure fixed parameter positions
+      for (final QNm param : pNames) {
+        table.resolve(param);
+      }
+      udf.setExpr(expr(body, !udf.isUpdating()));
+      table.resolvePositions();
+      // The function takes the values of the variables that it uses along, and finds them in front of its arguments.
+      for (int i = 0; i < inner.length; i++) {
+        if (inner[i].isReferenced()) {
+          captured.add(outerTable.resolve(outer[i].getName()));
+        }
+      }
+    } finally {
+      table = outerTable;
+      ctx = outerContext;
+    }
+    return new InlineFunctionExpr(udf, captured.toArray(new Expr[0]));
   }
 
   private Expr stringConcatExpr(AST node) {

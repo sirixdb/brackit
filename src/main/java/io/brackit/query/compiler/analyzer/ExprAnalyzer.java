@@ -1441,6 +1441,9 @@ public class ExprAnalyzer extends AbstractAnalyzer {
       return false;
     }
 
+    // the parameters are bound in the function only
+    openScope();
+
     int pos = 0;
     AST child;
 
@@ -1472,6 +1475,7 @@ public class ExprAnalyzer extends AbstractAnalyzer {
     child = expr.getChild(pos++);
     SequenceType resultType = sequenceType(child);
     functionBody(expr.getChild(pos));
+    closeScope();
 
     // register function beforehand to support recursion
     Signature signature = new Signature(resultType, pTypes);
