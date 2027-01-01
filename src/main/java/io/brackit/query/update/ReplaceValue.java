@@ -114,9 +114,7 @@ public class ReplaceValue extends ConstructedNodeBuilder implements Expr {
                                      text);
           }
         } else if (node.getKind() == Kind.PROCESSING_INSTRUCTION) {
-          if (text.contains("?>")) {
-            throw new QueryException(ErrorCode.ERR_PI_WOULD_CONTAIN_ILLEGAL_STRING);
-          }
+          text = checkPIContent(text);
         }
       }
       ctx.addPendingUpdate(new ReplaceValueOp(node, new Una(text)));

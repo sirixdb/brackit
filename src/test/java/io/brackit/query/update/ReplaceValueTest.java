@@ -4,6 +4,7 @@ import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
+import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
 import io.brackit.query.jdm.DocumentException;
@@ -11,6 +12,7 @@ import io.brackit.query.jdm.node.Node;
 import io.brackit.query.node.d2linked.PID2Node;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -74,5 +76,47 @@ public class ReplaceValueTest {
   private static void assertRefused(String code, String update) {
     QueryException e = assertThrows(QueryException.class, () -> new Query(update).evaluate(new BrackitQueryContext()));
     assertEquals(code, e.getCode().getLocalName(), update);
+  }
+
+  /**
+   * XQuery 3.1 §3.9.3.5: leading whitespace is removed from the content of a processing instruction, because a parser
+   * that reads the result takes it for the separator after the target. Nothing else is removed.
+   */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', quoteCharacter = '"', value = { "'   x  '|\"x  \"", "'&#9;&#10;&#13; x&#9;y'|\"x\ty\"",
+      "'   '|\"\"", "' '|\"\"", "''|\"\"", "(' ', 'x')|\"x\"", "'x  y '|\"x  y \"", "'&#xa0;x'|\"\u00a0x\"", "()|\"\"",
+      "<a>  x</a>|\"x\"", "(' ', 1)|\"1\"" })
+  public void blanksInFrontOfAProcessingInstructionAreRemoved(String content, String expected) {
+    String constructor = "processing-instruction q {" + content + "}";
+    assertEquals(expected, piAfter("()", "string(" + constructor + ")"));
+    assertEquals(expected, piAfter("()", "string(<a>{" + constructor + "}</a>/node())"));
+    assertEquals(expected, piAfter("replace value of node $r/node() with " + content, "string($r/node())"));
+    assertEquals(expected, piAfter("replace node $r/node() with " + constructor, "string($r/node())"));
+    assertEquals(expected, piAfter("insert node " + constructor + " as last into $r", SECOND));
+    assertEquals(expected, piAfter("insert node " + constructor + " after $r/node()", SECOND));
+  }
+
+  /** The end of the instruction is refused behind leading blanks as well. */
+  @Test
+  public void blanksDoNotHideTheEnd() {
+    assertEquals("XQDY0026", replaced("<r><?p x?></r>", "  ?>"));
+    assertRefused("XQDY0026", "processing-instruction p {'  ?>'}");
+  }
+
+  /** Blanks in front of a comment or a text are content. */
+  @Test
+  public void otherNodesKeepTheirBlanks() {
+    assertEquals("  x ", replaced("<r><!--y--></r>", "  x "));
+    assertEquals("  x ", replaced("<r>y</r>", "  x "));
+    assertEquals("  x ", piAfter("()", "string(comment {'  x '})"));
+  }
+
+  private static final String SECOND = "string(for $n at $p in $r/node() where $p = 2 return $n)";
+
+  private static String piAfter(String update, String query) {
+    QueryContext ctx = new BrackitQueryContext();
+    ctx.bind(new QNm("r"), (Node<?>) new Query("<r><?p y?></r>").evaluate(ctx));
+    new Query("declare variable $r external; " + update).evaluate(ctx);
+    return ((Atomic) new Query("declare variable $r external; " + query).evaluate(ctx)).stringValue();
   }
 }

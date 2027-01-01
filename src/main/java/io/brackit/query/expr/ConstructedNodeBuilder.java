@@ -325,13 +325,16 @@ public abstract class ConstructedNodeBuilder {
       }
     }
 
-    String content = buf.toString();
+    return checkPIContent(buf.toString());
+  }
 
+  /** The content without leading whitespace, which would be taken for the separator after the target. */
+  protected static String checkPIContent(String content) {
     if (content.contains("?>")) {
       throw new QueryException(ErrorCode.ERR_PI_WOULD_CONTAIN_ILLEGAL_STRING,
                                "Content expression of processing instruction illegal string '?>'",
                                content);
     }
-    return content;
+    return Whitespace.trimBoundaryWS(content, true, false);
   }
 }
