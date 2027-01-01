@@ -128,6 +128,19 @@ public class ObjectConstructorKeyTest {
     }
   }
 
+  /** JSONiq jn:project: the result has each field once, where it is named first. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', quoteCharacter = '~', value = { "{'a':1,'b':2}{'a','a'} | {\"a\":1}",
+      "{'a':1,'b':2}{a,b,a} | {\"a\":1,\"b\":2}", "{'a':1,'b':2}{b,a,'b'} | {\"b\":2,\"a\":1}",
+      "{'a':1,'b':2}{0,'a',1} | {\"a\":1,\"b\":2}", "{'a':1,'b':2}{'b',1,1,0} | {\"b\":2,\"a\":1}",
+      "let $f := 'a' return {'a':1,'b':2}{$f,b,a} | {\"a\":1,\"b\":2}",
+      "let $f := 'a' return {'a':1,'b':2}{$f,b,$f} | {\"a\":1,\"b\":2}",
+      "for $f in ('a','b') return {'a':1,'b':2}{$f,a} | {\"a\":1} {\"b\":2,\"a\":1}",
+      "{'a':1,'b':2}{a,b} | {\"a\":1,\"b\":2}", "{'a':(),'b':2}{a,a} | {\"a\":null}" })
+  public void aFieldNamedTwiceIsOneField(String query, String expected) {
+    assertEquals(expected, result(query), query);
+  }
+
   private static void assertRefused(Executable access) {
     assertEquals(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, assertThrows(QueryException.class, access).getCode());
   }

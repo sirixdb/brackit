@@ -1664,7 +1664,7 @@ public class Compiler implements Translator {
     for (int i = 1; i < node.getChildCount(); i++) {
       fields[i - 1] = expr(node.getChild(i), true);
     }
-    return new ProjectionExpr(record, fields);
+    return ProjectionExpr.of(record, fields);
   }
   // END Custom object syntax extension
 }

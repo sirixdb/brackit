@@ -27,6 +27,11 @@
  */
 package io.brackit.query.expr;
 
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.IntNumeric;
 import io.brackit.query.atomic.QNm;
@@ -46,13 +51,44 @@ import io.brackit.query.jdm.json.Object;
 /**
  * @author Sebastian Baechle
  */
-public final class ProjectionExpr implements Expr {
+public class ProjectionExpr implements Expr {
 
   private final Expr record;
 
   private final Expr[] fields;
 
-  public ProjectionExpr(Expr record, Expr[] fields) {
+  /** A projection that has to look for fields that are named twice, because their names are not known before. */
+  private static final class WithEachNameOnce extends ProjectionExpr {
+    private WithEachNameOnce(Expr record, Expr[] fields) {
+      super(record, fields);
+    }
+
+    @Override
+    public Item evaluateToItem(QueryContext ctx, Tuple t) {
+      final Object selected = (Object) super.evaluateToItem(ctx, t);
+      if (selected == null) {
+        return null;
+      }
+      final Map<QNm, Sequence> byName = LinkedHashMap.newLinkedHashMap(selected.len());
+      for (int i = 0; i < selected.len(); i++) {
+        byName.putIfAbsent(selected.name(i), selected.value(i));
+      }
+      return new ArrayObject(byName.keySet().toArray(new QNm[0]), byName.values().toArray(new Sequence[0]));
+    }
+  }
+
+  /** The projection to the fields, in which a field that is named twice is one field. */
+  public static ProjectionExpr of(Expr record, Expr[] fields) {
+    final Set<String> names = new HashSet<>();
+    for (final Expr field : fields) {
+      if (!(field instanceof Atomic name) || name instanceof IntNumeric || !names.add(name.stringValue())) {
+        return new WithEachNameOnce(record, fields);
+      }
+    }
+    return new ProjectionExpr(record, fields);
+  }
+
+  private ProjectionExpr(Expr record, Expr[] fields) {
     this.record = record;
     this.fields = fields;
   }
