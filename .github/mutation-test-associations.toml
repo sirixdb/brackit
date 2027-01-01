@@ -258,7 +258,7 @@ tests = ["io.brackit.query.expr.ComputedNameTest", "io.brackit.query.update.Attr
 
 [[association]]
 class = "io.brackit.query.node.d2linked.D2Node"
-tests = ["io.brackit.query.update.AttributeUpdateTest"]
+tests = ["io.brackit.query.update.AttributeUpdateTest", "io.brackit.query.node.d2linked.SiblingLinksTest", "io.brackit.query.node.d2linked.D2NodeTest"]
 
 [[association]]
 class = "io.brackit.query.node.d2linked.ElementD2Node"
@@ -454,7 +454,7 @@ tests = ["io.brackit.query.expr.AttributeContentTest", "io.brackit.query.expr.No
 
 [[association]]
 class = "io.brackit.query.node.d2linked.ParentD2Node"
-tests = ["io.brackit.query.expr.DocumentConstructorTest", "io.brackit.query.expr.NodeContentTest", "io.brackit.query.node.d2linked.D2NodeTest"]
+tests = ["io.brackit.query.expr.DocumentConstructorTest", "io.brackit.query.expr.NodeContentTest", "io.brackit.query.node.d2linked.D2NodeTest", "io.brackit.query.node.d2linked.SiblingLinksTest"]
 
 [[association]]
 class = "io.brackit.query.sequence.TypedSequence"

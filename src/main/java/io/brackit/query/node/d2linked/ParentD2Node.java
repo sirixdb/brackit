@@ -46,6 +46,9 @@ import io.brackit.query.jdm.node.Node;
 abstract class ParentD2Node extends D2Node {
   protected D2Node firstChild;
 
+  /** Kept so that no append has to walk over the children that are there already. */
+  private D2Node lastChild;
+
   protected static class SiblingStream implements Stream<D2Node> {
     D2Node node;
 
@@ -208,31 +211,30 @@ abstract class ParentD2Node extends D2Node {
   }
 
   D2Node previousSiblingOf(D2Node node) {
-    if (node == firstChild) {
-      return null;
-    }
-    for (D2Node child = firstChild; child != null; child = child.sibling) {
-      if (child.sibling == node) {
-        return child;
-      }
-    }
-    return null;
+    return node.previous;
   }
 
   void deleteChild(D2Node node) throws DocumentException {
-    deleteChild(node, previousSiblingOf(node));
-  }
-
-  void deleteChild(D2Node node, D2Node previous) throws DocumentException {
     if (getKind() == Kind.DOCUMENT && node.getKind() == Kind.ELEMENT) {
       throw new DocumentException("The root element must not be deleted");
     }
 
-    if (previous == null)
-      firstChild = node.sibling;
-    else
-      previous.sibling = node.sibling;
+    link(node.previous, node.sibling);
     node.detach();
+  }
+
+  /** Makes two children neighbours. Without the one the other becomes the last or the first child. */
+  private void link(D2Node left, D2Node right) {
+    if (left == null) {
+      firstChild = right;
+    } else {
+      left.sibling = right;
+    }
+    if (right == null) {
+      lastChild = left;
+    } else {
+      right.previous = left;
+    }
   }
 
   D2Node insertChild(D2Node sibling, Kind kind, QNm name, Atomic value, boolean right, boolean mergeText)
@@ -246,18 +248,14 @@ abstract class ParentD2Node extends D2Node {
     }
 
     if (firstChild == null) {
-      return firstChild = buildChild(null, null, kind, name, value);
+      return firstChild = lastChild = buildChild(null, null, kind, name, value);
     }
     D2Node ps = null;
     D2Node ns;
     if (sibling == null) {
       if (right) {
         // insert as last child
-        // -> scan to last child
-        ps = firstChild;
-        while (ps.sibling != null) {
-          ps = ps.sibling;
-        }
+        ps = lastChild;
         ns = null;
       } else {
         // insert as first child
@@ -271,12 +269,7 @@ abstract class ParentD2Node extends D2Node {
       } else {
         // insert before sibling
         ns = sibling;
-        if (firstChild != sibling) {
-          ps = firstChild;
-          while (ps.sibling != sibling) {
-            ps = ps.sibling;
-          }
-        }
+        ps = sibling.previous;
       }
     }
 
@@ -286,7 +279,7 @@ abstract class ParentD2Node extends D2Node {
         String merged = ps.getValue().stringValue() + value.stringValue();
         if (ns != null && ns.getKind() == Kind.TEXT) {
           merged += ns.getValue().stringValue();
-          deleteChild(ns, ps);
+          deleteChild(ns);
         }
         ps.setValue(new Una(merged));
         return ps;
@@ -300,12 +293,8 @@ abstract class ParentD2Node extends D2Node {
     int[] psd = ps != null ? ps.division : null;
     int[] nsd = ns != null ? ns.division : null;
     D2Node c = buildChild(psd, nsd, kind, name, value);
-    c.sibling = ns;
-    if (ps == null) {
-      firstChild = c;
-    } else {
-      ps.sibling = c;
-    }
+    link(ps, c);
+    link(c, ns);
     return c;
   }
 
@@ -314,15 +303,9 @@ abstract class ParentD2Node extends D2Node {
       throw new DocumentException("Cannot replace root element with of kind: %s", kind);
     }
 
-    D2Node previous = previousSiblingOf(sibling);
     D2Node child = buildChild(sibling.division, kind, name, value);
-
-    child.sibling = sibling.sibling;
-    if (previous == null) {
-      firstChild = child;
-    } else {
-      previous.sibling = child;
-    }
+    link(sibling.previous, child);
+    link(child, sibling.sibling);
     sibling.detach();
 
     return child;
@@ -399,14 +382,7 @@ abstract class ParentD2Node extends D2Node {
 
   @Override
   public D2Node getLastChild() throws DocumentException {
-    if (firstChild == null) {
-      return null;
-    }
-    D2Node child = firstChild;
-    while (child.sibling != null)
-      child = child.sibling;
-
-    return child;
+    return lastChild;
   }
 
   @Override

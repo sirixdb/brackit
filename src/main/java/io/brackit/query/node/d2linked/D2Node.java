@@ -82,7 +82,11 @@ public abstract class D2Node extends AbstractNode<D2Node> {
 
   protected final int[] division;
 
+  /** The next sibling. */
   protected D2Node sibling;
+
+  /** The sibling before this child. An attribute does not keep it. */
+  D2Node previous;
 
   protected int localFragmentID;
 
@@ -130,6 +134,7 @@ public abstract class D2Node extends AbstractNode<D2Node> {
     }
     parent = null;
     sibling = null;
+    previous = null;
     localFragmentID = localFragmentID();
   }
 
@@ -485,7 +490,7 @@ public abstract class D2Node extends AbstractNode<D2Node> {
   public void deleteNextSibling() throws DocumentException {
     D2Node next = getNextSibling();
     if (next != null) {
-      parent.deleteChild(next, this);
+      parent.deleteChild(next);
     }
   }
 
