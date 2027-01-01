@@ -609,19 +609,22 @@ public abstract class ScopeWalker extends Walker {
     // get names of binding variable and optional position variable
     QNm forVar = (QNm) node.getChild(0).getChild(0).getValue();
     QNm posVar = null;
-    AST posBindingOrSourceExpr = node.getChild(1);
-    if (posBindingOrSourceExpr.getType() == XQ.TypedVariableBinding) {
-      posVar = (QNm) posBindingOrSourceExpr.getChild(0).getValue();
-      posBindingOrSourceExpr = node.getChild(2);
+    int pos = 1;
+    final boolean allowingEmpty = node.getChild(pos).getType() == XQ.AllowingEmpty;
+    if (allowingEmpty) {
+      pos++;
+    }
+    if (node.getChild(pos).getType() == XQ.TypedVariableBinding) {
+      posVar = (QNm) node.getChild(pos++).getChild(0).getValue();
     }
 
     if (!bindOnly) {
       // visit binding expression
-      walkInspect(posBindingOrSourceExpr, true, false);
+      walkInspect(node.getChild(pos), true, false);
     }
 
     // bind variables
-    table.bind(forVar, ONE_ITEM);
+    table.bind(forVar, allowingEmpty ? ITEMS : ONE_ITEM);
     if (posVar != null) {
       table.bind(posVar, ONE_INTEGER);
     }
