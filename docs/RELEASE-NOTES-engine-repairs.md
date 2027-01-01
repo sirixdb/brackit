@@ -135,6 +135,8 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
 - **`fn:sum` of an empty group:** after `group by`, or in a loop that became a join, it returned nothing. Now it is 0.
 - **A second `for` clause:** the whole loop ended, without an error, at the first row without the field it reads (`for $o in … for $x in $o.b`). Now only that row is left out.
 - **`order by`, `group by` and `count` of an expression directly after `return`:** they ran over all rows of the outer loop. Now they run once per outer row, as they did with parentheses.
+- **`let $x := for … group by …`:** the variables of the outer loop were joined too, so that values came back several times. Now they keep their value.
+- **`let $x := for … for …` or with a join inside:** if the inner loops had no result for an outer row, the row was lost or came back several times. Now each outer row appears once, with an empty `$x`.
 - **`where` after `satisfies` and in `catch`:** it raised an internal error. Now it works.
 - **`allowing empty` with filters:** it raised an internal error. Now it works.
 - **Endless recursion and too deep nesting:** they ended in a StackOverflowError. Now they raise bit:BIDY0006, which
@@ -251,6 +253,10 @@ of an error. In the updates `$d` is changed, and the result is `$d` after the qu
 | `for $a in (2,1) return for $b in (1,2) order by $b return $a*10+$b` | `21 11 22 12` | `21 22 11 12` |
 | `for $a in (5,6) return for $b in (1,1,2) group by $b return $a` | `5 5 6 6 5 6` | `5 5 6 6` |
 | `for $a in (2,1) return for $b in (1,2) count $c return $c` | `1 2 3 4` | `1 2 1 2` |
+| `for $a in (5,6) let $x := for $b in (1,1,2) group by $b return $a return fn:count($x)` | `3 3` | `2 2` |
+| `for $a in (4,2,1) let $x := for $b in (1,1,1,'a') group by $b return fn:min($b) return $a` | `4 4 4 2 2 2 1 1 1` | `4 2 1` |
+| `for $a in (1,2) let $x := for $b in (1,3) where $b = $a for $c in (1,5) where $c = $a return $c return $a` | `1` | `1 2` |
+| `for $a in (4,3) let $x := for $b in (1,2) for $c in () return $b return $a` | `4 4 3 3` | `4 3` |
 | `last()` | `BIDY0001` | `XPDY0002` |
 | `for tumbling window $w in (1, 2, 3) start when true() return count($w)` | `XPST0003` | `BIDY0005` |
 | `typeswitch ({}.a) case xs:integer return 1 default return 2` | Exception | `2` |

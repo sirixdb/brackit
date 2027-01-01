@@ -39,4 +39,17 @@ public class NestedFlworTest {
   public void clausesSeeTheTuplesOfTheirExpression(String query, String expected) {
     assertEquals(expected, run(query), query);
   }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {
+      "for $a in (1,2) let $x := for $b in (1,3) where $b eq $a for $c in (1,5) where $c eq $a return $c return ($a, [$x]) | 1 [1] 2 []",
+      "for $a in (1,2) let $x := for $b in (1,3) for $c in (1,5) where $c eq $b and $b eq $a return $c return ($a, [$x]) | 1 [1] 2 []",
+      "for $a in (1,0) let $x := for $b in 1 where $a eq 3 for $c in 2 where $a eq $b and $c eq $b return $c return $a | 1 0",
+      "for $a in (4,3) let $x := for $b in (1,2) for $c in () return $b return ($a, [$x]) | 4 [] 3 []",
+      "for $a in (4,3) let $x := for $b in (1,2,3) for $c in {'b':7}[?$b eq 2].b return ($b,$c) return ($a, [$x]) | 4 [2,7] 3 [2,7]",
+      "for $a in (4,3) let $x := for $b in (1,2,3) for $c in (1 to 3)[?$b eq 1] return $c return ($a, [$x]) | 4 [1,2,3] 3 [1,2,3]",
+      "for $a in (4,3) let $x := for $b in (1,2) for $c in () return 5 let $y := for $d in (4,5) where $d eq $a return $d return ($a, [$y]) | 4 [4] 3 []" })
+  public void anEmptyNestedExpressionKeepsTheTupleOnce(String query, String expected) {
+    assertEquals(expected, run(query), query);
+  }
 }

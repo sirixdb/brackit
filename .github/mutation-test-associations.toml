@@ -342,11 +342,11 @@ tests = ["io.brackit.query.operator.AggregateArgumentTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.GroupByAggregates"
-tests = ["io.brackit.query.operator.AggregateArgumentTest"]
+tests = ["io.brackit.query.operator.AggregateArgumentTest", "io.brackit.query.operator.NestedFlworTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.LetBindToLeftJoin"
-tests = ["io.brackit.query.compiler.optimizer.CorrelatedTableJoinTest", "io.brackit.query.operator.AggregateArgumentTest"]
+tests = ["io.brackit.query.compiler.optimizer.CorrelatedTableJoinTest", "io.brackit.query.operator.AggregateArgumentTest", "io.brackit.query.operator.NestedFlworTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.TopDownPipeline"
@@ -478,4 +478,16 @@ tests = ["io.brackit.query.operator.AggregateArgumentTest"]
 
 [[association]]
 class = "io.brackit.query.operator.ForBind"
-tests = ["io.brackit.query.operator.ForBindEmptyTest", "io.brackit.query.operator.AllowingEmptyTest"]
+tests = ["io.brackit.query.operator.ForBindEmptyTest", "io.brackit.query.operator.AllowingEmptyTest", "io.brackit.query.operator.NestedFlworTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.IterationChecks"
+tests = ["io.brackit.query.operator.NestedFlworTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.PullEvaluation"
+tests = ["io.brackit.query.operator.NestedFlworTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.TrivialLeftJoinRemoval"
+tests = ["io.brackit.query.operator.NestedFlworTest"]
