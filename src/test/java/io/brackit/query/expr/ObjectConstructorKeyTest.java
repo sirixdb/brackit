@@ -145,4 +145,18 @@ public class ObjectConstructorKeyTest {
   public void aKeyIsASingleAtomicItem(String code, String query) {
     assertEquals(code, assertThrows(QueryException.class, () -> result(query)).getCode().getLocalName());
   }
+
+  @Test
+  public void fieldsByPosition() {
+    QNm[] names = { new QNm("a"), new QNm("b") };
+    Sequence[] values = { new Int32(1), new Int32(2) };
+    for (Object object : new Object[] { new ArrayObject(names, values), new CompactObject(names, values) }) {
+      for (int i = 0; i < 2; i++) {
+        assertEquals(names[i], object.name(i));
+        assertEquals(names[i], object.name(new Int32(i)));
+        assertEquals(values[i], object.value(i));
+        assertEquals(values[i], object.value(new Int32(i)));
+      }
+    }
+  }
 }

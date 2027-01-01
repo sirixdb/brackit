@@ -35,13 +35,17 @@ import io.brackit.query.jdm.Type;
  * @author Sebastian Baechle
  */
 public abstract class AbstractDuration extends AbstractAtomic implements Duration {
-  /** Equal durations can have different types, and a zero has no sign. */
+  /** Equal durations can have different types, and a zero has no sign; the sign of the others is left out. */
   @Override
   public final int hashCode() {
-    int months = getYears() * 12 + getMonths();
-    long minutes = (getDays() * 24L + getHours()) * 60L + getMinutes();
-    int hash = (months * 31 + Long.hashCode(minutes)) * 31 + getMicros();
-    return isNegative() ? -hash : hash;
+    int months = (getYears() << 4) ^ getMonths();
+    int minutes = (getDays() << 11) ^ (getHours() << 6) ^ getMinutes();
+    return mix(mix(months) ^ minutes) ^ getMicros();
+  }
+
+  /** Spreads the bits over the whole number, so that hash tables of any size can use them. */
+  static int mix(int fields) {
+    return fields * 0x9E3779B1;
   }
 
   @Override

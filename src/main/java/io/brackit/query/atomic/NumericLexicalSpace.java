@@ -42,10 +42,7 @@ final class NumericLexicalSpace {
    */
   static boolean isPlain(String str) {
     final int length = str.length();
-    if (length == 0) {
-      return false;
-    }
-    final char last = str.charAt(length - 1);
+    final char last = length > 0 ? str.charAt(length - 1) : ' ';
     return last >= '0' && last <= '9' && str.charAt(0) > ' ' && (length < 5 || (str.charAt(1) | 0x20) != 'x' && (str
                                                                                                                     .charAt(2)
         | 0x20) != 'x');

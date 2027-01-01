@@ -524,11 +524,11 @@ public class MultiTypeJoinTable {
   // Durations of different types can be equal, so a probe key of any of them has to find the build keys of all. The
   // other types are not affected, and an untyped probe key still finds the build keys by their own type.
   private void mergeDurations() throws QueryException {
-    AbstractJoinTable durations = null;
+    HashJoinTable durations = null;
     for (Type type : DURATIONS) {
       AbstractJoinTable table = tables.get(type);
       if (table != null) {
-        durations = durations == null ? createTable() : durations;
+        durations = durations == null ? new HashJoinTable() : durations;
         for (TEntry entry : table.entries()) {
           durations.add(entry.key.atomic, entry.value.pos, entry.value.bindings);
         }
@@ -537,7 +537,6 @@ public class MultiTypeJoinTable {
     if (durations == null) {
       return;
     }
-    durations.seal();
     for (Type type : DURATIONS) {
       tables.put(type, durations);
     }

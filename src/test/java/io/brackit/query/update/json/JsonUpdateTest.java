@@ -30,6 +30,7 @@ import io.brackit.query.jdm.json.UpdatableJsonItem;
 import io.brackit.query.jsonitem.array.DArray;
 import io.brackit.query.jsonitem.object.ArrayObject;
 import io.brackit.query.sequence.ItemSequence;
+import io.brackit.query.update.json.op.RenameRecordFieldOp;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -659,5 +660,24 @@ public class JsonUpdateTest {
       }
       return method.invoke(data, arguments);
     }
+  }
+
+  /**
+   * The name that a cycle of renamings uses in between is not one that the object has: that field can still be read.
+   */
+  @Test
+  public void aCycleOfRenamingsLeavesTheOtherFieldsAlone() {
+    QueryContext ctx = bind(data("{\"a\":1,\"b\":2,\"a'\":3}"));
+    run("rename json $d.a as \"b\", rename json $d.b as \"a\"", ctx);
+    assertEquals("312",
+                 new Query("declare variable $d external; concat($d.\"a'\", $d.b, $d.a)").evaluate(ctx).toString());
+  }
+
+  @Test
+  public void aRenamingNamesItsFieldAndTheNewName() {
+    String text = new RenameRecordFieldOp((io.brackit.query.jdm.json.Object) data("{\"a\":1}"),
+                                          new QNm("a"),
+                                          new QNm("b")).toString();
+    assertTrue(text.endsWith(" field a to b"), text);
   }
 }

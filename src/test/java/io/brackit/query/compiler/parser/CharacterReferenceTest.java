@@ -160,6 +160,13 @@ public class CharacterReferenceTest {
   }
 
   @ParameterizedTest
+  @ValueSource(strings = { "\"", "\"abc", "\"abc&", "\"abc&a", "\"abc&a;", "\"&#", "\"a\\", "'", "'abc", "'abc&" })
+  public void literalsWithoutAnEndAreRefused(String query) {
+    QueryException e = assertThrows(QueryException.class, () -> new Query(query), query);
+    assertEquals("XPST0003", e.getCode().getLocalName(), query);
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = { "&#", "&#;", "&#x", "&#x;", "&#9", "&#a;", "&#xg;", "a&#1a;b", "&foo;", "&nbsp;", "&LT;",
       "&lt;&é;" })
   public void incompleteReferencesInDoubleQuotesAreRefused(String reference) {

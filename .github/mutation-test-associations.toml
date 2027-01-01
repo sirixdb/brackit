@@ -20,7 +20,7 @@ tests = ["io.brackit.query.XMarkTestUnnested", "io.brackit.query.XMarkTestUnnest
 # rules are.
 [[association]]
 class = "io.brackit.query.atomic.AbstractDuration"
-tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest"]
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.DateAndDurationHashTest"]
 
 [[association]]
 class = "io.brackit.query.atomic.AbstractNumeric"
@@ -28,27 +28,27 @@ tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.at
 
 [[association]]
 class = "io.brackit.query.atomic.DTD"
-tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest"]
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.DateAndDurationHashTest", "io.brackit.query.expr.DurationComparisonTest"]
 
 [[association]]
 class = "io.brackit.query.atomic.Dur"
-tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest"]
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.DateAndDurationHashTest", "io.brackit.query.expr.DurationComparisonTest"]
 
 [[association]]
 class = "io.brackit.query.atomic.YMD"
-tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest"]
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.DateAndDurationHashTest", "io.brackit.query.expr.DurationComparisonTest"]
 
 [[association]]
 class = "io.brackit.query.atomic.Dbl"
-tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest", "io.brackit.query.atomic.FloatingPointPrintTest"]
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest", "io.brackit.query.atomic.FloatingPointPrintTest", "io.brackit.query.atomic.NumericLexicalSpaceTest"]
 
 [[association]]
 class = "io.brackit.query.atomic.Flt"
-tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest", "io.brackit.query.atomic.FloatingPointPrintTest"]
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest", "io.brackit.query.atomic.FloatingPointPrintTest", "io.brackit.query.atomic.NumericLexicalSpaceTest"]
 
 [[association]]
 class = "io.brackit.query.atomic.Dec"
-tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest"]
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest", "io.brackit.query.atomic.NumericLexicalSpaceTest"]
 
 [[association]]
 class = "io.brackit.query.atomic.Int"
@@ -76,7 +76,7 @@ tests = ["io.brackit.query.expr.NumericComparisonTest"]
 
 [[association]]
 class = "io.brackit.query.util.join.MultiTypeJoinTable"
-tests = ["io.brackit.query.expr.NumericComparisonTest"]
+tests = ["io.brackit.query.atomic.DateAndDurationHashTest", "io.brackit.query.expr.NumericComparisonTest"]
 
 [[association]]
 class = "io.brackit.query.util.join.SortedJoinTable"
@@ -165,3 +165,77 @@ tests = ["io.brackit.query.update.ReplaceValueTest"]
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.ConstantFolding"
 tests = ["io.brackit.query.compiler.optimizer.ConstantFoldingTest", "io.brackit.query.compiler.parser.JsonLiteralTest"]
+
+
+# Keys, hashes, numbers in JSON output and the content of constructed nodes are tested through whole queries.
+[[association]]
+class = "io.brackit.query.atomic.AbstractTimeInstant"
+tests = ["io.brackit.query.atomic.DateAndDurationHashTest", "io.brackit.query.atomic.DateTimeTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Int32"
+tests = ["io.brackit.query.atomic.NumericLexicalSpaceTest"]
+
+[[association]]
+class = "io.brackit.query.util.serialize.SerializationHandler"
+tests = ["io.brackit.query.util.serialize.StringSerializerTest"]
+
+[[association]]
+class = "io.brackit.query.expr.ObjectExpr"
+tests = ["io.brackit.query.expr.ObjectConstructorKeyTest"]
+
+[[association]]
+class = "io.brackit.query.expr.ProjectionExpr"
+tests = ["io.brackit.query.expr.ObjectConstructorKeyTest"]
+
+[[association]]
+class = "io.brackit.query.jsonitem.array.DRArray"
+tests = ["io.brackit.query.expr.ObjectConstructorKeyTest"]
+
+[[association]]
+class = "io.brackit.query.jsonitem.object.ArrayObject"
+tests = ["io.brackit.query.expr.ObjectConstructorKeyTest"]
+
+[[association]]
+class = "io.brackit.query.jsonitem.object.CompactObject"
+tests = ["io.brackit.query.expr.ObjectConstructorKeyTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.DeleteJsonItemOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.DeleteRecordFieldOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ObjectUpdateOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.PendingObjectUpdates"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ReplaceJsonItemOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ReplaceRecordValueOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.TargetIndexIdentity"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.TargetFieldIdentity"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.TargetItemIdentity"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.expr.ConstructedNodeBuilder"
+tests = ["io.brackit.query.update.ReplaceValueTest"]

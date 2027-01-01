@@ -60,9 +60,9 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
   @Override
   public final int hashCode() {
     final AbstractTimeInstant utc = canonicalize();
-    int days = (utc.getYear() * 12 + utc.getMonth()) * 31 + utc.getDay();
-    int minutes = utc.getHours() * 60 + utc.getMinutes();
-    return (days * 1440 + minutes) * 31 + utc.getMicros();
+    int days = (utc.getYear() << 9) ^ (utc.getMonth() << 5) ^ utc.getDay();
+    int minutes = (utc.getHours() << 6) ^ utc.getMinutes();
+    return AbstractDuration.mix((days << 11) ^ minutes) ^ utc.getMicros();
   }
 
   protected DTD parseTimezone(String str, char[] charArray, int pos, int length) throws QueryException {

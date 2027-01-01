@@ -144,7 +144,7 @@ final class PendingObjectUpdates {
       for (RenameRecordFieldOp next; (next = renamings.remove(end)) != null; end = next.getNewFieldName()) {
         chain.push(next);
       }
-      if (end.equals(start) && chain.size() > 1) {
+      if (end.equals(start)) {
         final QNm aside = unusedKey(used, start);
         final QNm newName = ((RenameRecordFieldOp) chain.removeLast()).getNewFieldName();
         result.add(new RenameRecordFieldOp(target, start, aside));

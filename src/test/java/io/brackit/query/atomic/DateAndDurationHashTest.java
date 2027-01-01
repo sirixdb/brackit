@@ -94,23 +94,65 @@ public class DateAndDurationHashTest {
     }
   }
 
-  /** The values of one table are hashed to many buckets. */
+  /** Cost: the keys that data has are spread over a hash table, and values next to each other do not collide. */
   @Test
   public void differentValuesHaveDifferentHashes() {
-    Set<Integer> hashes = new HashSet<>();
-    int count = 0;
-    for (int day = 1; day <= 28; day++) {
-      for (int hour = 0; hour < 24; hour++) {
-        String time = (hour < 10 ? "0" : "") + hour + ":" + (day + 10) + ":" + (day + 20) + "." + day;
-        String date = "2020-" + month(new Random(hour)) + "-" + (day < 10 ? "0" : "") + day;
-        hashes.add(new DateTime(date + "T" + time + "Z").hashCode());
-        hashes.add(new DateTime(date + "T" + time).hashCode());
-        hashes.add(new DTD("P" + day + "DT" + hour + "H" + day + "M").hashCode());
-        hashes.add(new DTD("-P" + day + "DT" + hour + "H" + day + ".5S").hashCode());
-        count += 4;
+    List<Atomic> times = new ArrayList<>();
+    List<Atomic> lengths = new ArrayList<>();
+    for (int minute = 0; minute < 24 * 60; minute++) {
+      byte hours = (byte) (minute / 60);
+      times.add(new DateTime((short) 2020, (byte) 1, (byte) 1, hours, (byte) (minute % 60), 0, null));
+      lengths.add(new DTD(false, 0, hours, (byte) (minute % 60), 0));
+    }
+    assertSpread(times);
+    assertSpread(lengths);
+
+    List<Atomic> days = new ArrayList<>();
+    for (int year = 2000; year < 2030; year++) {
+      for (int month = 1; month <= 12; month++) {
+        for (int day = 1; day <= 28; day++) {
+          days.add(new Date((short) year, (byte) month, (byte) day, null));
+        }
       }
     }
-    assertTrue(hashes.size() > count * 0.4, hashes.size() + " of " + count);
+    assertSpread(days);
+
+    List<Atomic> months = new ArrayList<>();
+    List<Atomic> dayLengths = new ArrayList<>();
+    for (int i = 0; i < 1200; i++) {
+      months.add(new YMD(false, (short) (i / 12), (byte) (i % 12)));
+      dayLengths.add(new DTD(false, i, (byte) 0, (byte) 0, 0));
+    }
+    assertSpread(months);
+    assertSpread(dayLengths);
+
+    List<Atomic> mixed = new ArrayList<>();
+    List<Atomic> seconds = new ArrayList<>();
+    List<Atomic> secondLengths = new ArrayList<>();
+    for (int i = 0; i < 1200; i++) {
+      mixed.add(new Dur(false, (short) (i % 30 / 12), (byte) (i % 30 % 12), i / 30, (byte) 0, (byte) 0, 0));
+      seconds.add(new DateTime((short) 2020, (byte) 1, (byte) 1, (byte) 1, (byte) (i / 60), i % 60 * 1_000_000, null));
+      secondLengths.add(new DTD(false, 0, (byte) 1, (byte) (i / 60), i % 60 * 1_000_000));
+    }
+    assertSpread(mixed);
+    assertSpread(seconds);
+    assertSpread(secondLengths);
+  }
+
+  /**
+   * The hashes are different, and a table of twice the size that uses their low bits as HashMap does is well filled.
+   */
+  private static void assertSpread(List<Atomic> values) {
+    Set<Integer> hashes = new HashSet<>();
+    Set<Integer> buckets = new HashSet<>();
+    int mask = (Integer.highestOneBit(values.size()) << 1) - 1;
+    for (Atomic value : values) {
+      int hash = value.hashCode();
+      hashes.add(hash);
+      buckets.add((hash ^ hash >>> 16) & mask);
+    }
+    assertEquals(values.size(), hashes.size(), values.get(1).toString());
+    assertTrue(buckets.size() > values.size() / 2, values.get(1) + ": " + buckets.size() + " of " + values.size());
   }
 
   private static int equalPairs(List<Atomic> values) {
