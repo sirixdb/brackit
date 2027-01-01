@@ -274,6 +274,15 @@ public class Dur extends AbstractDuration {
   @Override
   public int atomicCmpInternal(Atomic atomic) {
     AbstractDuration other = (AbstractDuration) atomic;
+    boolean negative = isNegative();
+    if (negative != other.isNegative()) {
+      return isZero() && other.isZero() ? 0 : negative ? -1 : 1;
+    }
+    int res = compareMagnitude(other);
+    return negative ? -res : res;
+  }
+
+  private int compareMagnitude(AbstractDuration other) {
     if (getYears() != other.getYears()) {
       return getYears() - other.getYears();
     }

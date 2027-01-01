@@ -165,17 +165,8 @@ public class YMD extends AbstractDuration {
   @Override
   public int atomicCmpInternal(Atomic atomic) {
     YMD other = (YMD) atomic;
-    int sign = months & 0x80;
-    int oSign = other.months & 0x80;
-    if (sign != oSign) {
-      return (sign < oSign) ? -1 : 1;
-    }
-    int res = (years - other.years);
-    if (res != 0) {
-      return res;
-    }
-    res = ((months & 0x7F) - ((other.months & 0x7F)));
-    return res;
+    return Long.compare(totalMonths(months < 0, years, (byte) (months & 0x7F)),
+                        totalMonths(other.months < 0, other.years, (byte) (other.months & 0x7F)));
   }
 
   @Override

@@ -51,14 +51,20 @@ public abstract class AbstractDuration extends AbstractAtomic implements Duratio
   public final boolean eq(Atomic atomic) throws QueryException {
     if (atomic instanceof Duration) {
       Duration other = (Duration) atomic;
-      return isNegative() == other.isNegative() && getYears() == other.getYears() && getMonths() == other.getMonths()
-          && getDays() == other.getDays() && getHours() == other.getHours() && getMinutes() == other.getMinutes()
-          && getMicros() == other.getMicros();
+      return getYears() == other.getYears() && getMonths() == other.getMonths() && getDays() == other.getDays()
+          && getHours() == other.getHours() && getMinutes() == other.getMinutes() && getMicros() == other.getMicros()
+          && (isNegative() == other.isNegative() || isZero());
     }
     throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
                              "Cannot compare '%s with '%s'",
                              type(),
                              atomic.type());
+  }
+
+  /** A duration of length zero has no sign: {@code -PT0S eq PT0S}. */
+  final boolean isZero() {
+    return getYears() == 0 && getMonths() == 0 && getDays() == 0 && getHours() == 0 && getMinutes() == 0 && getMicros()
+        == 0;
   }
 
   protected abstract boolean zeroMonthsWhenZero();

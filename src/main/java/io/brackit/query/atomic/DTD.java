@@ -114,29 +114,21 @@ public class DTD extends AbstractDuration {
   @Override
   public int atomicCmpInternal(Atomic atomic) {
     DTD other = (DTD) atomic;
-    int sign = hours & 0x80;
-    int oSign = other.hours & 0x80;
-    if (sign != oSign) {
-      return sign < oSign ? -1 : 1;
-    }
-    int res = days - other.days;
-    if (res != 0) {
-      return res;
-    }
-    res = (hours & 0x7F) - (other.hours & 0x7F);
-    if (res != 0) {
-      return res;
-    }
-    res = hours - other.hours;
-    if (res != 0) {
-      return res;
-    }
-    res = minutes - other.minutes;
-    if (res != 0) {
-      return res;
-    }
-    res = micros - other.micros;
-    return res;
+    int res = Long.compare(signedMinutes(), other.signedMinutes());
+    return res != 0 ? res : Integer.compare(signedMicros(), other.signedMicros());
+  }
+
+  /**
+   * The whole minutes of this duration, with its sign. The full length in microseconds does not fit
+   * into a long for every value, so the rest is compared on its own.
+   */
+  private long signedMinutes() {
+    long total = (days * 24L + (hours & 0x7F)) * 60L + minutes;
+    return hours < 0 ? -total : total;
+  }
+
+  private int signedMicros() {
+    return hours < 0 ? -micros : micros;
   }
 
   @Override
