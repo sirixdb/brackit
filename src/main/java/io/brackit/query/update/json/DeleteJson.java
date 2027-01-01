@@ -36,7 +36,6 @@ import io.brackit.query.jdm.Item;
 import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Array;
-import io.brackit.query.jdm.json.JsonItem;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.jdm.json.UpdatableJsonItem;
 import io.brackit.query.update.json.op.DeleteArrayIndexOp;
@@ -64,49 +63,48 @@ public final class DeleteJson implements Expr {
   @Override
   public Item evaluateToItem(QueryContext ctx, Tuple tuple) {
     Sequence result = expr.evaluate(ctx, tuple);
+    boolean empty = true;
 
-    if (result == null) {
-      return null;
-    }
-
-    if (result instanceof Item) {
-      handleItem(ctx, (Item) result, tuple);
-      return null;
-    }
-
-    try (Iter it = result.iterate()) {
-      Item item;
-      while ((item = it.next()) != null) {
-        handleItem(ctx, item, tuple);
+    if (result instanceof Item item) {
+      empty = false;
+      handleItem(ctx, item, tuple);
+    } else if (result != null) {
+      try (Iter it = result.iterate()) {
+        Item item;
+        while ((item = it.next()) != null) {
+          empty = false;
+          handleItem(ctx, item, tuple);
+        }
       }
     }
 
+    // A path into nothing has no target. Deleting the items of an empty sequence deletes nothing.
+    if (empty && fieldOrIndex != null) {
+      throw JsonUpdateRules.wrongTarget(null);
+    }
     return null;
   }
 
   private void handleItem(QueryContext ctx, Item item, Tuple tuple) {
-    if (!(item instanceof JsonItem)) {
-      throw new QueryException(ErrorCode.ERR_UPDATE_DELETE_TARGET_NOT_A_NODE_SEQUENCE,
-                               "Target item for delete is not a json item: %s",
-                               item);
-    }
-
     // Direct item deletion (e.g., delete json sdb:select-item(...))
     if (fieldOrIndex == null) {
-      if (!(item instanceof UpdatableJsonItem)) {
+      if (!(item instanceof UpdatableJsonItem updatable)) {
         throw new QueryException(ErrorCode.ERR_UPDATE_DELETE_TARGET_NOT_A_NODE_SEQUENCE,
                                  "Target item for direct delete is not an updatable json item: %s",
                                  item);
       }
-      ctx.addPendingUpdate(new DeleteJsonItemOp((UpdatableJsonItem) item));
+      ctx.addPendingUpdate(new DeleteJsonItemOp(updatable));
       return;
     }
 
     // Path-based deletion (e.g., delete json $obj.field or delete json $arr[idx])
     if (item instanceof Array array) {
       ctx.addPendingUpdate(new DeleteArrayIndexOp(array, JsonUpdateRules.position(array, fieldOrIndex, ctx, tuple)));
+    } else if (item instanceof Object object) {
+      ctx.addPendingUpdate(new DeleteRecordFieldOp(object,
+                                                   JsonUpdateRules.existingKey(object, fieldOrIndex, ctx, tuple)));
     } else {
-      ctx.addPendingUpdate(new DeleteRecordFieldOp((Object) item, JsonUpdateRules.key(fieldOrIndex, ctx, tuple)));
+      throw JsonUpdateRules.wrongTarget(item);
     }
   }
 

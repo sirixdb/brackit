@@ -37,7 +37,9 @@ import io.brackit.query.atomic.IntNumeric;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.Expr;
 import io.brackit.query.jdm.Item;
+import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Array;
+import io.brackit.query.jdm.json.Object;
 
 /**
  * The rules that the JSON update expressions share, from the JSONiq Extension to XQuery, section "Updating
@@ -84,5 +86,34 @@ final class JsonUpdateRules {
     throw new QueryException(ErrorCode.JSON_UPDATE_SELECTOR_NOT_A_KEY_OR_POSITION,
                              "The selector of an object is not a single key: %s",
                              item);
+  }
+
+  /** The key of the object that a selector names, which has to exist. */
+  static QNm existingKey(Object object, Expr selector, QueryContext ctx, Tuple tuple) {
+    final QNm key = key(selector, ctx, tuple);
+    if (!hasKey(object, key)) {
+      throw new QueryException(ErrorCode.JSON_UPDATE_SELECTOR_NOT_RESOLVED, "The object has no key '%s'", key);
+    }
+    return key;
+  }
+
+  private static boolean hasKey(Object object, QNm key) {
+    if (object.get(key) != null) {
+      return true;
+    }
+    // the value of an existing key may be the empty sequence
+    for (int i = 0, length = object.len(); i < length; i++) {
+      if (key.equals(object.name(i))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The error for a target that is not exactly one object or array. */
+  static QueryException wrongTarget(Sequence target) {
+    return new QueryException(ErrorCode.JSON_UPDATE_TARGET_NOT_AN_OBJECT_OR_ARRAY,
+                              "The target of the update is not a single object or array: %s",
+                              target);
   }
 }

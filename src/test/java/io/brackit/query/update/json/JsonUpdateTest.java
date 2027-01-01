@@ -2,13 +2,20 @@ package io.brackit.query.update.json;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.List;
 
 import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
+import io.brackit.query.atomic.Int32;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.Sequence;
+import io.brackit.query.jdm.json.Array;
+import io.brackit.query.jdm.json.JsonItem;
+import io.brackit.query.jsonitem.array.DArray;
+import io.brackit.query.jsonitem.object.ArrayObject;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -54,11 +61,60 @@ public class JsonUpdateTest {
 
   /** The update raises the error and changes nothing. */
   private static void assertRefused(String code, String json, String update) {
-    Sequence data = data(json);
+    assertRefused(code, data(json), update);
+  }
+
+  private static void assertRefused(String code, Sequence data, String update) {
     String before = print(data);
     QueryException e = assertThrows(QueryException.class, () -> run(update, bind(data)), update);
     assertEquals(code, e.getCode().getLocalName(), update);
     assertEquals(before, print(data), update);
+  }
+
+  /** JNUP0008: the target is not a single object or array, whether by its type or because there is none. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', textBlock = """
+      [{"n":{"a":1}},{"n":5}] | $d[1].n.a
+      [{"n":5}]               | $d[0].n[0]
+      [{"n":"s"}]             | $d[0].n.a
+      [{"n":null}]            | $d[0].n.a
+      [{"n":true}]            | $d[0].n.a
+      [{"a":1},7]             | $d[].a
+      [{"a":1}]               | $d[3].a
+      [{"a":1}]               | $d[0].b.c
+      [{"a":1}]               | ().a
+      []                      | $d[].a
+      """)
+  public void aTargetThatIsNoObjectOrArrayIsRefused(String json, String target) {
+    assertRefused("JNUP0008", json, "delete json " + target);
+  }
+
+  /** The stored numbers of a database are items of a JSON document as well as numbers. */
+  @Test
+  public void aStoredNumberIsNoTarget() {
+    for (String target : new String[] { "$d[0].n.a", "$d[0].n[0]" }) {
+      Array data = new DArray(List.of(new ArrayObject(new QNm[] { new QNm("n") },
+                                                      new Sequence[] { new StoredNumber(5) })));
+      assertRefused("JNUP0008", data, "delete json " + target);
+    }
+  }
+
+  private static final class StoredNumber extends Int32 implements JsonItem {
+    StoredNumber(int value) {
+      super(value);
+    }
+  }
+
+  /** JNUP0016: the object has no such key. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', textBlock = """
+      {"a":1}         | $d.b
+      {"a":1}         | $d.(concat("","b"))
+      {}              | $d.a
+      [{"a":1},{}]    | $d[].a
+      """)
+  public void aMissingKeyIsRefused(String json, String target) {
+    assertRefused("JNUP0016", json, "delete json " + target);
   }
 
   /** JNUP0007: the selector is not a single position of an array or key of an object. */
@@ -98,6 +154,9 @@ public class JsonUpdateTest {
       {"a":1,"b":2} | $d.(concat("","b"))            | {"a":1}
       {"1.5":1}     | $d.(1.5)                       | {}
       {"true":1}    | $d.(true())                    | {}
+      {"a":(),"b":2} | $d.a                          | {"b":2}
+      {"a":null}    | $d.a                           | {}
+      [{"a":1},{"a":2}] | $d[].a                     | [{},{}]
       """)
   public void deleteRemovesWhatItsPathReads(String json, String target, String expected) {
     assertEquals(expected, updated(json, "delete json " + target));
