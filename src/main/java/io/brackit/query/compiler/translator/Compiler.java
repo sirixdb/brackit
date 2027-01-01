@@ -994,7 +994,8 @@ public class Compiler implements Translator {
 
   private boolean appendOnly(AST node) throws QueryException {
     AST parent = node.getParent();
-    if (parent == null) {
+    if (parent == null || parent.getType() == XQ.CompElementConstructor) {
+      // the second one computes a name from the node
       return false;
     }
     if (parent.getType() == XQ.ContentSequence) {

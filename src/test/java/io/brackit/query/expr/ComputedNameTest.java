@@ -145,6 +145,19 @@ public class ComputedNameTest {
     assertEquals("a.b", run("local-name-from-QName(QName('u', 'p:a.b'))"));
   }
 
+  /** A node that is the name of an element is no part of its content. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "element {<a>b</a>} {0} | <b>0</b>", "element {text {'x'}} {0} | <x>0</x>",
+      "element {element q {'r'}} {<c/>} | <r><c/></r>", "element {attribute q {'r'}} {} | <r/>",
+      "element {comment {'r'}} {} | <r/>", "element {processing-instruction q {'r'}} {} | <r/>",
+      "element {document {'r'}} {} | <r/>", "element {<a/>} {0} | err:XQDY0074",
+      "element e {element {<a>b</a>} {0}} | <e><b>0</b></e>",
+      "element e {element {element {<a>b</a>} {'c'}} {element {<a>d</a>} {}}} | <e><c><d/></c></e>",
+      "name(attribute {element a {'b'}} {0}) | b" })
+  public void aNodeIsTheName(String query, String expected) {
+    assertEquals(expected, run(query), query);
+  }
+
   /** Nothing but a name can follow there, so that the full stop is part of it and accesses no field. */
   @ParameterizedTest
   @CsvSource(delimiter = '|', value = { "<a.b/> | <a.b/>", "<a.b>x</a.b > | <a.b>x</a.b>",
