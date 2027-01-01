@@ -62,8 +62,15 @@ public final class AttributeD2Node extends D2Node {
   }
 
   private QNm checkName(QNm name) throws DocumentException {
-    if (name.getPrefix() == null || parent == null) {
+    if (parent == null) {
       return name;
+    }
+    if (name.getPrefix().isEmpty()) {
+      if (name.getNamespaceURI().isEmpty()) {
+        return name;
+      }
+      // the default namespace does not hold for attributes, so that a namespace needs a prefix
+      name = new QNm(name.getNamespaceURI(), "ns0", name.getLocalName());
     }
     return ((ElementD2Node) parent).checkName(name);
   }

@@ -197,7 +197,6 @@ public final class ElementD2Node extends ParentD2Node implements Scope {
 
   @Override
   public D2Node setAttribute(QNm name, Atomic value) throws DocumentException {
-    checkName(name);
     if (firstAttribute == null) {
       return firstAttribute = new AttributeD2Node(this, name, value);
     } else {

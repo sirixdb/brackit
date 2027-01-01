@@ -111,6 +111,19 @@ public class ComputedNameTest {
     assertEquals("err:XPTY0004", run("element {1} {}"));
   }
 
+  /** §3.9.3.2: an attribute in a namespace gets a prefix, as its namespace was lost when the element was printed. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "<e>{attribute {QName('v','x')} {1}}</e> | <e xmlns:ns0=\"v\" ns0:x=\"1\"/>",
+      "<e>{attribute {QName('v','x')} {1}, attribute {QName('w','x')} {2}, attribute x {3}}</e> | <e xmlns:ns0_1=\"w\" xmlns:ns0=\"v\" ns0:x=\"1\" ns0_1:x=\"2\" x=\"3\"/>",
+      "<e>{attribute {QName('v','x')} {1}, attribute {QName('v','y')} {2}}</e> | <e xmlns:ns0=\"v\" ns0:x=\"1\" ns0:y=\"2\"/>",
+      "<e xmlns='v'>{attribute {QName('v','x')} {1}}</e> | <e xmlns:ns0=\"v\" xmlns=\"v\" ns0:x=\"1\"/>",
+      "copy $d := <e a='1'/> modify rename node $d/@a as QName('v','x') return $d | <e xmlns:ns0=\"v\" xmlns=\"\" ns0:x=\"1\"/>",
+      "copy $d := <e a='1'/> modify insert node attribute {QName('v','a')} {2} into $d return $d | <e xmlns:ns0=\"v\" xmlns=\"\" a=\"1\" ns0:a=\"2\"/>",
+      "namespace-uri(<e>{attribute {QName('v','x')} {1}}</e>/@*) | v" })
+  public void aNamespaceOfAnAttributeHasAPrefix(String query, String expected) {
+    assertEquals(expected, run(query), query);
+  }
+
   /** XML Names: a full stop is a character of a name, but not its first one. In a query it ends the name. */
   @Test
   public void namesWithFullStops() {
