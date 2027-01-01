@@ -37,7 +37,6 @@ import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
-import io.brackit.query.update.json.op.InsertIntoArrayOp;
 import io.brackit.query.update.json.op.InsertIntoRecordOp;
 
 /**
@@ -84,7 +83,7 @@ public final class InsertJson implements Expr {
       insertInto(object, sourceExpr.evaluate(ctx, tuple), ctx);
     } else if (target instanceof Array array) {
       final int index = positionExpr == null ? -1 : JsonUpdateRules.insertPosition(array, positionExpr, ctx, tuple);
-      ctx.addPendingUpdate(new InsertIntoArrayOp(array, sourceExpr.evaluateToItem(ctx, tuple), index));
+      JsonUpdateRules.insertItems(array, index, sourceExpr.evaluate(ctx, tuple), ctx);
     } else {
       throw JsonUpdateRules.wrongTarget(target);
     }

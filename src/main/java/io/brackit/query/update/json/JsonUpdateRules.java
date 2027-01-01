@@ -41,6 +41,7 @@ import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
+import io.brackit.query.update.json.op.InsertIntoArrayOp;
 
 /**
  * The rules that the JSON update expressions share, from the JSONiq Extension to XQuery, section "Updating
@@ -104,6 +105,24 @@ final class JsonUpdateRules {
       throw new QueryException(ErrorCode.JSON_UPDATE_SELECTOR_NOT_RESOLVED, "The object has no key '%s'", key);
     }
     return key;
+  }
+
+  /**
+   * Makes an insertion pending for each item of the content. The content is read here, because the updates may change
+   * the data that it comes from.
+   *
+   * @param position the position before which to insert, or -1 for the end of the array
+   */
+  static void insertItems(Array array, int position, Sequence content, QueryContext ctx) {
+    if (content instanceof Item item) {
+      ctx.addPendingUpdate(new InsertIntoArrayOp(array, item, position));
+    } else if (content != null) {
+      try (Iter it = content.iterate()) {
+        for (Item item; (item = it.next()) != null;) {
+          ctx.addPendingUpdate(new InsertIntoArrayOp(array, item, position));
+        }
+      }
+    }
   }
 
   private static boolean hasKey(Object object, QNm key) {

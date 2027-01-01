@@ -28,6 +28,7 @@
 package io.brackit.query.update.json.op;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -141,7 +142,9 @@ public final class PendingJsonUpdates {
   }
 
   private static void addFromHighestPosition(List<ArrayPositionOp> updates, List<UpdateOp> result) {
-    // At one position: replace, then delete the entry, then insert before it. The sort keeps the order of insertions.
+    // At one position: replace, then delete the entry, then insert before it, the last insertion first. The sort is
+    // stable.
+    Collections.reverse(updates);
     updates.sort(Comparator.comparingInt(ArrayPositionOp::getPosition)
                            .reversed()
                            .thenComparing(op -> op instanceof InsertIntoArrayOp));

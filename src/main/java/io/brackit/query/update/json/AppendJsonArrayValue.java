@@ -29,7 +29,6 @@ package io.brackit.query.update.json;
 
 import io.brackit.query.QueryContext;
 import io.brackit.query.Tuple;
-import io.brackit.query.update.json.op.InsertIntoArrayOp;
 import io.brackit.query.jdm.Expr;
 import io.brackit.query.jdm.Item;
 import io.brackit.query.jdm.Sequence;
@@ -75,6 +74,6 @@ public final class AppendJsonArrayValue implements Expr {
       throw JsonUpdateRules.wrongTarget(target);
     }
 
-    ctx.addPendingUpdate(new InsertIntoArrayOp(array, sourceExpr.evaluateToItem(ctx, tuple), -1));
+    JsonUpdateRules.insertItems(array, -1, sourceExpr.evaluate(ctx, tuple), ctx);
   }
 }

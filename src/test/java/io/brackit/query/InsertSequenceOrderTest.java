@@ -407,21 +407,15 @@ public class InsertSequenceOrderTest extends XQueryBaseTest {
     new Query(update).execute(ctx);
 
     int insertionIndex = position == -1 ? 3 : position;
-    assertEquals(4, target.len());
+    // JSONiq, jupd:insert-into-array: each item of the source becomes a member of the array.
+    int inserted = expectedSource.size();
+    assertEquals(3 + inserted, target.len());
     for (int index = 0; index < 3; index++) {
-      int resultIndex = index < insertionIndex ? index : index + 1;
+      int resultIndex = index < insertionIndex ? index : index + inserted;
       ResultChecker.dCheck(new Query(Integer.toString((index + 1) * 10)).execute(ctx), target.at(resultIndex), false);
     }
-    // Brackit inserts a multi-item source as one array member. Check its internal order as well.
-    Sequence inserted = target.at(insertionIndex);
-    if (expectedSource.size() > 1) {
-      Array values = assertInstanceOf(Array.class, inserted);
-      assertEquals(expectedSource.size(), values.len());
-      for (int index = 0; index < expectedSource.size(); index++) {
-        ResultChecker.dCheck(new Query(expectedSource.get(index)).execute(ctx), values.at(index), false);
-      }
-    } else {
-      ResultChecker.dCheck(new Query(expectedSource.getFirst()).execute(ctx), inserted, false);
+    for (int index = 0; index < inserted; index++) {
+      ResultChecker.dCheck(new Query(expectedSource.get(index)).execute(ctx), target.at(insertionIndex + index), false);
     }
   }
 }

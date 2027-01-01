@@ -460,6 +460,44 @@ public class JsonUpdateTest {
     assertEquals(expected, updated(json, "(" + updates + ")"));
   }
 
+  /**
+   * JSONiq, jupd:insert-into-array: each item of the content becomes a member of the array, in the order of the
+   * sequence. Insertions at the same position are merged in the order of the query.
+   */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', quoteCharacter = '`',
+      textBlock = """
+          [1,2]     | append json (3,4) into $d                                           | [1,2,3,4]
+          [1,2]     | append json (3,"b",null,[4,5],{"c":6}) into $d                      | [1,2,3,"b",null,[4,5],{"c":6}]
+          [1,2]     | append json () into $d                                              | [1,2]
+          [1,2]     | append json null into $d                                            | [1,2,null]
+          [1,2]     | append json [3,4] into $d                                           | [1,2,[3,4]]
+          [1,2]     | append json (for $i in 3 to 5 return $i * 2) into $d                | [1,2,6,8,10]
+          [1,2]     | append json $d[] into $d                                            | [1,2,1,2]
+          [1,2]     | (append json (3,4) into $d, append json (5,6) into $d)              | [1,2,3,4,5,6]
+          [1,2]     | insert json (3,4) into $d                                           | [1,2,3,4]
+          [1,2]     | insert json () into $d                                              | [1,2]
+          [1,2]     | insert json (3,4) into $d at position 0                             | [3,4,1,2]
+          [1,2]     | insert json (3,4,5) into $d at position 1                           | [1,3,4,5,2]
+          [1,2]     | insert json (3,4) into $d at position 2                             | [1,2,3,4]
+          [1,2]     | insert json () into $d at position 1                                | [1,2]
+          [1,2]     | insert json $d[] into $d at position 1                              | [1,1,2,2]
+          []        | insert json (3,4) into $d at position 0                             | [3,4]
+          [1,2]     | (insert json (3,4) into $d at position 1, insert json (5,6) into $d at position 1)     | [1,3,4,5,6,2]
+          [1,2]     | (insert json (3,4) into $d at position 1, delete json $d[1], insert json 5 into $d at position 0) | [5,1,3,4]
+          [1,2]     | (insert json (3,4) into $d at position 1, replace json value of $d[1] with (7,8))      | [1,3,4,[7,8]]
+          [1,2]     | (insert json (3,4) into $d at position 2, append json (5,6) into $d)                   | [1,2,3,4,5,6]
+          """)
+  public void everyItemOfTheContentBecomesAMember(String json, String update, String expected) {
+    assertEquals(expected, updated(json, update));
+  }
+
+  @Test
+  public void emptyContentStillNeedsATarget() {
+    assertRefused("JNUP0008", "{\"n\":5}", "append json () into $d.n");
+    assertRefused("JNUP0016", "[1]", "insert json () into $d at position 2");
+  }
+
   /** Any set of updates of one array against a model that marks the entries of the original array. */
   @Test
   public void updatesOfOneArrayAgreeWithTheModel() {
@@ -492,33 +530,25 @@ public class JsonUpdateTest {
           }
           default -> {
             position = random.nextInt(length + 1);
-            before.get(position).add(value);
-            updates.add("insert json " + value + " into $d at position " + position);
+            List<String> values = new ArrayList<>();
+            for (int j = 0, items = random.nextInt(4); j < items; j++) {
+              values.add(value + j);
+            }
+            before.get(position).addAll(values);
+            updates.add("insert json (" + String.join(",", values) + ") into $d at position " + position);
           }
         }
       }
-      // The order of several insertions before the same entry is not defined, so that they are compared as a set.
-      StringBuilder expected = new StringBuilder();
+      StringJoiner expected = new StringJoiner(",", "[", "]");
       for (int i = 0; i <= length; i++) {
-        expected.append(before.get(i).stream().sorted().toList());
-        expected.append(i < length && !deleted.contains(i) ? entries.get(i) : "-");
+        before.get(i).forEach(expected::add);
+        if (i < length && !deleted.contains(i)) {
+          expected.add(entries.get(i));
+        }
       }
       String actual = updated(json, "(" + String.join(", ", updates) + ", ())");
-      assertEquals(expected.toString(), grouped(actual, before, entries, deleted), json + " " + updates);
+      assertEquals(expected.toString(), actual, json + " " + updates);
     }
-  }
-
-  /** Writes the array like the model: the insertions before each original entry, sorted, and the entry. */
-  private static String grouped(String json, List<List<String>> before, List<String> entries, Set<Integer> deleted) {
-    List<String> rest = new ArrayList<>(List.of(json.substring(1, json.length() - 1).split(",")));
-    StringBuilder result = new StringBuilder();
-    for (int i = 0; i < entries.size(); i++) {
-      int count = Math.min(before.get(i).size(), rest.size());
-      result.append(rest.subList(0, count).stream().sorted().toList());
-      rest.subList(0, count).clear();
-      result.append(i < entries.size() - 1 && !deleted.contains(i) && !rest.isEmpty() ? rest.removeFirst() : "-");
-    }
-    return result + rest.stream().filter(entry -> !entry.isEmpty()).reduce("", String::concat);
   }
 
   /** An item of a store that can be replaced and deleted itself, without a path to it. */
