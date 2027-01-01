@@ -52,25 +52,25 @@ public final class PendingJsonUpdates {
   }
 
   /**
-   * Two updates may not replace the value of the same target (JNUP0009), nor give one object two fields of the same
+   * Two updates may not replace the value of the same target (JNUP0009), rename the same field (JNUP0010), nor give one
+   * object two fields of the same
    * name (JNUP0005 for two insertions, otherwise JNUP0006).
    *
    * @throws QueryException before any of the updates has been applied
    */
   public static void checkConflicts(List<UpdateOp> ops) {
-    checkReplacements(ops);
+    checkSelectors(ops, OpType.REPLACE_VALUE, ErrorCode.JSON_UPDATE_DUPLICATE_REPLACE);
+    checkSelectors(ops, OpType.RENAME, ErrorCode.JSON_UPDATE_DUPLICATE_RENAME);
     checkNewKeys(ops);
   }
 
-  private static void checkReplacements(List<UpdateOp> ops) {
-    Set<java.lang.Object> replaced = null;
+  private static void checkSelectors(List<UpdateOp> ops, OpType type, QNm code) {
+    Set<java.lang.Object> targets = null;
     for (final UpdateOp op : ops) {
-      if (op.getType() == OpType.REPLACE_VALUE && !(op.getTarget() instanceof Node<?>)) {
-        replaced = replaced == null ? new HashSet<>() : replaced;
-        if (!replaced.add(op.getTargetIdentity())) {
-          throw new QueryException(ErrorCode.JSON_UPDATE_DUPLICATE_REPLACE,
-                                   "More than one update replaces the same value of %s",
-                                   op.getTarget());
+      if (op.getType() == type && !(op.getTarget() instanceof Node<?>)) {
+        targets = targets == null ? new HashSet<>() : targets;
+        if (!targets.add(op.getTargetIdentity())) {
+          throw new QueryException(code, "More than one update of the kind %s has the same target: %s", type, op);
         }
       }
     }

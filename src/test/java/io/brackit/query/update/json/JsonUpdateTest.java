@@ -287,21 +287,24 @@ public class JsonUpdateTest {
 
   /**
    * JSONiq, merging of updates: two updates of one kind may not have the same target and selector; JNUP0009 for two
-   * replacements and JNUP0005 for two insertions. Neither of the two values may be dropped without a word.
+   * replacements, JNUP0010 for two renamings and JNUP0005 for two insertions. Neither of the two values may be dropped
+   * without a word.
    */
   @ParameterizedTest
   @CsvSource(delimiter = '|',
       textBlock = """
-          JNUP0009 | {"a":1,"b":2} | replace json value of $d.a with 5, replace json value of $d.a with 6
-          JNUP0009 | {"a":1,"b":2} | replace json value of $d.a with 5, replace json value of $d.a with 5
-          JNUP0009 | {"a":1,"b":2} | for $i in (5,6) return replace json value of $d.a with $i
-          JNUP0009 | {"a":1,"b":2} | replace json value of $d.b with 3, replace json value of $d.a with 5, replace json value of $d.("a") with 6
-          JNUP0009 | {"a":1,"b":2} | replace json value of $d.a with 5, delete json $d.a, replace json value of $d.a with 6
-          JNUP0009 | [1,2]         | replace json value of $d[1] with 5, replace json value of $d[1] with 6
-          JNUP0009 | [[1],[1]]     | replace json value of $d[0][0] with 5, replace json value of $d[1][0] with 5, replace json value of $d[1][0] with 6
+              JNUP0009 | {"a":1,"b":2} | replace json value of $d.a with 5, replace json value of $d.a with 6
+              JNUP0009 | {"a":1,"b":2} | replace json value of $d.a with 5, replace json value of $d.a with 5
+              JNUP0009 | {"a":1,"b":2} | for $i in (5,6) return replace json value of $d.a with $i
+              JNUP0009 | {"a":1,"b":2} | replace json value of $d.b with 3, replace json value of $d.a with 5, replace json value of $d.("a") with 6
+              JNUP0009 | {"a":1,"b":2} | replace json value of $d.a with 5, delete json $d.a, replace json value of $d.a with 6
+              JNUP0009 | [1,2]         | replace json value of $d[1] with 5, replace json value of $d[1] with 6
+              JNUP0009 | [[1],[1]]     | replace json value of $d[0][0] with 5, replace json value of $d[1][0] with 5, replace json value of $d[1][0] with 6
+              JNUP0010 | {"a":1,"b":2} | rename json $d.a as "c", rename json $d.a as "d"
+          JNUP0010 | {"a":1,"b":2} | rename json $d.a as "c", rename json $d.b as "d", rename json $d.a as "c"
           JNUP0005 | {"a":1}       | insert json {"x":1,"y":1} into $d, insert json {"z":1,"y":2} into $d
-          JNUP0005 | {"a":1}       | insert json ({"y":1},{"y":1}) into $d
-          """)
+              JNUP0005 | {"a":1}       | insert json ({"y":1},{"y":1}) into $d
+              """)
   public void twoUpdatesOfOneTargetAreRefused(String code, String json, String updates) {
     assertRefused(code, json, "(" + updates + ")");
   }
@@ -312,6 +315,11 @@ public class JsonUpdateTest {
       [1,1]         | replace json value of $d[0] with 5, replace json value of $d[1] with 6     | [5,6]
       [[1],[1]]     | replace json value of $d[0][0] with 5, replace json value of $d[1][0] with 6 | [[5],[6]]
       [{"a":1},{"a":1}] | for $o in $d[] return replace json value of $o.a with 5                | [{"a":5},{"a":5}]
+      {"a":1,"b":2} | rename json $d.a as "c", rename json $d.b as "d"                           | {"c":1,"d":2}
+      {"a":1,"b":2} | rename json $d.a as "c", replace json value of $d.a with 5                 | {"c":5,"b":2}
+      {"a":1,"b":2} | rename json $d.a as "c", delete json $d.a                                  | {"b":2}
+      {"a":1,"b":2} | rename json $d.a as "c", delete json $d.b                                  | {"c":1}
+      [{"a":1},{"a":1}] | for $o in $d[] return rename json $o.a as "b"                          | [{"b":1},{"b":1}]
       [{},{}]       | for $o in $d[] return insert json {"a":5} into $o                          | [{"a":5},{"a":5}]
       """)
   public void updatesOfDifferentTargetsAreAllApplied(String json, String updates, String expected) {

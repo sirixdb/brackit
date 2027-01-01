@@ -58,6 +58,11 @@ public class RenameRecordFieldOp implements UpdateOp {
     return target;
   }
 
+  @Override
+  public java.lang.Object getTargetIdentity() {
+    return new TargetFieldIdentity(target, name);
+  }
+
   QNm getNewFieldName() {
     return newFieldName;
   }
@@ -68,6 +73,6 @@ public class RenameRecordFieldOp implements UpdateOp {
   }
 
   public String toString() {
-    return getType() + " " + target + " to " + name;
+    return getType() + " " + target + " field " + name + " to " + newFieldName;
   }
 }

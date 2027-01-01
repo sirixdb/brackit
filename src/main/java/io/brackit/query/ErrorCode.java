@@ -781,6 +781,13 @@ public class ErrorCode {
                                                                   "JNUP0009");
 
   /**
+   * jerr:JNUP0010 - two updates rename the same field
+   */
+  public static final QNm JSON_UPDATE_DUPLICATE_RENAME = new QNm(Namespaces.JERR_NSURI,
+                                                                 Namespaces.JERR_PREFIX,
+                                                                 "JNUP0010");
+
+  /**
    * jerr:JNUP0016 - the object has no such key, or the array no such position
    */
   public static final QNm JSON_UPDATE_SELECTOR_NOT_RESOLVED = new QNm(Namespaces.JERR_NSURI,

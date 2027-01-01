@@ -117,9 +117,7 @@ public final class UpdateList {
 
     for (int i = 0, size = ops.size(); i < size; i++) {
       final var firstOperator = ops.get(i);
-      if (checkOps.contains(firstOperator.getType()) && (firstOperator.getTarget() instanceof Node<?> || firstOperator
-                                                                                                                      .getType()
-          == OpType.RENAME)) {
+      if (firstOperator.getTarget() instanceof Node<?> && checkOps.contains(firstOperator.getType())) {
         for (int j = i + 1; j < ops.size(); j++) {
           final var secondOperator = ops.get(j);
 
