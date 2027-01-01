@@ -59,9 +59,9 @@ public class Dec extends AbstractNumeric implements DecNumeric {
     try {
       final String s = Whitespace.collapseTrimOnly(str);
       // xs:decimal's lexical space has NO exponent (that belongs to xs:double / xs:float), but
-      // BigDecimal accepts "1.0E2" -> 100. Reject exponent notation so the cast fails per spec.
-      if (s.indexOf('e') >= 0 || s.indexOf('E') >= 0) {
-        throw new NumberFormatException("exponent not allowed in the lexical space of xs:decimal");
+      // BigDecimal accepts "1.0E2" -> 100, and the digits of every script. Reject them so the cast fails per spec.
+      if (!NumericLexicalSpace.isDecimal(s)) {
+        throw new NumberFormatException("not in the lexical space of xs:decimal");
       }
       this.v = new BigDecimal(s);
     } catch (Exception e) {

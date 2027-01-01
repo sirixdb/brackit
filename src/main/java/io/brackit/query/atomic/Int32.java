@@ -110,30 +110,35 @@ public class Int32 extends AbstractNumeric implements LonNumeric {
   public static IntNumeric parse(String str) throws QueryException {
     str = Whitespace.collapseTrimOnly(str);
     int length = str.length();
+    final char sign = length > 0 ? str.charAt(0) : '+';
+    final int start = sign == '-' || sign == '+' ? 1 : 0;
 
-    try {
-      if ((length > 0) && (str.charAt(0) == '+')) {
-        str = str.substring(1, length--);
+    // Integer.parseInt and BigDecimal accept the digits of every script, and the latter also a fraction and an exponent
+    long value = 0;
+    for (int i = start; i < length; i++) {
+      final int digit = str.charAt(i) - '0';
+      if (digit < 0 || digit > 9) {
+        throw notAnInteger(str);
       }
-      if (length < 9) {
-        return new Int32(Integer.parseInt(str));
-      } else if (length < 18) {
-        long lValue = Long.parseLong(str);
-        return ((lValue <= Integer.MAX_VALUE) && (lValue >= Integer.MIN_VALUE))
-            ? new Int32((int) lValue)
-            : new Int64(lValue);
-      } else {
-        BigDecimal dValue = new BigDecimal(str);
-
-        if (dValue.scale() > 0) {
-          throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:integer", str);
-        }
-
-        return new Int(dValue);
-      }
-    } catch (NumberFormatException e) {
-      throw new QueryException(e, ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:integer", str);
+      value = value * 10 + digit;
     }
+    if (start >= length) {
+      throw notAnInteger(str);
+    }
+    if (sign == '+') {
+      length--;
+    }
+    if (length >= 18) {
+      return new Int(new BigDecimal(str));
+    }
+    if (sign == '-') {
+      value = -value;
+    }
+    return value <= Integer.MAX_VALUE && value >= Integer.MIN_VALUE ? new Int32((int) value) : new Int64(value);
+  }
+
+  private static QueryException notAnInteger(String str) {
+    return new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:integer", str);
   }
 
   @Override

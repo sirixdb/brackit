@@ -74,45 +74,35 @@ public class Dbl extends AbstractNumeric implements DblNumeric {
   }
 
   public Dbl(String str) throws QueryException {
-    double parsed1;
-    try {
-      str = Whitespace.collapseTrimOnly(str);
-      parsed1 = Double.parseDouble(str);
-    } catch (NumberFormatException e) {
-      switch (str) {
-        case "INF":
-          parsed1 = Double.POSITIVE_INFINITY;
-          break;
-        case "-INF":
-          parsed1 = Double.NEGATIVE_INFINITY;
-          break;
-        case "NaN":
-          parsed1 = Double.NaN;
-          break;
-        default:
-          throw new QueryException(e, ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:double", str);
-      }
-    }
-    this.v = parsed1;
+    this.v = parseValue(str);
   }
 
   public static Dbl parse(String str) throws QueryException {
+    return new Dbl(parseValue(str));
+  }
+
+  private static double parseValue(String str) {
     try {
-      str = Whitespace.collapseTrimOnly(str);
-      double dbl = Double.parseDouble(str);
-      return new Dbl(dbl);
+      if (NumericLexicalSpace.isPlain(str)) {
+        return Double.parseDouble(str);
+      }
+      final String value = Whitespace.collapseTrimOnly(str);
+      switch (value) {
+        case "INF":
+          return Double.POSITIVE_INFINITY;
+        case "-INF":
+          return Double.NEGATIVE_INFINITY;
+        case "NaN":
+          return Double.NaN;
+        default:
+          if (NumericLexicalSpace.isDouble(value)) {
+            return Double.parseDouble(value);
+          }
+      }
     } catch (NumberFormatException e) {
-      if (str.equals("INF")) {
-        return Dbl.PINF;
-      }
-      if (str.equals("-INF")) {
-        return Dbl.NINF;
-      }
-      if (str.equals("NaN")) {
-        return Dbl.NaN;
-      }
       throw new QueryException(e, ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:double", str);
     }
+    throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:double", str);
   }
 
   @Override

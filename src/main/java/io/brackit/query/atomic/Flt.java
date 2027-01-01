@@ -59,41 +59,35 @@ public class Flt extends AbstractNumeric implements FltNumeric {
   }
 
   public Flt(String str) throws QueryException {
-    float parsed;
-    try {
-      str = Whitespace.collapseTrimOnly(str);
-      parsed = Float.parseFloat(str);
-    } catch (NumberFormatException e) {
-      if (str.equals("INF")) {
-        parsed = Float.POSITIVE_INFINITY;
-      } else if (str.equals("-INF")) {
-        parsed = Float.NEGATIVE_INFINITY;
-      } else if (str.equals("NaN")) {
-        parsed = Float.NaN;
-      } else {
-        throw new QueryException(e, ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:float", str);
-      }
-    }
-    this.v = parsed;
+    this.v = parseValue(str);
   }
 
   public static Flt parse(String str) throws QueryException {
+    return new Flt(parseValue(str));
+  }
+
+  private static float parseValue(String str) {
     try {
-      str = Whitespace.collapseTrimOnly(str);
-      float flt = Float.parseFloat(str);
-      return new Flt(flt);
+      if (NumericLexicalSpace.isPlain(str)) {
+        return Float.parseFloat(str);
+      }
+      final String value = Whitespace.collapseTrimOnly(str);
+      switch (value) {
+        case "INF":
+          return Float.POSITIVE_INFINITY;
+        case "-INF":
+          return Float.NEGATIVE_INFINITY;
+        case "NaN":
+          return Float.NaN;
+        default:
+          if (NumericLexicalSpace.isDouble(value)) {
+            return Float.parseFloat(value);
+          }
+      }
     } catch (NumberFormatException e) {
-      if (str.equals("INF")) {
-        return Flt.PINF;
-      }
-      if (str.equals("-INF")) {
-        return Flt.NINF;
-      }
-      if (str.equals("NaN")) {
-        return Flt.NaN;
-      }
       throw new QueryException(e, ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:float", str);
     }
+    throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:float", str);
   }
 
   public Flt(Float v) {
