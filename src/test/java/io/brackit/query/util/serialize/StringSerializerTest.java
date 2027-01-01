@@ -1,5 +1,9 @@
 package io.brackit.query.util.serialize;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.params.provider.CsvSource;
+import io.brackit.query.jdm.Item;
+import io.brackit.query.jdm.Iter;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -184,4 +188,32 @@ public class StringSerializerTest {
     }
     return out.toString();
   }
+
+  /** Serialization 3.1 §2: a document node is replaced by its children, whatever they are. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "document {'x'} | x", "document {'a', 'b'} | a b", "document {()} | ''",
+      "document {<!--c-->} | <!--c-->", "document {<!--c-->, <a/>, <!--d-->} | <!--c--><a/><!--d-->",
+      "document {'x', <a/>, 'y'} | x<a/>y", "document {text {'a<b'}} | a&lt;b", "document {<a>b</a>} | <a>b</a>",
+      "(1, document {'x'}, 2) | 1x2" })
+  public void allChildrenOfADocument(String query, String expected) {
+    StringWriter out = new StringWriter();
+    new Query(query).serialize(new BrackitQueryContext(), new PrintWriter(out, true));
+    assertEquals(expected, out.toString());
+
+    StringWriter events = new StringWriter();
+    SerializationHandler handler = new SerializationHandler(new PrintWriter(events));
+    handler.begin();
+    try (Iter items = new Query(query).execute(new BrackitQueryContext()).iterate()) {
+      for (Item item; (item = items.next()) != null;) {
+        handler.item(item);
+      }
+    }
+    handler.end();
+    assertEquals(expected, events.toString());
+
+    StringWriter json = new StringWriter();
+    new Query("[(" + query + ")]").serialize(new BrackitQueryContext(), new PrintWriter(json, true));
+    assertTrue(json.toString().contains(query.startsWith("(1") ? "\"x\"" : '"' + expected + '"'), json::toString);
+  }
+
 }

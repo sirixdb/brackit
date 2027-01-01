@@ -111,26 +111,7 @@ public class StringSerializer implements Serializer {
     try (final Iter it = s.iterate()) {
       while ((item = it.next()) != null) {
         if (item instanceof Node<?> node) {
-          Kind kind = node.getKind();
-
-          if (kind == Kind.ATTRIBUTE) {
-            throw new QueryException(ErrorCode.ERR_SERIALIZE_ATTRIBUTE_OR_NAMESPACE_NODE);
-          }
-
-          if (kind == Kind.DOCUMENT) {
-            node = node.getFirstChild();
-
-            if (node != null) {
-              while (node.getKind() != Kind.ELEMENT) {
-                node = node.getNextSibling();
-              }
-            }
-          }
-
-          if (node != null) {
-            printer.print(node);
-          }
-
+          printNode(node, printer);
           first = true;
         } else if (item instanceof Atomic) {
           if (!first) {
@@ -382,24 +363,24 @@ public class StringSerializer implements Serializer {
     };
   }
 
-  static void serializeNode(Node<?> sequence, SubtreePrinter p, PrintWriter out) {
-    Node<?> node = sequence;
-    Kind kind = node.getKind();
-
+  /** Serialization 3.1 §2: an attribute cannot be printed, and a document node is replaced by all of its children. */
+  static void printNode(Node<?> node, SubtreePrinter printer) {
+    final Kind kind = node.getKind();
     if (kind == Kind.ATTRIBUTE) {
       throw new QueryException(ErrorCode.ERR_SERIALIZE_ATTRIBUTE_OR_NAMESPACE_NODE);
     }
-
     if (kind == Kind.DOCUMENT) {
-      node = node.getFirstChild();
-
-      while (node.getKind() != Kind.ELEMENT) {
-        node = node.getNextSibling();
+      for (Node<?> child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
+        printer.print(child);
       }
+    } else {
+      printer.print(node);
     }
+  }
 
+  static void serializeNode(Node<?> node, SubtreePrinter p, PrintWriter out) {
     out.write("\"");
-    p.print(node);
+    printNode(node, p);
     out.write("\"");
   }
 
