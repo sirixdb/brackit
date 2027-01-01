@@ -27,8 +27,6 @@
  */
 package io.brackit.query.atomic;
 
-import java.util.TimeZone;
-
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
 import io.brackit.query.jdm.Type;
@@ -46,25 +44,6 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
   private static final int MINUTES_PER_DAY = 24 * 60;
 
   private static final int MICROS_PER_MINUTE = 60_000_000;
-
-  /**
-   * The timezone of this machine when the class was loaded.
-   *
-   * @deprecated No query depends on it: the implicit timezone is {@link #UTC_TIMEZONE}.
-   */
-  @Deprecated
-  public static DTD LOCAL_TIMEZONE;
-
-  static {
-    int offset = TimeZone.getDefault().getOffset(System.currentTimeMillis());
-    int magnitude = Math.abs(offset);
-    int hours = fQuotient(magnitude, 3600000);
-    int remainder = modulo(magnitude, 3600000);
-    int minutes = fQuotient(remainder, 60000);
-    remainder = modulo(remainder, 60000);
-    int micros = remainder * 1000;
-    LOCAL_TIMEZONE = new DTD(offset < 0, 0, (byte) hours, (byte) minutes, micros);
-  }
 
   /** Equal points in time have one hash, whatever timezone they are written with. */
   @Override
