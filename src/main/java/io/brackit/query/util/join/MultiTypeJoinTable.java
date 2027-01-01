@@ -83,6 +83,8 @@ import io.brackit.query.jdm.Type;
  */
 public class MultiTypeJoinTable {
 
+  private static final Type[] DURATIONS = { Type.DUR, Type.YMD, Type.DTD };
+
   private final Cmp cmp;
 
   private final boolean isGCmp;
@@ -513,7 +515,32 @@ public class MultiTypeJoinTable {
     doubles = tables.get(Type.DBL);
     untyped = tables.get(Type.UNA);
     numericPresent = integers != null || decimals != null || floats != null || doubles != null;
+    if (cmp == Cmp.eq) {
+      mergeDurations();
+    }
     sealed = true;
+  }
+
+  // Durations of different types can be equal, so a probe key of any of them has to find the build keys of all. The
+  // other types are not affected, and an untyped probe key still finds the build keys by their own type.
+  private void mergeDurations() throws QueryException {
+    AbstractJoinTable durations = null;
+    for (Type type : DURATIONS) {
+      AbstractJoinTable table = tables.get(type);
+      if (table != null) {
+        durations = durations == null ? createTable() : durations;
+        for (TEntry entry : table.entries()) {
+          durations.add(entry.key.atomic, entry.value.pos, entry.value.bindings);
+        }
+      }
+    }
+    if (durations == null) {
+      return;
+    }
+    durations.seal();
+    for (Type type : DURATIONS) {
+      tables.put(type, durations);
+    }
   }
 
   public final FastList<Sequence[]> probe(Sequence keys) throws QueryException {

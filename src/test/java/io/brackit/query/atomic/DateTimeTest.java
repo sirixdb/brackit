@@ -361,6 +361,8 @@ public final class DateTimeTest {
       "index-of(xs:date('2020-01-01Z'), xs:date('2020-01-01+00:00')) | 1",
       "index-of(xs:date('2020-01-01Z'), xs:date('2020-01-01+01:00')) | ''",
       "index-of(xs:date('2020-01-01'), xs:date('2020-01-01')) | 1",
+      "index-of((xs:gMonthDay('--01-28+05:45'), xs:gMonthDay('--12-28')), xs:gMonthDay('--12-28')) | 2",
+      "index-of((xs:gMonthDay('--01-28+05:45'), xs:gMonthDay('--12-28')), xs:gMonthDay('--01-28+05:45')) | 1",
       "for $t at $p in (xs:time('13:00:00+01:00'), xs:time('12:00:00Z')) order by $t return $p | 1 2",
       "for $t at $p in (xs:time('12:00:00Z'), xs:time('13:00:00+01:00')) order by $t descending return $p | 1 2",
       "for $t at $p in (xs:time('12:00:00Z'), xs:time('13:00:00+01:00')) order by $t, $p descending return $p | 2 1" })

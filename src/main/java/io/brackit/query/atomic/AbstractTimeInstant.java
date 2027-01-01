@@ -56,9 +56,13 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     LOCAL_TIMEZONE = new DTD(offset < 0, 0, (byte) hours, (byte) minutes, micros);
   }
 
+  /** Values with a timezone are equal if they are the same in UTC; the ones without are only equal to each other. */
   @Override
-  public int hashCode() {
-    throw new RuntimeException("Not implemented yet");
+  public final int hashCode() {
+    final AbstractTimeInstant utc = canonicalize();
+    int days = (utc.getYear() * 12 + utc.getMonth()) * 31 + utc.getDay();
+    int minutes = utc.getHours() * 60 + utc.getMinutes();
+    return (days * 1440 + minutes) * 31 + utc.getMicros();
   }
 
   protected DTD parseTimezone(String str, char[] charArray, int pos, int length) throws QueryException {
@@ -376,7 +380,13 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
 
   @Override
   public final int atomicCmpInternal(Atomic atomic) {
-    return cmp((AbstractTimeInstant) atomic);
+    AbstractTimeInstant other = (AbstractTimeInstant) atomic;
+    int res = cmp(other);
+    if (res != 0) {
+      return res;
+    }
+    // a value with a timezone and one without are never the same, even if their comparison is undecided
+    return Boolean.compare(getTimezone() != null, other.getTimezone() != null);
   }
 
   protected abstract AbstractTimeInstant create(short year, byte month, byte day, byte hours, byte minutes, int micros,
