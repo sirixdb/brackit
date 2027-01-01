@@ -8,6 +8,8 @@ import java.util.Random;
 
 import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
+import io.brackit.query.expr.Cast;
+import io.brackit.query.jdm.Type;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -61,5 +63,31 @@ public class EffectiveBooleanValueTest {
       assertEquals(digits.intValue() != 0, new Int32(digits.intValue()).booleanValue(), digits.toString());
     }
     assertEquals(false, new Int("0.0").booleanValue());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "xs:double('INF')", "xs:double('-INF')", "xs:float('INF')", "xs:float('-INF')",
+      "(1e0 div 0e0)", "0.5e0", "4.9e-324", "xs:float('1.4E-45')", "1.7976931348623157e308" })
+  public void infinityAndEveryOtherDoubleIsTrue(String number) {
+    assertTruth(true, number);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "xs:double('NaN')", "xs:float('NaN')", "0e0", "xs:double('-0')", "xs:float('0')",
+      "xs:float('-0')", "(0e0 div 0e0)" })
+  public void nanAndBothZerosAreFalse(String number) {
+    assertTruth(false, number);
+  }
+
+  /** The cast to xs:boolean (F&O 3.1 §19.1.5.5) has the same rule and is implemented independently. */
+  @Test
+  public void floatingPointNumbersAgreeWithTheirCast() {
+    Random random = new Random(20270105);
+    for (int run = 0; run < 20000; run++) {
+      Dbl d = new Dbl(Double.longBitsToDouble(random.nextLong()));
+      Flt f = new Flt(Float.intBitsToFloat(random.nextInt()));
+      assertEquals(Cast.cast(null, d, Type.BOOL).booleanValue(), d.booleanValue(), d.toString());
+      assertEquals(Cast.cast(null, f, Type.BOOL).booleanValue(), f.booleanValue(), f.toString());
+    }
   }
 }

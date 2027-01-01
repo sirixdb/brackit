@@ -137,7 +137,7 @@ public class Dbl extends AbstractNumeric implements DblNumeric {
 
   @Override
   public boolean booleanValue() throws QueryException {
-    return v != 0 && !Double.isNaN(v) && !Double.isInfinite(v);
+    return v != 0 && !Double.isNaN(v);
   }
 
   @Override
