@@ -67,11 +67,9 @@ public final class UpdateList {
                                                              OpType.REPLACE_VALUE,
                                                              OpType.REPLACE_ELEMENT_CONTENT);
 
-  // Property update operations that should be skipped for deleted nodes
-  // Per XQuery Update Facility 1.0 section 3.2.1:
-  // "If a node is marked for deletion, updates to its properties have no effect."
+  // Updates that change only the node itself, which nobody sees if the node is deleted. Its replacement is seen:
+  // replaceNode comes before delete, which then has no parent to delete the node from (XQuery Update 1.0 §3.1, §3.2.2).
   private static final EnumSet<OpType> propertyUpdateOps = EnumSet.of(OpType.RENAME,
-                                                                      OpType.REPLACE_NODE,
                                                                       OpType.REPLACE_VALUE,
                                                                       OpType.REPLACE_ELEMENT_CONTENT);
 
@@ -139,6 +137,13 @@ public final class UpdateList {
         deletedTargetIdentities.add(op.getTargetIdentity());
       }
     }
+    // a replaced attribute is deleted by an update of its own
+    final Set<Object> replacedTargetIdentities = new HashSet<>();
+    for (final UpdateOp op : ordered) {
+      if (op.getType() == OpType.REPLACE_NODE) {
+        replacedTargetIdentities.add(op.getTargetIdentity());
+      }
+    }
 
     final Map<Node<?>, Node<?>> textBoundaries = new HashMap<>();
 
@@ -149,6 +154,10 @@ public final class UpdateList {
         if (log.isDebugEnabled()) {
           log.debug(String.format("Skipping property update %s - target is marked for deletion", op));
         }
+        continue;
+      }
+
+      if (op.getType() == OpType.DELETE && replacedTargetIdentities.contains(op.getTargetIdentity())) {
         continue;
       }
 
