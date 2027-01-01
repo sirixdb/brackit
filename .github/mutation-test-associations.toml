@@ -10,7 +10,7 @@
 # reaches from a rewrite class, and they are the strongest oracle a rewrite change has.
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.JoinRewriter"
-tests = ["io.brackit.query.XMarkTestUnnestedJoin", "io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest"]
+tests = ["io.brackit.query.XMarkTestUnnestedJoin", "io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest", "io.brackit.query.compiler.optimizer.OptimizedPlanTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.LeftJoinUnnesting"
@@ -338,7 +338,7 @@ tests = ["io.brackit.query.update.json.UnrelatedContentTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.AggFunChecker"
-tests = ["io.brackit.query.operator.AggregateArgumentTest", "io.brackit.query.operator.NestedFlworTest"]
+tests = ["io.brackit.query.operator.AggregateArgumentTest", "io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.OptimizedPlanTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.GroupByAggregates"
@@ -346,7 +346,7 @@ tests = ["io.brackit.query.operator.AggregateArgumentTest", "io.brackit.query.op
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.LetBindToLeftJoin"
-tests = ["io.brackit.query.compiler.optimizer.CorrelatedTableJoinTest", "io.brackit.query.operator.AggregateArgumentTest", "io.brackit.query.operator.NestedFlworTest"]
+tests = ["io.brackit.query.compiler.optimizer.CorrelatedTableJoinTest", "io.brackit.query.operator.AggregateArgumentTest", "io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.OptimizedPlanTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.TopDownPipeline"
@@ -494,7 +494,7 @@ tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.SelectPullup"
-tests = ["io.brackit.query.operator.NestedFlworTest"]
+tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.OptimizedPlanTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.JoinGroupDemarcation"
@@ -511,3 +511,7 @@ tests = ["io.brackit.query.expr.AxesTest"]
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.PathDDOElimination"
 tests = ["io.brackit.query.expr.AxesTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.LeftJoinLifting"
+tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest"]

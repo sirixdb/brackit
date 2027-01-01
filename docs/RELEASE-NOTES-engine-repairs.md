@@ -145,6 +145,7 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
 - **`<<` and `>>` with an ancestor or an attribute:** the answer was always false. Now it follows document order.
 - **`preceding`, `following` and `preceding-sibling`:** nodes beside the root element were missing, and from an attribute the answers were wrong. Now they are those of XPath.
 - **Paths with several steps:** some returned a node twice or in the wrong order, for example `/*/following-sibling::*`. Now each node comes once, in document order.
+- **A `let` whose expression starts with another `let` with a loop:** rows were lost or repeated. Now the number of rows stays.
 - **`where` after `satisfies` and in `catch`:** it raised an internal error. Now it works.
 - **`allowing empty` with filters:** it raised an internal error. Now it works.
 - **Endless recursion and too deep nesting:** they ended in a StackOverflowError. Now they raise bit:BIDY0006, which
@@ -279,6 +280,8 @@ of an error. In the updates `$d` is changed, and the result is `$d` after the qu
 | `<r><a/><b/><c/></r>/*/following-sibling::*/name()` | `b c c` | `b c` |
 | `let $r := <r><a><b><x/><y/></b><z/></a></r> return ($r,$r/a)/*/*/name()` | `b z x y` | `b x y z` |
 | `<r><a><c/></a><b/></r>/a/c/ancestor::*/*/name()` | `a b c` | `a c b` |
+| `for $a in 1 let $x := let $y := for $b in () return $b return $a return $x` | nothing | `1` |
+| `for $a in 1 let $x := let $y := for $b in (5,6) return $b return $a return $x` | `1 1` | `1` |
 | `last()` | `BIDY0001` | `XPDY0002` |
 | `for tumbling window $w in (1, 2, 3) start when true() return count($w)` | `XPST0003` | `BIDY0005` |
 | `typeswitch ({}.a) case xs:integer return 1 default return 2` | Exception | `2` |

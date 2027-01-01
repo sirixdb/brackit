@@ -60,17 +60,14 @@ public class PathDDOElimination extends Walker {
 
   @Override
   protected AST visit(AST node) {
-    if (node.getType() != XQ.PathExpr) {
-      return node;
+    if (node.getType() == XQ.PathExpr) {
+      markSteps(node);
     }
+    return node;
+  }
 
+  private void markSteps(AST node) {
     int stepCount = node.getChildCount();
-    if (stepCount < 2) {
-      // The parser hands back the step itself rather than a one-step PathExpr, so this is a node no
-      // grammar production builds. There is no second step to reason about either way: leaving the
-      // node alone forgoes an optimization, which is the safe half of the trade.
-      return node;
-    }
     // What is known of the nodes that go into a step. They are in document order without duplicates.
     boolean single = true; // at most one
     boolean separate = true; // none contains another
@@ -86,8 +83,8 @@ public class PathDDOElimination extends Walker {
           if (separate && i + 1 == stepCount) {
             skipSort(step, first, startUnknown);
           }
-          // be conservative: stop trying to skip DDO after a '//'
-          return node;
+          return; // be conservative: stop trying to skip DDO after a '//'
+
         }
         case XQ.CHILD -> {
           if (separate) {
@@ -119,7 +116,6 @@ public class PathDDOElimination extends Walker {
         }
       }
     }
-    return node;
   }
 
   /** Marks a step whose result needs no sorting, if need be on a condition that is checked at runtime. */

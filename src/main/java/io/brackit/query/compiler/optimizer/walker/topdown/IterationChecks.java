@@ -43,10 +43,10 @@ final class IterationChecks {
   }
 
   /**
-   * Adds a check variable to all operators of a pipeline behind the given number of enclosing ones. The left input and
-   * the output of a join belong to the pipeline; the right input is a pipeline of its own. A join must keep an
-   * iteration
-   * for which it has no match.
+   * Adds a check variable to all operators of a pipeline behind the given enclosing ones. The left input of a join
+   * belongs to the pipeline, and its output, too, which {@link PullEvaluation} marks with the variables of the join;
+   * the
+   * right input is a pipeline of its own. A join must keep an iteration for which it has no match.
    */
   static void add(AST operator, List<QNm> enclosing, QNm checkVar) {
     for (AST op = operator; op.getType() != XQ.End; op = op.getLastChild()) {
@@ -64,7 +64,6 @@ final class IterationChecks {
       if (op.getType() == XQ.Join) {
         op.setProperty("leftJoin", Boolean.TRUE);
         add(op.getChild(0), enclosing, checkVar);
-        add(op.getChild(2), enclosing, checkVar);
       }
     }
   }

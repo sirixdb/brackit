@@ -1,6 +1,7 @@
 package io.brackit.query.expr;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -12,10 +13,14 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.brackit.query.BrackitQueryContext;
+import io.brackit.query.ErrorCode;
 import io.brackit.query.Query;
 import io.brackit.query.QueryContext;
+import io.brackit.query.QueryException;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
 import io.brackit.query.atomic.Str;
@@ -219,9 +224,7 @@ public class AxesTest {
   public void nodesOfDifferentTreesHaveOneOrder() {
     String query = "let $a := <a i='1'/> let $b := <b/> return (($a << $b) = ($a/@i << $b), ($a << $b) != ($b << $a), "
         + "($a << $b) = ($b >> $a), $a << $a/@i, $a/@i >> $a, $a << $a)";
-    StringWriter out = new StringWriter();
-    new Query(query).serialize(new BrackitQueryContext(), new PrintWriter(out, true));
-    assertEquals("true true true true true false", out.toString());
+    assertEquals("true true true true true false", serialize(query));
   }
 
   @Test
@@ -335,6 +338,66 @@ public class AxesTest {
           path.append("/").append(axis.name().toLowerCase(Locale.ROOT).replace('_', '-')).append("::node()");
         }
         assertEquals(expected, answer(model, path + (inner ? ")" : ""), first, second), path.toString());
+      }
+    });
+  }
+
+  /** XQuery 3.1 §3.3: a slash alone selects the document node; before "<" it must be the start of a path. */
+  @Test
+  public void aSlashAloneSelectsTheDocumentNode() {
+    forEachTree(model -> {
+      for (int i = 0; i < model.nodes().size(); i++) {
+        int context = i;
+        if (model.nodes().get(0).getKind() == Kind.DOCUMENT) {
+          assertEquals(List.of(0), answer(model, "$x/(/)", context));
+          assertEquals(List.of(0, context), answer(model, "$x/(/), $x", context));
+        } else {
+          QueryException error = assertThrows(QueryException.class, () -> answer(model, "$x/(/)", context));
+          assertEquals(ErrorCode.ERR_DYNAMIC_TYPE_DOES_NOT_MATCH_TREAT_TYPE, error.getCode());
+        }
+      }
+    });
+    QueryException error = assertThrows(QueryException.class, () -> new Query("<a/>/(/ < 3)"));
+    assertEquals(ErrorCode.ERR_PARSING_ERROR, error.getCode());
+  }
+
+  /** A path whose order is known is not sorted: the first node is returned before the error of a later one. */
+  @ParameterizedTest
+  @ValueSource(strings = { "fn:exists($x/b[?P])", "fn:exists($x/b/c[?P])", "fn:exists($x/b/c/d[?P])",
+      "fn:exists($x/descendant::b[?P])", "fn:exists($x/b/descendant::c[?P])", "fn:exists($x/b/self::b[?P])",
+      "fn:exists($x/b/@i[?P])", "fn:exists($x/b/@i/self::node()[?P])", "fn:exists($f/following-sibling::b[?P])",
+      "fn:exists($f/following-sibling::b/c[?P])", "fn:exists($f/self::first/following-sibling::b[?P])",
+      "fn:exists($f/following::b[?P])", "$x/fn:exists($$/b[?P])", "$x/fn:exists($$/b/c[?P])",
+      "$f/fn:exists($$/../b[?P])", "$f/fn:exists($$/../b/c[?P])", "$f/fn:exists($$/../../r/b[?P])",
+      "$f/fn:exists($$/../following-sibling::b[?P])", "$x/fn:exists($$/descendant::b[?P])" })
+  public void pathsFromOneNodeAreLazy(String path) {
+    String query =
+        "let $x := <top><r><first/><b i='1'><c><d/></c></b><b bad='1' i='bad'><c bad='1'><d bad='1'/></c></b></r><b/>"
+            + "<b bad='1'/></top>/r let $f := $x/first return " + path.replace("P",
+                                                                               "if ($$/@bad or fn:string($$) = 'bad') then fn:error() else fn:true()");
+    assertEquals("true", serialize(query));
+    assertThrows(QueryException.class, () -> serialize(query.replace("fn:exists", "fn:count")));
+  }
+
+  private static String serialize(String query) {
+    StringWriter out = new StringWriter();
+    new Query(query).serialize(new BrackitQueryContext(), new PrintWriter(out, true));
+    return out.toString();
+  }
+
+  /** The parents of these attributes contain each other, so that the children of the parents must be sorted. */
+  @Test
+  public void parentsOfSeveralNodesAreNotSeparate() {
+    forEachTree(model -> {
+      for (int i = 0; i < model.nodes().size(); i++) {
+        int context = i;
+        List<Integer> parents = model.select(node -> model.has(Axis.ANCESTOR_OR_SELF, context, node) && !model.select(
+                                                                                                                      a -> model.has(Axis.ATTRIBUTE,
+                                                                                                                                     node,
+                                                                                                                                     a))
+                                                                                                              .isEmpty());
+        assertEquals(model.select(node -> parents.stream().anyMatch(parent -> model.has(Axis.CHILD, parent, node))),
+                     answer(model, "$x/ancestor-or-self::node()/@*/../node()", context));
       }
     });
   }

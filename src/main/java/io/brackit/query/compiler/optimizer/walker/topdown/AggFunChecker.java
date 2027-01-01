@@ -80,7 +80,7 @@ public abstract class AggFunChecker extends ScopeWalker {
     if (node.getType() == XQ.VariableRef && var.atomicCmp((QNm) node.getValue()) == 0) {
       if (state == NOT_GROUPED) {
         nodes.add(node);
-        return state;
+        return NOT_GROUPED;
       }
       return REFERENCED;
     }

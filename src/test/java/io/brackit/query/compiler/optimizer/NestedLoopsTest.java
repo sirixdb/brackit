@@ -98,7 +98,7 @@ public class NestedLoopsTest {
       for (int i = 0; i < clauses; i++) {
         String name = declare();
         boolean nested = depth > 0 && oneOf(2);
-        if (i == 0 || !oneOf(3)) {
+        if (!oneOf(3)) {
           String position = oneOf(8) ? declare() : null;
           query.append("for ").append(name).append(oneOf(8) ? " allowing empty" : "");
           query.append(position == null ? "" : " at " + position);
