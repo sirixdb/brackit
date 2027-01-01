@@ -69,6 +69,16 @@ public class NodeContentTest {
     }
   }
 
+  /** Serialization 3.1 §5: a comment is printed as it is, so that it is the same one after it is read again. */
+  @ParameterizedTest
+  @ValueSource(strings = { "c", " c ", "", "a  b", "- " })
+  public void commentsArePrintedAsTheyAre(String comment) {
+    String text = "<e><!--" + comment + "--></e>";
+    assertEquals(text, run("<e>{comment {'" + comment + "'}}</e>"));
+    assertEquals(text, run(text));
+    assertEquals("" + comment.length(), run("string-length(string(" + text + "/comment()))"));
+  }
+
   /** Only the text constructor makes no node of an empty sequence. */
   @ParameterizedTest
   @CsvSource(delimiter = '|', quoteCharacter = '"', value = { "count(text {()}) | 0", "count(text {''}) | 1",

@@ -209,9 +209,9 @@ public class SubtreePrinter extends DefaultHandler {
   @Override
   public void comment(final Atomic value) throws DocumentException {
     newChild();
-    out.print("<!-- ");
+    out.print("<!--");
     out.print(value);
-    out.print(" -->");
+    out.print("-->");
     emptyElement = false;
   }
 
