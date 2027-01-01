@@ -154,4 +154,23 @@ public class NodeContentTest {
                    content.toString());
     }
   }
+
+  /** XQuery 3.1 §3.9.1.3 and the JSONiq extension to XQuery: only nodes and atomic items are content. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "<e>{[1]}</e> | jerr:JNTY0011", "<e>{1, {'a': 1}}</e> | jerr:JNTY0011",
+      "<e>{1, 2, []}</e> | jerr:JNTY0011", "element e {[1], <b/>} | jerr:JNTY0011", "document {{}} | jerr:JNTY0011",
+      "<e>{function() {1}}</e> | err:XQTY0105", "document {1, function() {1}} | err:XQTY0105",
+      "copy $c := <a/> modify insert node [1] into $c return $c | jerr:JNTY0011",
+      "copy $c := <a/> modify insert node (1, {}) into $c return $c | jerr:JNTY0011",
+      "copy $c := <a><b/></a> modify replace node $c/b with {} return $c | jerr:JNTY0011",
+      "<e>{null}</e> | <e>null</e>" })
+  public void otherItemsAreNoContent(String query, String expected) {
+    String result;
+    try {
+      result = run(query);
+    } catch (QueryException e) {
+      result = e.getCode().toString();
+    }
+    assertEquals(expected, result, query);
+  }
 }

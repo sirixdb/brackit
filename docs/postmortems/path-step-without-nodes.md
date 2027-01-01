@@ -11,6 +11,6 @@
   ArrayIndexOutOfBoundsException, returns the array.
 - Left as it is: a step that returns one array and nothing else returns its entries, as `for $i in [1, 2]` does
 - Why tests missed it: paths and JSON were tested separately
-- Regression test: `PathStepItemsTest`; 9 of 15 cases failed before the change, all pass after it
+- Regression test: `PathStepItemsTest`; 10 of 15 cases failed before the change, all pass after it
 - Lesson: the opposite of a node is not an atomic item, there are arrays, objects and functions, too
   ([Lessons](../LESSONS.md)).

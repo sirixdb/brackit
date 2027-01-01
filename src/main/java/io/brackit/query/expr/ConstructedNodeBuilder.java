@@ -39,6 +39,7 @@ import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
 import io.brackit.query.jdm.Item;
+import io.brackit.query.jdm.json.JsonItem;
 import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Kind;
 import io.brackit.query.jdm.Sequence;
@@ -110,13 +111,25 @@ public abstract class ConstructedNodeBuilder {
     if (source instanceof Node<?> node) {
       addNodeContent(sink, parent, node);
     } else if (source instanceof Item item) {
-      final String value = ((Atomic) item).stringValue();
+      final String value = contentText(item);
       if (!value.isEmpty()) {
         addText(ctx, sink, parent, value);
       }
     } else {
       addItems(ctx, sink, parent, source);
     }
+  }
+
+  /** The text of an item that is no node. Only atomic items are content besides nodes. */
+  private static String contentText(Item item) {
+    if (item instanceof Atomic atomic) {
+      return atomic.stringValue();
+    }
+    throw item instanceof JsonItem
+        ? new QueryException(ErrorCode.JSON_ITEM_IN_CONTENT,
+                             "An object or an array cannot be content of a node: %s",
+                             item.itemType())
+        : new QueryException(ErrorCode.ERR_FUNCTION_ITEM_IN_CONTENT, "A function cannot be content of a node");
   }
 
   private <T> void addItems(QueryContext ctx, ContentSink<T> sink, T parent, Sequence source) {
@@ -127,11 +140,11 @@ public abstract class ConstructedNodeBuilder {
           addNodeContent(sink, parent, node);
           next = s.next();
         } else {
-          final String value = ((Atomic) next).stringValue();
+          final String value = contentText(next);
           StringBuilder text = null;
           while ((next = s.next()) != null && !(next instanceof Node<?>)) {
             text = text == null ? new StringBuilder(value) : text;
-            text.append(' ').append(((Atomic) next).stringValue());
+            text.append(' ').append(contentText(next));
           }
           if (text != null || !value.isEmpty()) {
             addText(ctx, sink, parent, text == null ? value : text.toString());

@@ -800,6 +800,18 @@ public class ErrorCode {
                                                                           "FOTY0014");
 
   /**
+   * jerr:JNTY0011 - an object or an array in the content of a node
+   */
+  public static final QNm JSON_ITEM_IN_CONTENT = new QNm(Namespaces.JERR_NSURI, Namespaces.JERR_PREFIX, "JNTY0011");
+
+  /**
+   * err:XQTY0105 - a function in the content of a node
+   */
+  public static final QNm ERR_FUNCTION_ITEM_IN_CONTENT = new QNm(Namespaces.ERR_NSURI,
+                                                                 Namespaces.ERR_PREFIX,
+                                                                 "XQTY0105");
+
+  /**
    * jerr:JNTY0024 - the string value of an object or an array
    */
   public static final QNm JSON_NO_STRING_VALUE = new QNm(Namespaces.JERR_NSURI, Namespaces.JERR_PREFIX, "JNTY0024");
