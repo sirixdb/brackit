@@ -71,51 +71,60 @@ public class PathDDOElimination extends Walker {
       // node alone forgoes an optimization, which is the safe half of the trade.
       return node;
     }
-    AST step = node.getChild(1);
+    // What is known of the nodes that go into a step. They are in document order without duplicates.
+    boolean single = true; // at most one
+    boolean separate = true; // none contains another
+    // Both hold only if the path starts with at most one node; if that is not known, it is checked at runtime.
+    boolean startUnknown = !isAtomicOrEmpty(node.getChild(0));
 
-    // special check for leading E1/E2
-    if (isForwardStep(step)) {
-      boolean isDescOrDescOSStep = isDescOrDescOSStep(step);
-      boolean isLastStep = (stepCount == 2);
-      if (!isDescOrDescOSStep || isLastStep) {
-        AST firstStep = node.getChild(0);
-        if (isAtomicOrEmpty(firstStep)) {
-          step.setProperty("skipDDO", Boolean.TRUE);
-        } else {
-          step.setProperty("checkInput", Boolean.TRUE);
-        }
-      }
-      if (isDescOrDescOSStep) {
-        // be conservative:
-        // stop trying to skip DDO after a '//'
-        return node;
-      }
-    } else if (isBackwardStep(step)) {
-
-    } else {
-
-    }
-
-    for (int i = 2; i < stepCount; i++) {
-      step = node.getChild(i);
-      if (isForwardStep(step)) {
-        boolean isDescOrDescOSStep = isDescOrDescOSStep(step);
-        boolean isLastStep = (i + 1 == stepCount);
-        if ((!isDescOrDescOSStep) || (isLastStep)) {
-          step.setProperty("skipDDO", Boolean.TRUE);
-        }
-        if (isDescOrDescOSStep) {
-          // be conservative:
-          // stop trying to skip DDO after a '//'
+    for (int i = 1; i < stepCount; i++) {
+      AST step = node.getChild(i);
+      int axis = step.getType() == XQ.StepExpr ? getAxis(step) : -1;
+      boolean first = i == 1;
+      switch (axis) {
+        case XQ.DESCENDANT, XQ.DESCENDANT_OR_SELF -> {
+          if (separate && i + 1 == stepCount) {
+            skipSort(step, first, startUnknown);
+          }
+          // be conservative: stop trying to skip DDO after a '//'
           return node;
         }
-      } else if (isBackwardStep(step)) {
-
-      } else {
-
+        case XQ.CHILD -> {
+          if (separate) {
+            skipSort(step, first, startUnknown);
+          }
+          single = false;
+        }
+        case XQ.SELF -> skipSort(step, first, separate && startUnknown);
+        case XQ.ATTRIBUTE -> {
+          skipSort(step, first, first && startUnknown);
+          single = false;
+          separate = true;
+          startUnknown = false; // holds for the attributes of any nodes
+        }
+        case XQ.FOLLOWING_SIBLING, XQ.FOLLOWING -> {
+          if (single) {
+            skipSort(step, first, startUnknown);
+          }
+          separate = single && axis == XQ.FOLLOWING_SIBLING;
+          single = false;
+        }
+        case XQ.PARENT -> {
+          single &= !startUnknown;
+          separate = single;
+        }
+        default -> {
+          single = false;
+          separate = false;
+        }
       }
     }
     return node;
+  }
+
+  /** Marks a step whose result needs no sorting, if need be on a condition that is checked at runtime. */
+  private static void skipSort(AST step, boolean first, boolean startUnknown) {
+    step.setProperty(!startUnknown ? "skipDDO" : first ? "checkInput" : "followInput", Boolean.TRUE);
   }
 
   /**
@@ -139,45 +148,6 @@ public class PathDDOElimination extends Walker {
       // about this variable (e.g., if for-bound)
     }
     return false;
-  }
-
-  protected boolean sortAfterStep(AST node, int position, int lastPosition) throws QueryException {
-    AST child = node.getChild(position);
-
-    if (child.getType() != XQ.StepExpr) {
-      return true;
-    }
-
-    int axis = getAxis(child);
-    if ((axis == XQ.CHILD) || (axis == XQ.ATTRIBUTE) || (axis == XQ.SELF)) {
-      return true;
-    }
-    return false;
-  }
-
-  private boolean isForwardStep(AST step) {
-    return ((step.getType() == XQ.StepExpr) && isForwardAxis(getAxis(step)));
-  }
-
-  private boolean isBackwardStep(AST step) {
-    return ((step.getType() == XQ.StepExpr) && !isForwardAxis(getAxis(step)));
-  }
-
-  private boolean isDescOrDescOSStep(AST step) {
-    if (step.getType() != XQ.StepExpr) {
-      return false;
-    }
-    int axis = getAxis(step);
-    return ((axis == XQ.DESCENDANT) || (axis == XQ.DESCENDANT_OR_SELF));
-  }
-
-  private boolean isForwardAxis(int axis) {
-    return ((axis == XQ.CHILD) || (axis == XQ.DESCENDANT) || (axis == XQ.ATTRIBUTE) || (axis == XQ.SELF) || (axis
-        == XQ.DESCENDANT_OR_SELF) || (axis == XQ.FOLLOWING_SIBLING) || (axis == XQ.FOLLOWING));
-  }
-
-  private boolean isReverseAxis(int axis) {
-    return !isForwardAxis(axis);
   }
 
   private int getAxis(AST stepExpr) {

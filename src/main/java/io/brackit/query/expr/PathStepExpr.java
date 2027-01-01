@@ -91,9 +91,23 @@ public class PathStepExpr implements Expr {
   final boolean lastStep;
   final boolean skipDDO;
   final boolean checkInput;
+  final boolean followInput;
 
   public PathStepExpr(Expr e1, Expr e2, boolean bindItem, boolean bindPos, boolean bindSize, boolean lastStep,
       boolean skipDDO, boolean checkInput) {
+    this(e1, e2, bindItem, bindPos, bindSize, lastStep, skipDDO, checkInput, false);
+  }
+
+  /**
+   * @param skipDDO
+   *                    the result is in document order without duplicates as it is
+   * @param checkInput
+   *                    it is if the input is at most one node
+   * @param followInput
+   *                    it is if the result of the step before was not sorted
+   */
+  public PathStepExpr(Expr e1, Expr e2, boolean bindItem, boolean bindPos, boolean bindSize, boolean lastStep,
+      boolean skipDDO, boolean checkInput, boolean followInput) {
     this.e1 = e1;
     this.e2 = e2;
     this.bindItem = bindItem;
@@ -102,6 +116,7 @@ public class PathStepExpr implements Expr {
     this.lastStep = lastStep;
     this.skipDDO = skipDDO;
     this.checkInput = checkInput;
+    this.followInput = followInput;
     bindCount = (bindItem ? 1 : 0) + (bindPos ? 1 : 0) + (bindSize ? 1 : 0);
   }
 
@@ -116,7 +131,7 @@ public class PathStepExpr implements Expr {
     }
     IntNumeric size = (bindSize) ? in.size() : null;
     Sequence out = new PathStepSequence(ctx, t, in, size);
-    if ((!skipDDO) && ((!checkInput) || (!(in instanceof Node<?>)))) {
+    if (!skipDDO && !(checkInput && in instanceof Node<?>) && !(followInput && !(in instanceof DdoOrAtomicSequence))) {
       out = new DdoOrAtomicSequence(out);
     }
     return out;

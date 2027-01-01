@@ -1138,7 +1138,8 @@ public class Compiler implements Translator {
       boolean lastStep = i + 1 == node.getChildCount();
       boolean skipDDO = step.checkProperty("skipDDO");
       boolean checkInput = step.checkProperty("checkInput");
-      e1 = new PathStepExpr(e1, e2, bindItem, bindPos, bindSize, lastStep, skipDDO, checkInput);
+      boolean followInput = step.checkProperty("followInput");
+      e1 = new PathStepExpr(e1, e2, bindItem, bindPos, bindSize, lastStep, skipDDO, checkInput, followInput);
     }
     return e1;
   }

@@ -390,7 +390,7 @@ tests = ["io.brackit.query.SequenceTypeStrictnessTest", "io.brackit.query.expr.T
 
 [[association]]
 class = "io.brackit.query.expr.PathStepExpr"
-tests = ["io.brackit.query.expr.PathStepItemsTest"]
+tests = ["io.brackit.query.expr.PathStepItemsTest", "io.brackit.query.expr.AxesTest"]
 
 [[association]]
 class = "io.brackit.query.expr.TryCatchExpr"
@@ -506,4 +506,8 @@ tests = ["io.brackit.query.expr.AxesTest"]
 
 [[association]]
 class = "io.brackit.query.expr.Accessor"
+tests = ["io.brackit.query.expr.AxesTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.PathDDOElimination"
 tests = ["io.brackit.query.expr.AxesTest"]

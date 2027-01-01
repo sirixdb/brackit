@@ -309,4 +309,33 @@ public class AxesTest {
     });
   }
 
+  @Test
+  public void pathsReturnEachNodeOnceInDocumentOrder() {
+    Random random = new Random(5);
+    forEachTree(model -> {
+      for (int i = 0; i < 80; i++) {
+        int first = random.nextInt(model.nodes().size());
+        int second = random.nextInt(model.nodes().size());
+        List<Integer> expected = List.of(first);
+        StringBuilder path = new StringBuilder("$x");
+        if (random.nextInt(3) == 0) {
+          path = new StringBuilder("($x, $y)");
+          expected = List.of(first, second);
+        }
+        if (random.nextInt(4) == 0) {
+          // the context item, of which the compiler knows that it is one node
+          expected = List.of(first);
+          path = new StringBuilder("$x/($$");
+        }
+        boolean inner = path.indexOf("($$") > 0;
+        for (int j = random.nextInt(4); j >= 0; j--) {
+          Axis axis = ACCESSORS.get(random.nextInt(ACCESSORS.size())).getAxis();
+          List<Integer> input = expected;
+          expected = model.select(node -> input.stream().anyMatch(context -> model.has(axis, context, node)));
+          path.append("/").append(axis.name().toLowerCase(Locale.ROOT).replace('_', '-')).append("::node()");
+        }
+        assertEquals(expected, answer(model, path + (inner ? ")" : ""), first, second), path.toString());
+      }
+    });
+  }
 }
