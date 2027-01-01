@@ -52,4 +52,18 @@ public class NestedFlworTest {
   public void anEmptyNestedExpressionKeepsTheTupleOnce(String query, String expected) {
     assertEquals(expected, run(query), query);
   }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {
+      "for $a in (1,1) for $b in (5,6) let $g := 1 group by $g for $c in (1,2) where $g eq $c return (fn:sum($b), fn:count($b), $b) | 22 4 5 6 5 6",
+      "for $a in (1,1) for $b in 0 let $g := 1 group by $g return for $c in (1,2) where $a = $c return $b | 0 0",
+      "for $a in (1,2,3) let $g := $a mod 2 let $h := 1 group by $g, $h group by $h return fn:count($a) | 3",
+      "for $a in (1,2,3) let $g := $a mod 2 let $h := 1 group by $g, $h group by $h return [$a] | [1,3,2]",
+      "for $a in (1,2,3) let $g := $a mod 2 let $h := 1 group by $g, $h group by $h return fn:sum($g) | 1",
+      "for $a in (1,2,3) let $g := 1 group by $g order by fn:count($a) return [fn:max($a), $a] | [3,1,2,3]",
+      "for $a in (1,2) let $x := for $b in (1,2,2) where $b eq $a return $b where fn:count($x) ge 1 for $c in (1,2) where $c eq $a return ($x,';') | 1 ; 2 2 ;",
+      "for $a in (1,2) let $x := for $b in (1,2,2) where $b eq $a return $b for $c in (1,2) where $c eq $a return (fn:count($x),';') | 1 ; 2 ;" })
+  public void groupedVariablesKeepAllValuesForLaterClauses(String query, String expected) {
+    assertEquals(expected, run(query), query);
+  }
 }

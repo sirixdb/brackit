@@ -137,6 +137,7 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
 - **`order by`, `group by` and `count` of an expression directly after `return`:** they ran over all rows of the outer loop. Now they run once per outer row, as they did with parentheses.
 - **`let $x := for … group by …`:** the variables of the outer loop were joined too, so that values came back several times. Now they keep their value.
 - **`let $x := for … for …` or with a join inside:** if the inner loops had no result for an outer row, the row was lost or came back several times. Now each outer row appears once, with an empty `$x`.
+- **`group by` followed by a join or a second `group by`:** grouped variables had only their first value there (`fn:sum($b)` gave 5 instead of 22). Now they have all values.
 - **`where` after `satisfies` and in `catch`:** it raised an internal error. Now it works.
 - **`allowing empty` with filters:** it raised an internal error. Now it works.
 - **Endless recursion and too deep nesting:** they ended in a StackOverflowError. Now they raise bit:BIDY0006, which
@@ -257,6 +258,8 @@ of an error. In the updates `$d` is changed, and the result is `$d` after the qu
 | `for $a in (4,2,1) let $x := for $b in (1,1,1,'a') group by $b return fn:min($b) return $a` | `4 4 4 2 2 2 1 1 1` | `4 2 1` |
 | `for $a in (1,2) let $x := for $b in (1,3) where $b = $a for $c in (1,5) where $c = $a return $c return $a` | `1` | `1 2` |
 | `for $a in (4,3) let $x := for $b in (1,2) for $c in () return $b return $a` | `4 4 3 3` | `4 3` |
+| `for $a in (1,1) for $b in (5,6) let $g := 1 group by $g for $c in (1,2) where $g = $c return (fn:sum($b), fn:count($b))` | `5 1` | `22 4` |
+| `for $a in (1,2,3) let $g := $a mod 2 let $h := 1 group by $g, $h group by $h return fn:count($a)` | `2` | `3` |
 | `last()` | `BIDY0001` | `XPDY0002` |
 | `for tumbling window $w in (1, 2, 3) start when true() return count($w)` | `XPST0003` | `BIDY0005` |
 | `typeswitch ({}.a) case xs:integer return 1 default return 2` | Exception | `2` |

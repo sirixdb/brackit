@@ -155,15 +155,15 @@ public class LetBindToLeftJoin extends AggFunChecker {
     int aggType = XQ.SequenceAgg;
 
     Var var = findScope(letBind).localBindings().get(0);
-    VarRef refs = findVarRefs(var, letBind.getLastChild());
-    if (refs == null) {
+    References refs = findReferencesAfter(var.var, letBind);
+    if (refs.nodes().isEmpty()) {
       // TODO Unused variable???? SingleAgg OK but currently causes errors
       // in GroupByAggregates....
       // aggType = XQ.SingleAgg;
-    } else if (refs.next != null) {
+    } else if (refs.nodes().size() > 1 || refs.groupedAgain()) {
       // TODO optimize me
     } else {
-      AST p = refs.ref.getParent();
+      AST p = refs.nodes().get(0).getParent();
       if (isCallWithOneArgument(p)) {
         QNm fun = (QNm) p.getValue();
         for (int i = 0; i < aggFuns.length; i++) {

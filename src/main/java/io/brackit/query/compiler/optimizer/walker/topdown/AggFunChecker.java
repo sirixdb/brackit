@@ -27,6 +27,9 @@
  */
 package io.brackit.query.compiler.optimizer.walker.topdown;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.module.Namespaces;
 import io.brackit.query.compiler.AST;
@@ -44,6 +47,53 @@ public abstract class AggFunChecker extends ScopeWalker {
   protected static final QNm FN_MAX = new QNm(Namespaces.FN_NSURI, Namespaces.FN_PREFIX, "max");
   protected static final QNm[] aggFuns = new QNm[] { FN_COUNT, FN_SUM, FN_AVG, FN_MIN, FN_MAX };
   protected static final int[] aggFunMap = new int[] { XQ.CountAgg, XQ.SumAgg, XQ.AvgAgg, XQ.MinAgg, XQ.MaxAgg };
+
+  /**
+   * The references to a variable in the operators that get the tuples of the given one.
+   *
+   * @param nodes        the references up to the next grouping
+   * @param groupedAgain whether there are others after it, which see the values of all groups and need them all
+   */
+  protected record References(List<AST> nodes, boolean groupedAgain) {
+  }
+
+  /** Follows the tuples also out of the input of a join, into its other parts. */
+  protected static References findReferencesAfter(QNm var, AST operator) {
+    List<AST> nodes = new ArrayList<>();
+    int afterGrouping = collect(var, operator.getLastChild(), nodes, NOT_GROUPED);
+    for (AST op = operator; op.getParent().getType() != XQ.PipeExpr; op = op.getParent()) {
+      AST parent = op.getParent();
+      if (parent.getType() == XQ.Join) {
+        for (int i = op.getChildIndex() + 1; i < parent.getChildCount(); i++) {
+          afterGrouping = collect(var, parent.getChild(i), nodes, afterGrouping);
+        }
+      }
+    }
+    return new References(nodes, afterGrouping == REFERENCED);
+  }
+
+  private static final int NOT_GROUPED = 0;
+  private static final int GROUPED = 1;
+  private static final int REFERENCED = 2;
+
+  private static int collect(QNm var, AST node, List<AST> nodes, int state) {
+    if (node.getType() == XQ.VariableRef && var.atomicCmp((QNm) node.getValue()) == 0) {
+      if (state == NOT_GROUPED) {
+        nodes.add(node);
+        return state;
+      }
+      return REFERENCED;
+    }
+    boolean grouping = node.getType() == XQ.GroupBy && node.getChild(node.getChildCount() - 2).getChild(0).getType()
+        == XQ.SequenceAgg;
+    for (int i = 0; i < node.getChildCount(); i++) {
+      if (grouping && i == node.getChildCount() - 1 && state == NOT_GROUPED) {
+        state = GROUPED;
+      }
+      state = collect(var, node.getChild(i), nodes, state);
+    }
+    return state;
+  }
 
   protected QNm replaceRef(AST node, QNm name) {
     node.getParent().replaceChild(node.getChildIndex(), new AST(XQ.VariableRef, name));

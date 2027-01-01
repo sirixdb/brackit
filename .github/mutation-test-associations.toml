@@ -338,7 +338,7 @@ tests = ["io.brackit.query.update.json.UnrelatedContentTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.AggFunChecker"
-tests = ["io.brackit.query.operator.AggregateArgumentTest"]
+tests = ["io.brackit.query.operator.AggregateArgumentTest", "io.brackit.query.operator.NestedFlworTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.GroupByAggregates"

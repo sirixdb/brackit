@@ -86,8 +86,8 @@ public final class GroupByAggregates extends AggFunChecker {
       if (aggSpec == null) {
         aggSpec = addAggSpec(node, var);
       }
-      VarRef refs = findVarRefs(var, node.getLastChild());
-      if (refs != null) {
+      References refs = findReferencesAfter(var.var, node);
+      if (refs.groupedAgain() || !refs.nodes().isEmpty()) {
         // variable is referenced; introduce
         // specialized bindings
         introduceAggBindings(aggSpec, var, refs);
@@ -139,7 +139,7 @@ public final class GroupByAggregates extends AggFunChecker {
    * from a previous optimizer rule, we simply reuse that variable to avoid that an aggregate is
    * computed twice.
    */
-  private void introduceAggBindings(AST aggSpec, Var var, VarRef refs) {
+  private void introduceAggBindings(AST aggSpec, Var var, References refs) {
     QNm seqAggVar = null;
     QNm[] aggFunVars = new QNm[aggFuns.length];
 
@@ -157,8 +157,8 @@ public final class GroupByAggregates extends AggFunChecker {
     }
 
     // inspect all references
-    for (VarRef ref = refs; ref != null; ref = ref.next) {
-      AST p = ref.ref.getParent();
+    for (AST ref : refs.nodes()) {
+      AST p = ref.getParent();
       boolean isAggFun = false;
       if (isCallWithOneArgument(p)) {
         QNm fun = (QNm) p.getValue();
@@ -188,8 +188,11 @@ public final class GroupByAggregates extends AggFunChecker {
           aggSpec.addChild(agg);
         }
         // change variable ref directly to sequence aggregate binding
-        replaceRef(ref.ref, seqAggVar);
+        replaceRef(ref, seqAggVar);
       }
+    }
+    if (refs.groupedAgain() && seqAggVar == null) {
+      aggSpec.addChild(createBinding(var.var, XQ.SequenceAgg));
     }
 
     // delete pre-existing but unused bindings if possible
