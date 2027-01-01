@@ -17,6 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -164,6 +165,14 @@ public class CharacterReferenceTest {
   public void literalsWithoutAnEndAreRefused(String query) {
     QueryException e = assertThrows(QueryException.class, () -> new Query(query), query);
     assertEquals("XPST0003", e.getCode().getLocalName(), query);
+    if (!query.contains("&#") && !query.contains(";")) {
+      assertTrue(e.getMessage().contains("Unclosed string literal"), e.getMessage());
+    }
+  }
+
+  @Test
+  public void aBackslashInSingleQuotesIsACharacter() {
+    assertEquals("a\\b\\", value("'a\\b\\'"));
   }
 
   @ParameterizedTest

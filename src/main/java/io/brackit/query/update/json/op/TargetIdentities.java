@@ -58,9 +58,4 @@ record TargetItemIdentity(UpdatableJsonItem target) {
     return o instanceof TargetItemIdentity that && (target == that.target || !(target instanceof Atomic) && target
                                                                                                                   .equals(that.target));
   }
-
-  @Override
-  public int hashCode() {
-    return target.hashCode();
-  }
 }
