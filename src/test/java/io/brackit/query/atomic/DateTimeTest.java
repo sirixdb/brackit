@@ -1,5 +1,10 @@
 package io.brackit.query.atomic;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import io.brackit.query.BrackitQueryContext;
+import io.brackit.query.Query;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -343,5 +348,25 @@ public final class DateTimeTest {
       final int iter = i;
       assertEquals(expected, totalMicros(actual), () -> "iteration " + iter + ": " + a + " - " + b + " = " + actual);
     }
+  }
+
+  /**
+   * F&O 3.1 §9.4: two values with timezones are equal if they are the same point in time. §14.2.2 fn:index-of and
+   * XQuery 3.1 §3.12.8 order by (equal keys keep the order of the input, or are ordered by the next key) depend on it.
+   */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {
+      "index-of((xs:time('12:00:00Z'), xs:time('12:00:00+01:00')), xs:time('13:00:00+01:00')) | 1",
+      "index-of(xs:dateTime('2020-01-01T00:00:00Z'), xs:dateTime('2019-12-31T23:00:00-01:00')) | 1",
+      "index-of(xs:date('2020-01-01Z'), xs:date('2020-01-01+00:00')) | 1",
+      "index-of(xs:date('2020-01-01Z'), xs:date('2020-01-01+01:00')) | ''",
+      "index-of(xs:date('2020-01-01'), xs:date('2020-01-01')) | 1",
+      "for $t at $p in (xs:time('13:00:00+01:00'), xs:time('12:00:00Z')) order by $t return $p | 1 2",
+      "for $t at $p in (xs:time('12:00:00Z'), xs:time('13:00:00+01:00')) order by $t descending return $p | 1 2",
+      "for $t at $p in (xs:time('12:00:00Z'), xs:time('13:00:00+01:00')) order by $t, $p descending return $p | 2 1" })
+  public void onePointInTimeInTwoTimezones(String query, String expected) {
+    StringWriter out = new StringWriter();
+    new Query(query).serialize(new BrackitQueryContext(), new PrintWriter(out, true));
+    assertEquals(expected, out.toString(), query);
   }
 }

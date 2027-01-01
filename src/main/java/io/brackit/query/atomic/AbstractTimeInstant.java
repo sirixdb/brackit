@@ -376,34 +376,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
 
   @Override
   public final int atomicCmpInternal(Atomic atomic) {
-    AbstractTimeInstant other = (AbstractTimeInstant) atomic;
-    int res = cmp(other);
-
-    if (res != 0) {
-      return res;
-    }
-
-    if (getYear() != other.getYear()) {
-      return getYear() - other.getYear();
-    }
-    if (getMonth() != other.getMonth()) {
-      return getMonth() - other.getMonth();
-    }
-    if (getDay() != other.getDay()) {
-      return getDay() - other.getDay();
-    }
-    if (getHours() != other.getHours()) {
-      return getHours() - other.getHours();
-    }
-    if (getMinutes() != other.getMinutes()) {
-      return getMinutes() - other.getMinutes();
-    }
-    if (getMicros() != other.getMicros()) {
-      return getMicros() - other.getMicros();
-    }
-    DTD tz = getTimezone();
-    DTD otz = other.getTimezone();
-    return tz == null ? otz == null ? 0 : -1 : otz == null ? 1 : tz.atomicCmpInternal(otz);
+    return cmp((AbstractTimeInstant) atomic);
   }
 
   protected abstract AbstractTimeInstant create(short year, byte month, byte day, byte hours, byte minutes, int micros,
