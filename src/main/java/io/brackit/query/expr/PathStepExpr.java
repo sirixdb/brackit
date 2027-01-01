@@ -29,7 +29,6 @@ package io.brackit.query.expr;
 
 import java.util.Comparator;
 
-import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.Int32;
 import io.brackit.query.atomic.IntNumeric;
 import io.brackit.query.util.ExprUtil;
@@ -349,7 +348,7 @@ public class PathStepExpr implements Expr {
               return null;
             }
 
-            if (next instanceof Atomic) {
+            if (!(next instanceof Node<?>)) {
               atomicOnly = true;
               return next;
             }
