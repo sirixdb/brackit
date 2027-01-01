@@ -173,4 +173,16 @@ public class NodeContentTest {
     }
     assertEquals(expected, result, query);
   }
+
+  /** A new element has the namespaces of its name and of its parent. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {
+      "<a xmlns:p='v'>{element {QName('u','p:x')} {}}</a> | <a xmlns:p=\"v\"><p:x xmlns:p=\"u\"/></a>",
+      "element {QName('u','e')} {element c {<d/>}} | <e xmlns=\"u\"><c xmlns=\"\"><d/></c></e>",
+      "<e xmlns='u'>{element {QName('','c')} {}}</e> | <e xmlns=\"u\"><c xmlns=\"\"/></e>",
+      "<e xmlns='u'><c xmlns=''/></e> | <e xmlns=\"u\"><c xmlns=\"\"/></e>", "element {'e'} {<c/>} | <e><c/></e>",
+      "<e><c/></e> | <e><c/></e>" })
+  public void namespacesOfNewElements(String query, String expected) {
+    assertEquals(expected, run(query), query);
+  }
 }

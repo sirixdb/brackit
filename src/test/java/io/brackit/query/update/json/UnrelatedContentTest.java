@@ -29,6 +29,7 @@ package io.brackit.query.update.json;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.PrintWriter;
@@ -54,8 +55,19 @@ import io.brackit.query.compiler.analyzer.UnrelatedContent;
 import io.brackit.query.compiler.optimizer.Optimizer;
 import io.brackit.query.jdm.Function;
 import io.brackit.query.jdm.Item;
+import io.brackit.query.jdm.Sequence;
+import io.brackit.query.jdm.json.Array;
+import io.brackit.query.jdm.json.Object;
 import io.brackit.query.jdm.type.AtomicType;
+import io.brackit.query.jsonitem.array.DArray;
+import io.brackit.query.jsonitem.object.ArrayObject;
 import io.brackit.query.module.Functions;
+import io.brackit.query.update.UpdateList;
+import io.brackit.query.update.json.op.InsertIntoArrayOp;
+import io.brackit.query.update.json.op.InsertIntoRecordOp;
+import io.brackit.query.update.json.op.ReplaceArrayValueOp;
+import io.brackit.query.update.json.op.ReplaceRecordValueOp;
+import io.brackit.query.update.op.UpdateOp;
 
 /**
  * Content is inserted into JSON data without a search for the objects and arrays that the query changes if the compiler
@@ -117,7 +129,8 @@ public class UnrelatedContentTest {
       "s | declare %updating function local:f($x) {append json {'a': 1} into $x}; local:f($$.a)",
       "s | declare context item := [1]; append json [1] into $$",
       "s | let $f := function() {1} return append json {'f': $f()} into $$.a",
-      "ss | let $b := [] let $n := copy $c := <a/> modify append json $$.a into $b return 1 return append json [1] into $$.a" })
+      "ss | let $b := [] let $n := copy $c := <a/> modify append json $$.a into $b return 1 return append json [1] into $$.a",
+      "ss | declare variable $a := []; declare %updating function local:f() {append json [1] into $a}; (local:f(), append json [1] into $$.a)" })
   public void marks(String marks, String query) {
     assertEquals(marks, marks(query), query);
   }
@@ -310,6 +323,26 @@ public class UnrelatedContentTest {
                         "([1, 2, 3])[0:2]",
                         "(" + value(d) + ")[0:1]");
       };
+    }
+  }
+
+  /** The tests run with assertions, so that a wrong mark fails in each of them. */
+  @Test
+  public void aWrongMarkIsNoticed() {
+    Array array = (Array) new Query("[[1], {'a': 1}]").execute(new BrackitQueryContext());
+    Object object = (Object) array.at(1);
+    DArray content = new DArray(List.of(array, object));
+    QNm name = new QNm("a");
+    for (UpdateOp op : List.of(InsertIntoArrayOp.ofUnrelated(array, content, 0),
+                               ReplaceArrayValueOp.ofUnrelated(array, 0, content),
+                               ReplaceRecordValueOp.ofUnrelated(object, name, content),
+                               new InsertIntoRecordOp(object,
+                                                      new ArrayObject(new QNm[] { new QNm("b") },
+                                                                      new Sequence[] { content }),
+                                                      true))) {
+      UpdateList updates = new UpdateList();
+      updates.append(op);
+      assertThrows(AssertionError.class, updates::apply, op.toString());
     }
   }
 }

@@ -610,8 +610,7 @@ public abstract class ScopeWalker extends Walker {
     QNm forVar = (QNm) node.getChild(0).getChild(0).getValue();
     QNm posVar = null;
     int pos = 1;
-    final boolean allowingEmpty = node.getChild(pos).getType() == XQ.AllowingEmpty;
-    if (allowingEmpty) {
+    if (node.getChild(pos).getType() == XQ.AllowingEmpty) {
       pos++;
     }
     if (node.getChild(pos).getType() == XQ.TypedVariableBinding) {
@@ -624,7 +623,7 @@ public abstract class ScopeWalker extends Walker {
     }
 
     // bind variables
-    table.bind(forVar, allowingEmpty ? ITEMS : ONE_ITEM);
+    table.bind(forVar, ITEMS);
     if (posVar != null) {
       table.bind(posVar, ONE_INTEGER);
     }
@@ -967,8 +966,7 @@ public abstract class ScopeWalker extends Walker {
     walkInspect(expr.getChild(0), true, false);
     table.openScope(expr, false);
     for (int i = 1; i < 7; i++) {
-      // all but the code can be empty
-      table.bind((QNm) expr.getChild(i).getChild(0).getValue(), i == 1 ? ONE_ITEM : ITEMS);
+      table.bind((QNm) expr.getChild(i).getChild(0).getValue(), ITEMS);
     }
     for (int i = 7; i < expr.getChildCount(); i++) {
       // child i,0 is catch error list

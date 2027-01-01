@@ -63,7 +63,8 @@ public class PathStepItemsTest {
       "let $a := [1, 2] return <x/>/$a | [1,2]", "let $o := {'a': [1, 2]} return <x/>/$o.a | [1,2]",
       "declare function local:f() { [1, 2] }; <x/>/local:f() | [1,2]", "<x/>/jn:parse('[1, 2]') | [1,2]",
       "<x/>/[[1], [2]][0] | [1]", "<x/>/[<y/>]/z | err:XPTY0019", "count(<x><y/></x>/y/string()) | 1",
-      "<x/>/(1, 2) | 1 2", "<x a='1'/>/@a/string($$) | 1", "count(<x/>/y/[1]) | 0" })
+      "<x/>/(1, 2) | 1 2", "<x a='1'/>/@a/string($$) | 1", "count(<x/>/y/[1]) | 0", "reverse((1, 2, 3)) | 3 2 1",
+      "count(reverse(())) | 0", "reverse(1) | 1" })
   public void itemsThatAreNoNodes(String query, String expected) {
     assertEquals(expected, run(query), query);
   }

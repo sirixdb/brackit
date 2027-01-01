@@ -67,7 +67,8 @@ public class TryCatchTest {
       "for $z in (1,2) return try {1 div 0} catch * {for $v in (1,2) where $v eq $z return $v} | 1 2",
       "try {error(xs:QName('a'), 'b', (1,2))} catch * {for $v in (1,2,3) where $v = $err:value return $v} | 1 2",
       "try {error(xs:QName('a'), 'b')} catch * {for $v in (1,2) where empty($err:value) return $v} | 1 2",
-      "try {1 div 0} catch * {for $v in (1,2) for $w in (1,2) where $v eq $w return $w} | 1 2" })
+      "try {1 div 0} catch * {for $v in (1,2) for $w in (1,2) where $v eq $w return $w} | 1 2",
+      "try { 1 + 'a' } catch * { for $i in (1, 2) where $err:code eq xs:QName('err:XPTY0004') and $i eq 2 return $i } | 2" })
   public void filtersInTheCatchClause(String query, String expected) {
     assertEquals(expected, run(query), query);
   }

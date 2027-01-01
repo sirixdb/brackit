@@ -97,7 +97,7 @@ public final class ArrayIndexSliceExpr implements Expr {
   private static Array backwards(Array array, Numeric lower, Numeric upper, int step) {
     final int length = array.len();
     final int start = lower == null ? length - 1 : position(lower, length, -1, length - 1);
-    final int end = upper == null ? -1 : position(upper, length, -1, length - 1);
+    final int end = upper == null ? -1 : position(upper, length, -1, length);
     final var buffer = new GapList<Item>(Math.max(start - end, 0));
     for (long i = start; i > end; i += step) {
       buffer.add(ExprUtil.asItem(array.at((int) i)));

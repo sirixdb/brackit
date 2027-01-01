@@ -110,7 +110,7 @@ public class ArraySliceTest {
   @CsvSource(delimiter = '|', value = { "[1,2,3][0:count((1,2))] | [1,2]", "[1,2,3][::count((1,2))] | [1,3]",
       "declare function local:f() {1}; [1,2,3][local:f():] | [2,3]", "[1,2,3][:(function() {1})()] | [1]",
       "[1,2,3][::$x] | err:XPST0008", "[1,2,3][0:1:local:g()] | err:XPST0017",
-      "for $i in (1,2) return [1,2,3][$i:] | [2,3] [3]" })
+      "for $i in (1,2) return [1,2,3][$i:] | [2,3] [3]", "{'a': [1,2,3][0:2]} | {\"a\":[1,2]}" })
   public void expressionsAsBounds(String query, String expected) {
     assertEquals(expected, run(query), query);
   }

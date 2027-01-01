@@ -66,7 +66,8 @@ public class RoundHalfToEvenTest {
       "fn:round-half-to-even(25, -4294967297) | 0", "fn:round-half-to-even(xs:double('INF'), -3) | INF",
       "fn:round-half-to-even(xs:double('NaN'), 3) | NaN", "fn:round-half-to-even(9.5, -1) | 10",
       "fn:round-half-to-even(9.5, -2) | 0", "fn:round-half-to-even(51, -2) | 100", "fn:round-half-to-even(50, -2) | 0",
-      "fn:round-half-to-even(-51, -2) | -100", "fn:round-half-to-even(7, -2) | 0" })
+      "fn:round-half-to-even(-51, -2) | -100", "fn:round-half-to-even(7, -2) | 0",
+      "fn:round-half-to-even(75, -2) | 100", "fn:round-half-to-even(0.75, 0) | 1" })
   public void precisionsBeyondTheDigits(String query, String expected) {
     assertEquals(expected, run(query), query);
   }

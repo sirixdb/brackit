@@ -77,7 +77,8 @@ public class InlineFunctionTest {
       "let $x := 1 let $x := 2 let $f := function() {$x} let $x := 3 return ($f(), $x) | 2 3",
       "(function($x) {$x})(1), $x | err:XPST0008",
       "let $f := function($x) {let $y := $x return $y} return $y | err:XPST0008",
-      "copy $c := <a><b/></a> modify insert node (function($n) {<c n='{$n}'/>})(1) into $c return $c/c/@n/string() | 1" })
+      "copy $c := <a><b/></a> modify insert node (function($n) {<c n='{$n}'/>})(1) into $c return $c/c/@n/string() | 1",
+      "let $f := function($x) { delete json $x.a } return $f({'a': 1}) | err:XUST0001" })
   public void variablesBesideAFunction(String query, String expected) {
     assertEquals(expected, run(query), query);
   }

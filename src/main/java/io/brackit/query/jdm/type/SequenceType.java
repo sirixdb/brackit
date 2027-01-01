@@ -80,20 +80,24 @@ public final class SequenceType {
       return cardinality != Cardinality.Zero && itemType.matches(item);
     }
     try (Iter it = value.iterate()) {
-      Item item = it.next();
-      if (item == null) {
-        return !cardinality.moreThanZero();
-      }
-      if (cardinality == Cardinality.Zero) {
+      return matches(it);
+    }
+  }
+
+  private boolean matches(Iter it) {
+    Item item = it.next();
+    if (item == null) {
+      return !cardinality.moreThanZero();
+    }
+    if (cardinality == Cardinality.Zero) {
+      return false;
+    }
+    for (boolean first = true; item != null; item = it.next(), first = false) {
+      if (!first && cardinality.atMostOne() || !itemType.matches(item)) {
         return false;
       }
-      for (boolean first = true; item != null; item = it.next(), first = false) {
-        if (!first && cardinality.atMostOne() || !itemType.matches(item)) {
-          return false;
-        }
-      }
-      return true;
     }
+    return true;
   }
 
   private String cardinalityString() {

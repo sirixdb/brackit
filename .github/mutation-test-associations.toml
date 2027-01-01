@@ -144,7 +144,7 @@ tests = ["io.brackit.query.update.AttributeUpdateTest", "io.brackit.query.update
 # The characters, references and literals of a query are tested through whole queries.
 [[association]]
 class = "io.brackit.query.compiler.parser.Tokenizer"
-tests = ["io.brackit.query.compiler.parser.CharacterReferenceTest", "io.brackit.query.compiler.parser.IncompleteQueryTest", "io.brackit.query.compiler.parser.SupplementaryCharacterTest", "io.brackit.query.expr.ComputedNameTest"]
+tests = ["io.brackit.query.compiler.parser.CharacterReferenceTest", "io.brackit.query.compiler.parser.IncompleteQueryTest", "io.brackit.query.compiler.parser.SupplementaryCharacterTest", "io.brackit.query.expr.ComputedNameTest", "io.brackit.query.util.path.PathParserTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.parser.JsoniqParser"
@@ -182,7 +182,7 @@ tests = ["io.brackit.query.function.FunctionTypeTest", "io.brackit.query.util.se
 
 [[association]]
 class = "io.brackit.query.expr.ObjectExpr"
-tests = ["io.brackit.query.expr.EmptyOperandTest", "io.brackit.query.expr.ObjectConstructorKeyTest"]
+tests = ["io.brackit.query.expr.EmptyOperandTest", "io.brackit.query.expr.ObjectConstructorKeyTest", "io.brackit.query.update.json.StoredObjectTest"]
 
 [[association]]
 class = "io.brackit.query.expr.ProjectionExpr"
@@ -454,7 +454,7 @@ tests = ["io.brackit.query.expr.AttributeContentTest", "io.brackit.query.expr.No
 
 [[association]]
 class = "io.brackit.query.node.d2linked.ParentD2Node"
-tests = ["io.brackit.query.expr.DocumentConstructorTest", "io.brackit.query.expr.NodeContentTest"]
+tests = ["io.brackit.query.expr.DocumentConstructorTest", "io.brackit.query.expr.NodeContentTest", "io.brackit.query.node.d2linked.D2NodeTest"]
 
 [[association]]
 class = "io.brackit.query.sequence.TypedSequence"
@@ -467,3 +467,7 @@ tests = ["io.brackit.query.expr.AttributeContentTest"]
 [[association]]
 class = "io.brackit.query.util.serialize.StringSerializer"
 tests = ["io.brackit.query.DeepNestingTest", "io.brackit.query.function.FunctionTypeTest", "io.brackit.query.util.serialize.StringSerializerTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ContentOp"
+tests = ["io.brackit.query.update.json.UnrelatedContentTest"]

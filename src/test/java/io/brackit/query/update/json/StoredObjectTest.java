@@ -27,6 +27,16 @@
  */
 package io.brackit.query.update.json;
 
+import java.util.Iterator;
+import java.util.concurrent.atomic.AtomicInteger;
+import io.brackit.query.atomic.Int32;
+import io.brackit.query.jdm.json.Object;
+import io.brackit.query.jsonitem.array.DArray;
+import io.brackit.query.jsonitem.array.DRArray;
+import io.brackit.query.update.UpdateList;
+import io.brackit.query.update.json.op.InsertIntoArrayOp;
+import io.brackit.query.update.json.op.ReplaceRecordValueOp;
+import io.brackit.query.update.op.UpdateOp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.PrintWriter;
@@ -141,5 +151,33 @@ public class StoredObjectTest {
       assertEquals(run(update, inMemory), run(update, stored), update);
       assertEquals(run("$d", inMemory), run("$d", stored), update);
     }
+  }
+
+  /** An object of a store cannot be in a value in memory, which is searched only if the query changes one of these. */
+  @Test
+  public void contentForAStoreIsNotSearched() {
+    Object stored = (Object) StoredObject.store(new Query("{'a': 1}").evaluate(new BrackitQueryContext()));
+    AtomicInteger searches = new AtomicInteger();
+    DRArray content = new DRArray(new ArrayList<Sequence>(List.of(new Int32(1))) {
+      @Override
+      public Iterator<Sequence> iterator() {
+        searches.incrementAndGet();
+        return super.iterator();
+      }
+    }, 0, 1);
+    apply(new ReplaceRecordValueOp(stored, new QNm("a"), content));
+    assertEquals(0, searches.get());
+    DArray array = new DArray(new ArrayList<>());
+    apply(new ReplaceRecordValueOp(stored, new QNm("a"), content), new InsertIntoArrayOp(array, array, 0));
+    assertEquals(1, searches.get());
+    assertEquals("[[]]", run("$d", array));
+  }
+
+  private static void apply(UpdateOp... ops) {
+    UpdateList updates = new UpdateList();
+    for (UpdateOp op : ops) {
+      updates.append(op);
+    }
+    updates.apply();
   }
 }

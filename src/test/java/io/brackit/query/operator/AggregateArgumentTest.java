@@ -59,7 +59,10 @@ public class AggregateArgumentTest {
       "for $v in (1,2) let $g := 1 group by $g return fn:max($v, 'u') | err:FOCH0002",
       "for $v in (1,2) let $g := 1 group by $g return fn:sum($v, $v) | err:XPTY0004",
       "for $x in (1,2) let $s := (for $y in (1,2,2) where $y eq $x + 1 return $y) return fn:sum($s, 'none') | 4 none",
-      "for $x in (1,2) let $s := (for $y in (1,2,2) where $y eq $x + 1 return $y) return fn:sum($s) | 4 0" })
+      "for $x in (1,2) let $s := (for $y in (1,2,2) where $y eq $x + 1 return $y) return fn:sum($s) | 4 0",
+      "for $a in (1,2,3) let $b := (for $c in (2,3,3) where $c eq $a return $c) return fn:sum($b, 'none') | none 2 6",
+      "for $a in (1,2,3) let $b := (for $c in (2,3,3) where $c eq $a return $c) return fn:sum($b) | 0 2 6",
+      "for $v in (1,2) let $g := 1 group by $g return ($v) | 1 2" })
   public void theSecondArgumentIsKept(String query, String expected) {
     assertEquals(expected, run(query), query);
   }

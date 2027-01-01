@@ -44,10 +44,8 @@ import io.brackit.query.update.op.UpdateOp;
 
 /**
  * The objects and arrays in memory that a list of updates changes. JSONiq inserts a copy of the content. Brackit
- * inserts
- * the content itself, unless it is or contains one of these items: then it would change together with the data, and
- * could
- * end up inside of itself.
+ * inserts the content itself, unless it is or contains one of these items: then it would change together with the data,
+ * and could end up inside of itself.
  * <p>
  * Items of a store are left out. They cannot refer to items in memory, and the store writes its own copy of what is
  * inserted into it.

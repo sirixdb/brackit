@@ -140,7 +140,7 @@ public final class UnrelatedContent {
       case XQ.LetClause, XQ.QuantifiedBinding -> bind(node.getChild(0), List.of(node.getChild(1)));
       case XQ.ForClause -> {
         bind(node.getChild(0), List.of(node.getLastChild()));
-        for (int i = 1; i < node.getChildCount() - 1; i++) {
+        for (int i = 1; i < node.getChildCount(); i++) {
           if (node.getChild(i).getType() == XQ.TypedVariableBinding) {
             bind(node.getChild(i), List.of()); // the position
           }

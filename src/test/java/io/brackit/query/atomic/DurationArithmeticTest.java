@@ -102,7 +102,8 @@ public class DurationArithmeticTest {
       "xs:dayTimeDuration('P1D') * 2147483648 | err:FODT0002", "xs:dayTimeDuration('P1D') * -1e300 | err:FODT0002",
       "xs:dayTimeDuration('P1D') div 1e-300 | err:FODT0002", "xs:dayTimeDuration('P1D') * 1e-300 | PT0S",
       "xs:dayTimeDuration('P200000D') div 200000e6 | PT0.0864S", "xs:yearMonthDuration('P1Y') * -1e300 | err:FODT0002",
-      "xs:yearMonthDuration('P1Y') * 1e300 | err:FODT0002" })
+      "xs:yearMonthDuration('P1Y') * 1e300 | err:FODT0002",
+      "xs:dayTimeDuration('PT0.000003S') * 3002399751580331e0 | P104249DT23H47M34.740993S" })
   public void longDurations(String query, String expected) {
     assertEquals(expected, run(query), query);
   }
@@ -118,7 +119,9 @@ public class DurationArithmeticTest {
       "xs:date('2020-01-01') + xs:date('2020-01-02') | err:XPTY0004",
       "xs:date('2020-01-01') * xs:date('2020-01-02') | err:XPTY0004",
       "xs:time('01:00:00') div xs:time('02:00:00') | err:XPTY0004",
-      "xs:dateTime('2020-01-01T00:00:00') + xs:dateTime('2020-01-01T00:00:00') | err:XPTY0004" })
+      "xs:dateTime('2020-01-01T00:00:00') + xs:dateTime('2020-01-01T00:00:00') | err:XPTY0004",
+      "xs:time('10:00:00') - 1 | err:XPTY0004", "xs:time('10:00:00') - xs:date('2020-01-01') | err:XPTY0004",
+      "xs:date('2020-01-01') - 1 | err:XPTY0004" })
   public void datesAndTimes(String query, String expected) {
     assertEquals(expected, run(query), query);
   }

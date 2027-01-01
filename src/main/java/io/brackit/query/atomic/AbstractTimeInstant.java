@@ -242,7 +242,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     }
 
     byte maxDayInMonth = maxDayInMonth(newYear, newMonth);
-    long newDays = (getDay() > maxDayInMonth ? maxDayInMonth : getDay()) + (long) durationDays + carry;
+    long newDays = Math.min(getDay(), maxDayInMonth) + (long) durationDays + carry;
 
     // Day-of-month is 1..maxDayInMonth (NOT 0..maxDayInMonth-1). Two pre-fix bugs:
     //

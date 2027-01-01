@@ -27,7 +27,13 @@
  */
 package io.brackit.query.node.d2linked;
 
+import static org.junit.jupiter.api.Assertions.assertSame;
+
+import org.junit.jupiter.api.Test;
+
+import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.DocumentException;
+import io.brackit.query.jdm.node.Node;
 import io.brackit.query.jdm.node.NodeCollection;
 import io.brackit.query.node.NodeTest;
 import io.brackit.query.node.parser.DocumentParser;
@@ -40,5 +46,23 @@ public class D2NodeTest extends NodeTest<D2Node> {
   @Override
   protected NodeCollection<D2Node> createDocument(DocumentParser documentParser) throws DocumentException {
     return new D2NodeFactory().build(documentParser).getCollection();
+  }
+
+  /** The copy of a node that is added to a tree is the result. */
+  @Test
+  public void aCopyOfANodeIsReturned() throws Exception {
+    D2NodeFactory factory = new D2NodeFactory();
+    ElementD2Node parent = (ElementD2Node) factory.element(new QNm("a"));
+    Node<?> added = factory.element(new QNm("b"));
+    D2Node middle = parent.append(added);
+    assertSame(parent.getFirstChild(), middle);
+    D2Node first = parent.prepend(added);
+    assertSame(parent.getFirstChild(), first);
+    D2Node before = middle.insertBefore(added);
+    assertSame(first.getNextSibling(), before);
+    D2Node after = middle.insertAfter(added);
+    assertSame(parent.getLastChild(), after);
+    D2Node replacement = middle.replaceWith(added);
+    assertSame(before.getNextSibling(), replacement);
   }
 }

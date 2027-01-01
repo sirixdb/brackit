@@ -27,6 +27,8 @@
  */
 package io.brackit.query.expr;
 
+import java.util.concurrent.atomic.AtomicInteger;
+import io.brackit.query.atomic.Atomic;
 import java.util.Set;
 import java.util.Random;
 import java.util.LinkedHashSet;
@@ -236,5 +238,32 @@ public class ObjectConstructorKeyTest {
                    result(query),
                    query);
     }
+  }
+
+  /** Cost: the names of a projection are compared only if they may be equal. */
+  @Test
+  public void namesThatDifferAreNotCompared() {
+    AtomicInteger comparisons = new AtomicInteger();
+    String[] names = { "a", "b", "Aa", "BB" }; // the last two have one hash code
+    QNm[] counted = new QNm[names.length];
+    for (int i = 0; i < names.length; i++) {
+      counted[i] = new QNm(names[i]) {
+        @Override
+        public int atomicCmpInternal(Atomic other) {
+          comparisons.incrementAndGet();
+          return super.atomicCmpInternal(other);
+        }
+      };
+    }
+    Sequence[] values = { Int32.ZERO, Int32.ONE, Int32.ZERO, Int32.ONE };
+    ArrayObject object = new ArrayObject(counted, values);
+    comparisons.set(0);
+    Expr[] positions = { new Int32(0), new Int32(1), new Int32(2) };
+    Object selected = (Object) ProjectionExpr.of(object, positions).evaluateToItem(null, null);
+    assertEquals(3, selected.len());
+    assertEquals(0, comparisons.get());
+    Expr[] collision = { new Int32(2), new Int32(3) };
+    assertEquals(2, ((Object) ProjectionExpr.of(object, collision).evaluateToItem(null, null)).len());
+    assertEquals(1, comparisons.get());
   }
 }

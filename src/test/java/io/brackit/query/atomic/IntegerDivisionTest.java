@@ -28,6 +28,7 @@
 package io.brackit.query.atomic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -89,5 +90,12 @@ public class IntegerDivisionTest {
       assertEquals(0, expected.compareTo(quotient.decimalValue()), a + " idiv " + b + " = " + quotient);
       assertEquals(Type.INR, quotient.type().getPrimitiveBase(), a + " idiv " + b);
     }
+  }
+
+  /** Cost: most quotients need no more than an int. */
+  @Test
+  public void smallQuotientsAreInts() {
+    assertInstanceOf(Int32.class, new Dbl(7.5e9).idiv(new Dbl(1e3)));
+    assertInstanceOf(Int32.class, new Flt(-7.5f).idiv(new Flt(2)));
   }
 }

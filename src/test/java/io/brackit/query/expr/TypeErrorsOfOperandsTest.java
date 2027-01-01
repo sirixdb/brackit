@@ -65,7 +65,8 @@ public class TypeErrorsOfOperandsTest {
       "1 instance of xs:integer? | true", "() instance of xs:integer | false", "() instance of xs:integer+ | false",
       "() instance of xs:integer? | true", "() instance of empty-sequence() | true",
       "(1, 2)[?$$ eq 3] instance of xs:integer | false", "(1, 2)[?$$ eq 3] instance of xs:integer* | true",
-      "(1, 2)[?$$ eq 3] instance of empty-sequence() | true", "(1, 2)[?$$ eq 2] instance of xs:integer | true" })
+      "(1, 2)[?$$ eq 3] instance of empty-sequence() | true", "(1, 2)[?$$ eq 2] instance of xs:integer | true",
+      "{}.a instance of xs:integer | false", "{}.a instance of xs:integer? | true" })
   public void instanceOf(String query, String expected) {
     assertEquals(expected, run(query), query);
   }
@@ -78,7 +79,10 @@ public class TypeErrorsOfOperandsTest {
       "((1, 2) treat as xs:integer) + 1 | err:XPDY0050", "concat(1 treat as xs:string, 'a') | err:XPDY0050",
       "1 treat as xs:string | err:XPDY0050", "() treat as xs:integer | err:XPDY0050",
       "((() treat as xs:integer)) + 1 | err:XPDY0050", "1 treat as empty-sequence() | err:XPDY0050",
-      "(1, 2)[?$$ eq 3] treat as xs:integer+ | err:XPDY0050", "count((1, 2)[?$$ eq 3] treat as item()*) | 0" })
+      "(1, 2)[?$$ eq 3] treat as xs:integer+ | err:XPDY0050", "count((1, 2)[?$$ eq 3] treat as item()*) | 0",
+      "(1 treat as xs:integer) + 1 | 2", "((1, 2)[?$$ eq 2] treat as xs:integer) + 1 | 3",
+      "(1 treat as xs:integer+) + 1 | 2", "((1, 'a') treat as xs:integer+) + 1 | err:XPDY0050",
+      "count((() treat as xs:integer*) + 1) | 0", "(() treat as xs:integer+) + 1 | err:XPDY0050" })
   public void treatAs(String query, String expected) {
     assertEquals(expected, run(query), query);
   }

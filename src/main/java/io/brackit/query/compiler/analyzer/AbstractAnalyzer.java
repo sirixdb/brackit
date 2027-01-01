@@ -106,9 +106,7 @@ public abstract class AbstractAnalyzer {
       }
       // expands to default function namespace
       // if no prefix is present
-      // expand and update AST
       name = expand(name, DefaultNS.FUNCTION);
-      annotationOrTest.setValue(name);
       String uri = name.getNamespaceURI();
       if (uri.equals(Namespaces.XML_NSURI) || uri.equals(Namespaces.XS_NSURI) || uri.equals(Namespaces.XSI_NSURI) || uri
                                                                                                                         .equals(Namespaces.FN_NSURI)
