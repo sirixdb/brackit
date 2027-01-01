@@ -60,17 +60,14 @@ final class ChangedItems {
   private Set<java.lang.Object> others;
 
   private ChangedItems(List<UpdateOp> ops) {
-    java.lang.Object first = null;
+    first = identity(ops.getFirst().getTarget());
     for (final UpdateOp op : ops) {
-      final java.lang.Object item = op.getTarget() instanceof Sequence target ? identity(target) : null;
-      if (first == null) {
-        first = item;
-      } else if (item != null && item != first) {
+      final java.lang.Object item = identity(op.getTarget());
+      if (item != null && item != first) {
         others = others == null ? Collections.newSetFromMap(new IdentityHashMap<>()) : others;
         others.add(item);
       }
     }
-    this.first = first;
   }
 
   /** Takes a copy of all contents that one of the updates would change. */

@@ -75,7 +75,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     }
     final int offset = timezone.getHours() * 60 + timezone.getMinutes();
     final int minutes = getHours() * 60 + getMinutes() + (timezone.isNegative() ? offset : -offset);
-    if (minutes >= 0 && minutes < MINUTES_PER_DAY) {
+    if (Integer.compareUnsigned(minutes, MINUTES_PER_DAY) < 0) {
       return hash(getYear(), getMonth(), getDay(), minutes / 60, minutes % 60, getMicros());
     }
     return hashOfOtherDay(minutes);
@@ -181,7 +181,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
    * of its instances, so that two of them compare as the specification says.
    */
   private long instant() {
-    final long days = julianDayNumber(getYear(), Math.max(getMonth(), 1), Math.max(getDay(), 1));
+    final long days = dayNumber(getYear(), Math.max(getMonth(), 1), Math.max(getDay(), 1));
     long minutes = (days * 24 + getHours()) * 60 + getMinutes();
     final DTD timezone = getTimezone();
     if (timezone != null) {
@@ -311,16 +311,14 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
   }
 
   /**
-   * Convert a proleptic Gregorian (year, month, day) to a Julian Day Number.
-   * Uses the Fliegel–Van Flandern algorithm. Valid for any date in the proleptic
-   * Gregorian calendar.
+   * Number the days of the proleptic Gregorian calendar with the Fliegel–Van Flandern
+   * algorithm. Only the distance between two days has a meaning.
    */
-  private static long julianDayNumber(int year, int month, int day) {
+  private static long dayNumber(int year, int month, int day) {
     int a = (14 - month) / 12;
     long y = year + 4800L - a;
     int m = month + 12 * a - 3;
-    return day + (153L * m + 2) / 5 + 365L * y + Math.floorDiv(y, 4) - Math.floorDiv(y, 100) + Math.floorDiv(y, 400)
-        - 32045L;
+    return day + (153L * m + 2) / 5 + 365L * y + Math.floorDiv(y, 4) - Math.floorDiv(y, 100) + Math.floorDiv(y, 400);
   }
 
   private static int fQuotient(int a, int low, int high) {
@@ -398,10 +396,11 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     return new String(out);
   }
 
+  /** A timezone has hours and minutes only. */
   private static boolean sameOffset(final DTD a, final DTD b) {
-    return a == b || a != null && b != null && a.isNegative() == b.isNegative() && a.getDays() == b.getDays() && a
-                                                                                                                  .getHours()
-        == b.getHours() && a.getMinutes() == b.getMinutes() && a.getMicros() == b.getMicros();
+    return a == b || a != null && b != null && a.isNegative() == b.isNegative() && a.getHours() == b.getHours() && a
+                                                                                                                    .getMinutes()
+        == b.getMinutes();
   }
 
   protected String timezoneString() {

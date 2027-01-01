@@ -33,6 +33,8 @@ import io.brackit.query.Query;
 import io.brackit.query.QueryException;
 import io.brackit.query.atomic.Int32;
 import io.brackit.query.atomic.QNm;
+import io.brackit.query.atomic.Str;
+import io.brackit.query.jdm.Expr;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
@@ -50,6 +52,8 @@ import java.io.StringWriter;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -139,6 +143,31 @@ public class ObjectConstructorKeyTest {
       "{'a':1,'b':2}{a,b} | {\"a\":1,\"b\":2}", "{'a':(),'b':2}{a,a} | {\"a\":null}" })
   public void aFieldNamedTwiceIsOneField(String query, String expected) {
     assertEquals(expected, result(query), query);
+  }
+
+  /** Names that the query spells out are compared once and not for each row. */
+  @Test
+  public void constantNamesAreNotSearchedForEachRow() {
+    Class<?> withoutSearch = ProjectionExpr.class;
+    Str a = new Str("a");
+    Str b = new Str("b");
+    assertEquals(withoutSearch, ProjectionExpr.of(null, new Expr[] { a, b }).getClass());
+    for (Expr[] fields : new Expr[][] { { a, a }, { a, new Int32(1) }, { a, new EmptyExpr() } }) {
+      assertNotEquals(withoutSearch, ProjectionExpr.of(null, fields).getClass());
+    }
+  }
+
+  @Test
+  public void aChangedObjectIsTheSameObject() {
+    QNm a = new QNm("a");
+    QNm b = new QNm("b");
+    Object object = new CompactObject(new QNm[] { a }, new Sequence[] { new Int32(1) });
+    assertSame(object, object.insert(b, new Int32(2)));
+    assertEquals(2, object.len());
+    assertSame(object, object.remove(a));
+    assertSame(object, object.remove(a));
+    assertSame(object, object.remove(0));
+    assertEquals(0, object.len());
   }
 
   private static void assertRefused(Executable access) {

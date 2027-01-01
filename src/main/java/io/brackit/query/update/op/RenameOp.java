@@ -79,13 +79,12 @@ public class RenameOp implements UpdateOp {
 
   private static boolean declaresDefaultNamespace(Scope scope) {
     try (Stream<String> prefixes = scope.localPrefixes()) {
-      for (String prefix = prefixes.next(); prefix != null; prefix = prefixes.next()) {
-        if (prefix.isEmpty()) {
-          return true;
-        }
+      String prefix = prefixes.next();
+      while (prefix != null && !prefix.isEmpty()) {
+        prefix = prefixes.next();
       }
+      return prefix != null;
     }
-    return false;
   }
 
   final QNm getName() {

@@ -110,7 +110,7 @@ tests = ["io.brackit.query.update.json.JsonUpdateTest"]
 
 [[association]]
 class = "io.brackit.query.update.json.op.PendingJsonUpdates"
-tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+tests = ["io.brackit.query.update.json.JsonInsertedContentTest", "io.brackit.query.update.json.JsonUpdateTest"]
 
 [[association]]
 class = "io.brackit.query.update.json.op.DeleteArrayIndexOp"
@@ -118,11 +118,11 @@ tests = ["io.brackit.query.update.json.JsonUpdateTest"]
 
 [[association]]
 class = "io.brackit.query.update.json.op.InsertIntoArrayOp"
-tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+tests = ["io.brackit.query.update.json.JsonInsertedContentTest", "io.brackit.query.update.json.JsonUpdateTest"]
 
 [[association]]
 class = "io.brackit.query.update.json.op.InsertIntoRecordOp"
-tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+tests = ["io.brackit.query.update.json.JsonInsertedContentTest", "io.brackit.query.update.json.JsonUpdateTest"]
 
 [[association]]
 class = "io.brackit.query.update.json.op.RenameRecordFieldOp"
@@ -130,7 +130,7 @@ tests = ["io.brackit.query.update.json.JsonUpdateTest"]
 
 [[association]]
 class = "io.brackit.query.update.json.op.ReplaceArrayValueOp"
-tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+tests = ["io.brackit.query.update.json.JsonInsertedContentTest", "io.brackit.query.update.json.JsonUpdateTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.translator.Compiler"
@@ -138,7 +138,7 @@ tests = ["io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.compil
 
 [[association]]
 class = "io.brackit.query.update.UpdateList"
-tests = ["io.brackit.query.update.QuerySnapshotTest", "io.brackit.query.update.json.JsonUpdateTest"]
+tests = ["io.brackit.query.update.AttributeUpdateTest", "io.brackit.query.update.QuerySnapshotTest", "io.brackit.query.update.ReplaceDeletedNodeTest", "io.brackit.query.update.json.JsonUpdateTest"]
 
 
 # The characters, references and literals of a query are tested through whole queries.
@@ -152,7 +152,7 @@ tests = ["io.brackit.query.compiler.parser.CharacterReferenceTest", "io.brackit.
 
 [[association]]
 class = "io.brackit.query.jdm.XMLChar"
-tests = ["io.brackit.query.compiler.parser.SupplementaryCharacterTest"]
+tests = ["io.brackit.query.compiler.parser.SupplementaryCharacterTest", "io.brackit.query.expr.ComputedNameTest"]
 
 [[association]]
 class = "io.brackit.query.node.d2linked.PID2Node"
@@ -190,7 +190,7 @@ tests = ["io.brackit.query.expr.ObjectConstructorKeyTest"]
 
 [[association]]
 class = "io.brackit.query.jsonitem.array.DRArray"
-tests = ["io.brackit.query.expr.ObjectConstructorKeyTest"]
+tests = ["io.brackit.query.expr.ObjectConstructorKeyTest", "io.brackit.query.update.json.JsonInsertedContentTest"]
 
 [[association]]
 class = "io.brackit.query.jsonitem.object.ArrayObject"
@@ -198,7 +198,7 @@ tests = ["io.brackit.query.expr.ObjectConstructorKeyTest"]
 
 [[association]]
 class = "io.brackit.query.jsonitem.object.CompactObject"
-tests = ["io.brackit.query.expr.ObjectConstructorKeyTest"]
+tests = ["io.brackit.query.expr.ObjectConstructorKeyTest", "io.brackit.query.update.json.JsonInsertedContentTest"]
 
 [[association]]
 class = "io.brackit.query.update.json.op.DeleteJsonItemOp"
@@ -222,7 +222,7 @@ tests = ["io.brackit.query.update.json.JsonUpdateTest"]
 
 [[association]]
 class = "io.brackit.query.update.json.op.ReplaceRecordValueOp"
-tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+tests = ["io.brackit.query.update.json.JsonInsertedContentTest", "io.brackit.query.update.json.JsonUpdateTest"]
 
 [[association]]
 class = "io.brackit.query.update.json.op.TargetIndexIdentity"
@@ -238,4 +238,68 @@ tests = ["io.brackit.query.update.json.JsonUpdateTest"]
 
 [[association]]
 class = "io.brackit.query.expr.ConstructedNodeBuilder"
-tests = ["io.brackit.query.update.ReplaceValueTest"]
+tests = ["io.brackit.query.expr.ComputedNameTest", "io.brackit.query.expr.NodeContentTest", "io.brackit.query.update.ReplaceValueTest"]
+
+[[association]]
+class = "io.brackit.query.expr.AttributeExpr"
+tests = ["io.brackit.query.expr.ComputedNameTest"]
+
+[[association]]
+class = "io.brackit.query.expr.CommentExpr"
+tests = ["io.brackit.query.expr.NodeContentTest"]
+
+[[association]]
+class = "io.brackit.query.expr.TextExpr"
+tests = ["io.brackit.query.expr.NodeContentTest"]
+
+[[association]]
+class = "io.brackit.query.node.d2linked.AttributeD2Node"
+tests = ["io.brackit.query.expr.ComputedNameTest", "io.brackit.query.update.AttributeUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.node.d2linked.D2Node"
+tests = ["io.brackit.query.update.AttributeUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.node.d2linked.ElementD2Node"
+tests = ["io.brackit.query.expr.ComputedNameTest", "io.brackit.query.update.AttributeUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ChangedItems"
+tests = ["io.brackit.query.update.json.JsonInsertedContentTest"]
+
+[[association]]
+class = "io.brackit.query.update.op.AbstractInsertOp"
+tests = ["io.brackit.query.update.AttributeUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.op.InsertAttributesOp"
+tests = ["io.brackit.query.update.AttributeUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.op.PendingAttributeUpdates"
+tests = ["io.brackit.query.update.AttributeUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.op.RenameOp"
+tests = ["io.brackit.query.update.AttributeUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.DateTime"
+tests = ["io.brackit.query.atomic.ImplicitTimezoneTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Time"
+tests = ["io.brackit.query.atomic.ImplicitTimezoneTest"]
+
+[[association]]
+class = "io.brackit.query.util.aggregator.MinMaxAggregator"
+tests = ["io.brackit.query.atomic.ImplicitTimezoneTest"]
+
+[[association]]
+class = "io.brackit.query.util.serialize.SubtreePrinter"
+tests = ["io.brackit.query.expr.NodeContentTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.analyzer.ExprAnalyzer"
+tests = ["io.brackit.query.expr.ComputedNameTest"]

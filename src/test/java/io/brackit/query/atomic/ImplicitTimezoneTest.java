@@ -211,6 +211,30 @@ public class ImplicitTimezoneTest {
   }
 
   /** The days follow each other in every year that a date can have, also long before our era. */
+  /** The hash at the borders of a day, a month and a year, where the timezone changes the day. */
+  @ParameterizedTest
+  @CsvSource({ "2020-01-01T23:00:00-01:00, 2020-01-02T00:00:00Z", "2020-01-02T00:30:00+01:00, 2020-01-01T23:30:00Z",
+      "2020-01-30T23:30:00-01:00, 2020-01-31T00:30:00Z", "2020-01-31T23:30:00-01:00, 2020-02-01T00:30:00Z",
+      "2020-11-30T23:30:00-01:00, 2020-12-01T00:30:00Z", "2020-12-31T23:30:00-01:00, 2021-01-01T00:30:00Z",
+      "2020-02-01T00:30:00+01:00, 2020-01-31T23:30:00Z", "2020-01-01T00:30:00+01:00, 2019-12-31T23:30:00Z",
+      "2020-01-01T01:00:00+01:00, 2020-01-01T00:00:00Z", "2020-02-29T23:30:00-01:00, 2020-03-01T00:30:00Z" })
+  public void equalInstantsHaveOneHash(String one, String other) {
+    assertEquals(0, new DateTime(one).atomicCmp(new DateTime(other)));
+    assertEquals(new DateTime(one).hashCode(), new DateTime(other).hashCode());
+  }
+
+  /** F&O 3.1 §14.4.3: every type that has an order has a maximum and a minimum. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "xs:yearMonthDuration | P1Y | P2Y", "xs:dayTimeDuration | P1D | P2D",
+      "xs:date | 2020-01-01 | 2020-01-02", "xs:dateTime | 2020-01-01T00:00:00 | 2020-01-01T00:00:01",
+      "xs:time | 10:00:00 | 11:00:00", "xs:boolean | false | true", "xs:anyURI | a | b", "xs:string | a | b" })
+  public void maximumAndMinimum(String type, String less, String greater) {
+    String values = "((" + type + "('" + greater + "'), " + type + "('" + less + "'), " + type + "('" + greater
+        + "')))";
+    queries("max" + values, greater);
+    queries("min" + values, less);
+  }
+
   @Test
   public void everyDayIsOneDayAfterTheOther() {
     for (int year = -32768; year < 32767; year++) {

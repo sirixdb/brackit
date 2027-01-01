@@ -244,7 +244,7 @@ public abstract class ConstructedNodeBuilder {
       throw new QueryException(ErrorCode.ERR_UNKNOWN_NS_PREFIX_IN_COMP_CONSTR, "Illegal QName: '%s'", lexical);
     }
     final int colon = lexical.indexOf(':');
-    if (colon < 0) {
+    if (colon == -1) {
       return new QNm(defaultNamespace, null, lexical);
     }
     final String prefix = lexical.substring(0, colon);

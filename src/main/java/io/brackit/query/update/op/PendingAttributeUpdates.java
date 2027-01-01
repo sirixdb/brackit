@@ -177,7 +177,7 @@ public final class PendingAttributeUpdates {
       }
     }
     names.addAll(inserts);
-    if (bindings.size() > 1) {
+    if (!bindings.isEmpty()) {
       // the new namespaces of an element must not be taken for ones that its descendants had before
       names.sort(Comparator.comparingInt((UpdateOp op) -> depth((Node<?>) op.getTarget())).reversed());
     }
