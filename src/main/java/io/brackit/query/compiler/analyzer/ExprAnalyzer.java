@@ -312,12 +312,10 @@ public class ExprAnalyzer extends AbstractAnalyzer {
     QNm expanded = expand(name, DefaultNS.EMPTY);
     name = bind(expanded);
     binding.getChild(0).setValue(name);
-    // SequenceType stype;
-    // if (binding.getChildCount() >= 2) {
-    // stype = typeDeclaration(binding.getChild(1));
-    // } else {
-    // stype = new SequenceType(AnyItemType.ANY, Cardinality.ZeroOrMany);
-    // }
+    if (binding.getChildCount() >= 2) {
+      // expands the name of the type
+      typeDeclaration(binding.getChild(1));
+    }
     return expanded;
   }
 
