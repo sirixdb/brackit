@@ -66,4 +66,15 @@ public class NestedFlworTest {
   public void groupedVariablesKeepAllValuesForLaterClauses(String query, String expected) {
     assertEquals(expected, run(query), query);
   }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "for $a in (2,1) count $c where $a eq 1 return $c | 2",
+      "for $a in (2,1,3) count $c where $a ge 2 return $c | 1 3",
+      "for $a in (2,1,3) count $c where $a ge 2 count $d return [$c,$d] | [1,1] [3,2]",
+      "for $a in (2,1,3) where $a ge 2 count $c return $c | 1 2",
+      "for $a in (2,1,3) count $c for $b in (1,2) where $a eq $b return $c | 1 2",
+      "for $a in (1,2,3) let $g := $a mod 2 group by $g where $g eq 1 return [$a] | [1,3]" })
+  public void countNumbersTheTuplesBeforeALaterWhere(String query, String expected) {
+    assertEquals(expected, run(query), query);
+  }
 }

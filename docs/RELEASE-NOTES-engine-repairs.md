@@ -138,6 +138,7 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
 - **`let $x := for … group by …`:** the variables of the outer loop were joined too, so that values came back several times. Now they keep their value.
 - **`let $x := for … for …` or with a join inside:** if the inner loops had no result for an outer row, the row was lost or came back several times. Now each outer row appears once, with an empty `$x`.
 - **`group by` followed by a join or a second `group by`:** grouped variables had only their first value there (`fn:sum($b)` gave 5 instead of 22). Now they have all values.
+- **`where` after `count $c`:** the condition was evaluated first, so that `$c` numbered only the remaining rows. Now `$c` is the number of the row before the condition.
 - **`where` after `satisfies` and in `catch`:** it raised an internal error. Now it works.
 - **`allowing empty` with filters:** it raised an internal error. Now it works.
 - **Endless recursion and too deep nesting:** they ended in a StackOverflowError. Now they raise bit:BIDY0006, which
@@ -260,6 +261,7 @@ of an error. In the updates `$d` is changed, and the result is `$d` after the qu
 | `for $a in (4,3) let $x := for $b in (1,2) for $c in () return $b return $a` | `4 4 3 3` | `4 3` |
 | `for $a in (1,1) for $b in (5,6) let $g := 1 group by $g for $c in (1,2) where $g = $c return (fn:sum($b), fn:count($b))` | `5 1` | `22 4` |
 | `for $a in (1,2,3) let $g := $a mod 2 let $h := 1 group by $g, $h group by $h return fn:count($a)` | `2` | `3` |
+| `for $a in (2,1) count $c where $a eq 1 return $c` | `1` | `2` |
 | `last()` | `BIDY0001` | `XPDY0002` |
 | `for tumbling window $w in (1, 2, 3) start when true() return count($w)` | `XPST0003` | `BIDY0005` |
 | `typeswitch ({}.a) case xs:integer return 1 default return 2` | Exception | `2` |

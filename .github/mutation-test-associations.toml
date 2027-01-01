@@ -491,3 +491,7 @@ tests = ["io.brackit.query.operator.NestedFlworTest"]
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.TrivialLeftJoinRemoval"
 tests = ["io.brackit.query.operator.NestedFlworTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.SelectPullup"
+tests = ["io.brackit.query.operator.NestedFlworTest"]
