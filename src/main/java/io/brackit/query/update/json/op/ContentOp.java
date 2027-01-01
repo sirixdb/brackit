@@ -35,4 +35,7 @@ interface ContentOp extends UpdateOp {
   Sequence getContent();
 
   void setContent(Sequence content);
+
+  /** True if the content cannot contain an object or array that one of the updates changes. */
+  boolean isUnrelated();
 }

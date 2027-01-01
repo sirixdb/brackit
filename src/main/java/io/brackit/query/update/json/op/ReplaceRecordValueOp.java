@@ -48,6 +48,28 @@ public class ReplaceRecordValueOp implements ObjectUpdateOp, ContentOp {
     this.value = value;
   }
 
+  /** The update for content that cannot contain an object or array that one of the updates changes. */
+  public static ReplaceRecordValueOp ofUnrelated(Object target, QNm field, Sequence value) {
+    return new Unrelated(target, field, value);
+  }
+
+  @Override
+  public boolean isUnrelated() {
+    return false;
+  }
+
+  /** A class of its own, because a field would make each update larger. */
+  private static final class Unrelated extends ReplaceRecordValueOp {
+    Unrelated(Object target, QNm field, Sequence value) {
+      super(target, field, value);
+    }
+
+    @Override
+    public boolean isUnrelated() {
+      return true;
+    }
+  }
+
   @Override
   public void apply() {
     target.replace(field, value);

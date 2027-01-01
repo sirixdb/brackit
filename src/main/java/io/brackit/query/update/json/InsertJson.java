@@ -49,7 +49,15 @@ public final class InsertJson implements Expr {
 
   private final Expr positionExpr;
 
+  private final boolean unrelated;
+
   public InsertJson(Expr sourceExpr, Expr targetExpr, Expr positionExpr) {
+    this(sourceExpr, targetExpr, positionExpr, false);
+  }
+
+  /** @param unrelated true if the source cannot contain an object or array that the query changes */
+  public InsertJson(Expr sourceExpr, Expr targetExpr, Expr positionExpr, boolean unrelated) {
+    this.unrelated = unrelated;
     this.sourceExpr = sourceExpr;
     this.targetExpr = targetExpr;
     this.positionExpr = positionExpr;
@@ -83,13 +91,13 @@ public final class InsertJson implements Expr {
       insertInto(object, sourceExpr.evaluate(ctx, tuple), ctx);
     } else if (target instanceof Array array) {
       final int index = positionExpr == null ? -1 : JsonUpdateRules.insertPosition(array, positionExpr, ctx, tuple);
-      JsonUpdateRules.insertItems(array, index, sourceExpr.evaluate(ctx, tuple), ctx);
+      JsonUpdateRules.insertItems(array, index, sourceExpr.evaluate(ctx, tuple), unrelated, ctx);
     } else {
       throw JsonUpdateRules.wrongTarget(target);
     }
   }
 
-  private static void insertInto(Object target, Sequence source, QueryContext ctx) {
+  private void insertInto(Object target, Sequence source, QueryContext ctx) {
     if (source instanceof Item item) {
       insertInto(target, item, ctx);
     } else if (source != null) {
@@ -102,12 +110,12 @@ public final class InsertJson implements Expr {
     }
   }
 
-  private static void insertInto(Object target, Item item, QueryContext ctx) {
+  private void insertInto(Object target, Item item, QueryContext ctx) {
     if (!(item instanceof Object source)) {
       throw new QueryException(ErrorCode.JSON_UPDATE_CONTENT_NOT_AN_OBJECT,
                                "Only the fields of an object can be inserted into an object: %s",
                                item);
     }
-    ctx.addPendingUpdate(new InsertIntoRecordOp(target, source));
+    ctx.addPendingUpdate(new InsertIntoRecordOp(target, source, unrelated));
   }
 }

@@ -42,7 +42,15 @@ public final class AppendJsonArrayValue implements Expr {
 
   private final Expr targetExpr;
 
+  private final boolean unrelated;
+
   public AppendJsonArrayValue(Expr sourceExpr, Expr targetExpr) {
+    this(sourceExpr, targetExpr, false);
+  }
+
+  /** @param unrelated true if the source cannot contain an object or array that the query changes */
+  public AppendJsonArrayValue(Expr sourceExpr, Expr targetExpr, boolean unrelated) {
+    this.unrelated = unrelated;
     this.sourceExpr = sourceExpr;
     this.targetExpr = targetExpr;
   }
@@ -74,6 +82,6 @@ public final class AppendJsonArrayValue implements Expr {
       throw JsonUpdateRules.wrongTarget(target);
     }
 
-    JsonUpdateRules.insertItems(array, -1, sourceExpr.evaluate(ctx, tuple), ctx);
+    JsonUpdateRules.insertItems(array, -1, sourceExpr.evaluate(ctx, tuple), unrelated, ctx);
   }
 }

@@ -13,9 +13,22 @@ public final class InsertIntoRecordOp implements ObjectUpdateOp, ContentOp {
 
   private Object source;
 
+  private final boolean unrelated;
+
   public InsertIntoRecordOp(final Object target, final Object source) {
+    this(target, source, false);
+  }
+
+  /** @param unrelated true if it is known that the content does not contain any object or array that is changed */
+  public InsertIntoRecordOp(final Object target, final Object source, boolean unrelated) {
     this.target = target;
     this.source = source;
+    this.unrelated = unrelated;
+  }
+
+  @Override
+  public boolean isUnrelated() {
+    return unrelated;
   }
 
   @Override

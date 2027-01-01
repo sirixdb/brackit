@@ -72,17 +72,40 @@ final class ChangedItems {
 
   /** Takes a copy of all contents that one of the updates would change. */
   static void copyChangedContent(List<UpdateOp> ops) {
+    assert unrelatedContentIsUnrelated(ops);
     ChangedItems changed = null;
     for (final UpdateOp op : ops) {
-      if (op instanceof ContentOp update && identity(update.getContent()) != null) {
+      if (op instanceof ContentOp update && !update.isUnrelated() && identity(update.getContent()) != null) {
         if (changed == null) {
           changed = new ChangedItems(ops);
+          if (changed.isEmpty()) {
+            break;
+          }
         }
         if (changed.isIn(update.getContent())) {
           update.setContent(copy(update.getContent()));
         }
       }
     }
+  }
+
+  /** Compares what the compiler has found out with a search. */
+  private static boolean unrelatedContentIsUnrelated(List<UpdateOp> ops) {
+    if (ops.isEmpty()) {
+      return true;
+    }
+    final ChangedItems changed = new ChangedItems(ops);
+    for (final UpdateOp op : ops) {
+      if (op instanceof ContentOp update && update.isUnrelated() && changed.isIn(update.getContent())) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** True if all targets are items of a store. */
+  private boolean isEmpty() {
+    return first == null && others == null;
   }
 
   /** What two instances have in common if a change of one changes the other, or null if the value cannot change. */

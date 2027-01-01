@@ -47,6 +47,28 @@ public class ReplaceArrayValueOp implements ArrayPositionOp, ContentOp {
     this.value = value;
   }
 
+  /** The update for content that cannot contain an object or array that one of the updates changes. */
+  public static ReplaceArrayValueOp ofUnrelated(Array target, int index, Sequence value) {
+    return new Unrelated(target, index, value);
+  }
+
+  @Override
+  public boolean isUnrelated() {
+    return false;
+  }
+
+  /** A class of its own, because a field would make each update larger. */
+  private static final class Unrelated extends ReplaceArrayValueOp {
+    Unrelated(Array target, int index, Sequence value) {
+      super(target, index, value);
+    }
+
+    @Override
+    public boolean isUnrelated() {
+      return true;
+    }
+  }
+
   @Override
   public void apply() {
     target.replaceAt(index, value);

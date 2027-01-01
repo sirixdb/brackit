@@ -36,6 +36,7 @@ import io.brackit.query.atomic.AnyURI;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
 import io.brackit.query.compiler.analyzer.Analyzer;
+import io.brackit.query.compiler.analyzer.UnrelatedContent;
 import io.brackit.query.compiler.optimizer.Optimizer;
 import io.brackit.query.compiler.optimizer.TopDownOptimizer;
 import io.brackit.query.compiler.parser.JsoniqParser;
@@ -191,6 +192,7 @@ public class CompileChain {
     AST xquery = analyzer.getAST();
     Module module = analyzer.getModules().get(0);
     Map<QNm, Str> options = module.getOptions();
+    UnrelatedContent.mark(xquery, module.getStaticContext().getFunctions());
     // optimize all targets of all modules
     for (Target t : analyzer.getTargets()) {
       t.optimize(getOptimizer(options));

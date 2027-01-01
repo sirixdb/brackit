@@ -51,6 +51,7 @@ import io.brackit.query.util.aggregator.Aggregate;
 import io.brackit.query.util.sort.Ordering;
 import io.brackit.query.QueryException;
 import io.brackit.query.compiler.AST;
+import io.brackit.query.compiler.analyzer.UnrelatedContent;
 import io.brackit.query.compiler.Bits;
 import io.brackit.query.compiler.XQ;
 import io.brackit.query.compiler.optimizer.VectorizedScanAnnotation;
@@ -329,14 +330,14 @@ public class Compiler implements Translator {
 
     Expr positionExpr = node.getChildCount() == 3 ? expr(node.getChild(2), true) : null;
 
-    return new InsertJson(sourceExpr, targetExpr, positionExpr);
+    return new InsertJson(sourceExpr, targetExpr, positionExpr, node.checkProperty(UnrelatedContent.PROPERTY));
   }
 
   private Expr appendJsonExpr(AST node) {
     Expr sourceExpr = expr(node.getChild(0), true);
     Expr targetExpr = expr(node.getChild(1), true);
 
-    return new AppendJsonArrayValue(sourceExpr, targetExpr);
+    return new AppendJsonArrayValue(sourceExpr, targetExpr, node.checkProperty(UnrelatedContent.PROPERTY));
   }
 
   private Expr replaceJsonExpr(AST node) {
@@ -348,7 +349,7 @@ public class Compiler implements Translator {
       // Standard path-based target: parent.field or array[index]
       Expr targetExpr = expr(targetNode.getChild(0), true);
       Expr fieldOrIndex = expr(targetNode.getChild(1), true);
-      return new ReplaceJsonValue(sourceExpr, targetExpr, fieldOrIndex);
+      return new ReplaceJsonValue(sourceExpr, targetExpr, fieldOrIndex, node.checkProperty(UnrelatedContent.PROPERTY));
     } else {
       // Direct item reference (e.g., sdb:select-item(...))
       // The target is the item itself - pass null for fieldOrIndex to signal direct replacement

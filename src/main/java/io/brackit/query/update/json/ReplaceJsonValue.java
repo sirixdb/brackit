@@ -54,7 +54,15 @@ public final class ReplaceJsonValue extends ConstructedNodeBuilder implements Ex
 
   private final Expr recordFieldOrArrayIndex;
 
+  private final boolean unrelated;
+
   public ReplaceJsonValue(Expr sourceExpr, Expr targetExpr, Expr recordFieldOrArrayIndex) {
+    this(sourceExpr, targetExpr, recordFieldOrArrayIndex, false);
+  }
+
+  /** @param unrelated true if the source cannot contain an object or array that the query changes */
+  public ReplaceJsonValue(Expr sourceExpr, Expr targetExpr, Expr recordFieldOrArrayIndex, boolean unrelated) {
+    this.unrelated = unrelated;
     this.sourceExpr = sourceExpr;
     this.targetExpr = targetExpr;
     this.recordFieldOrArrayIndex = recordFieldOrArrayIndex;
@@ -81,10 +89,16 @@ public final class ReplaceJsonValue extends ConstructedNodeBuilder implements Ex
 
     if (targetItem instanceof Array array) {
       final int index = JsonUpdateRules.position(array, recordFieldOrArrayIndex, ctx, tuple);
-      ctx.addPendingUpdate(new ReplaceArrayValueOp(array, index, sourceExpr.evaluateToItem(ctx, tuple)));
+      final Item value = sourceExpr.evaluateToItem(ctx, tuple);
+      ctx.addPendingUpdate(unrelated
+          ? ReplaceArrayValueOp.ofUnrelated(array, index, value)
+          : new ReplaceArrayValueOp(array, index, value));
     } else if (targetItem instanceof Object object) {
       final QNm field = JsonUpdateRules.existingKey(object, recordFieldOrArrayIndex, ctx, tuple);
-      ctx.addPendingUpdate(new ReplaceRecordValueOp(object, field, sourceExpr.evaluateToItem(ctx, tuple)));
+      final Item value = sourceExpr.evaluateToItem(ctx, tuple);
+      ctx.addPendingUpdate(unrelated
+          ? ReplaceRecordValueOp.ofUnrelated(object, field, value)
+          : new ReplaceRecordValueOp(object, field, value));
     } else {
       throw JsonUpdateRules.wrongTarget(targetItem);
     }

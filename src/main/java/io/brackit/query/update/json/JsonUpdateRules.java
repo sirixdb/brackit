@@ -111,18 +111,25 @@ final class JsonUpdateRules {
    * Makes an insertion pending for each item of the content. The content is read here, because the updates may change
    * the data that it comes from.
    *
-   * @param position the position before which to insert, or -1 for the end of the array
+   * @param position  the position before which to insert, or -1 for the end of the array
+   * @param unrelated true if the content cannot contain an object or array that the query changes
    */
-  static void insertItems(Array array, int position, Sequence content, QueryContext ctx) {
+  static void insertItems(Array array, int position, Sequence content, boolean unrelated, QueryContext ctx) {
     if (content instanceof Item item) {
-      ctx.addPendingUpdate(new InsertIntoArrayOp(array, item, position));
+      ctx.addPendingUpdate(insertion(array, item, position, unrelated));
     } else if (content != null) {
       try (Iter it = content.iterate()) {
         for (Item item; (item = it.next()) != null;) {
-          ctx.addPendingUpdate(new InsertIntoArrayOp(array, item, position));
+          ctx.addPendingUpdate(insertion(array, item, position, unrelated));
         }
       }
     }
+  }
+
+  private static InsertIntoArrayOp insertion(Array array, Item item, int position, boolean unrelated) {
+    return unrelated
+        ? InsertIntoArrayOp.ofUnrelated(array, item, position)
+        : new InsertIntoArrayOp(array, item, position);
   }
 
   private static boolean hasKey(Object object, QNm key) {
