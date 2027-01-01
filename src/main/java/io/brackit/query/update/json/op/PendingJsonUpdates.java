@@ -65,7 +65,9 @@ public final class PendingJsonUpdates {
   public static List<UpdateOp> inOrder(List<UpdateOp> ops) {
     checkSelectors(ops, OpType.REPLACE_VALUE, ErrorCode.JSON_UPDATE_DUPLICATE_REPLACE);
     checkSelectors(ops, OpType.RENAME, ErrorCode.JSON_UPDATE_DUPLICATE_RENAME);
-    return resolvePositions(resolveKeys(ops));
+    final List<UpdateOp> ordered = resolvePositions(resolveKeys(ops));
+    ChangedItems.copyChangedContent(ops);
+    return ordered;
   }
 
   private static void checkSelectors(List<UpdateOp> ops, OpType type, QNm code) {

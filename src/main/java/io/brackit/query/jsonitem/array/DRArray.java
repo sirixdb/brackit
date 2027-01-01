@@ -122,6 +122,11 @@ public final class DRArray extends AbstractArray {
     return insert(index.intValue(), value);
   }
 
+  /** The values of the array that this is a slice of. Both change together. */
+  public List<Sequence> sharedValues() {
+    return vals;
+  }
+
   @Override
   public List<Sequence> values() {
     final var values = new ArrayList<Sequence>();

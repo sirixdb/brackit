@@ -9,11 +9,11 @@ import io.brackit.query.update.op.OpType;
 /**
  * @author Johannes Lichtenberger
  */
-public final class InsertIntoRecordOp implements ObjectUpdateOp {
+public final class InsertIntoRecordOp implements ObjectUpdateOp, ContentOp {
 
   private final Object target;
 
-  private final Object source;
+  private Object source;
 
   public InsertIntoRecordOp(final Object target, final Object source) {
     this.target = target;
@@ -37,6 +37,16 @@ public final class InsertIntoRecordOp implements ObjectUpdateOp {
 
   Object getSource() {
     return source;
+  }
+
+  @Override
+  public Sequence getContent() {
+    return source;
+  }
+
+  @Override
+  public void setContent(Sequence content) {
+    source = (Object) content;
   }
 
   @Override

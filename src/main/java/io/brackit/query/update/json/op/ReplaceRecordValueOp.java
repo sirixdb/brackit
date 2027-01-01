@@ -35,12 +35,12 @@ import io.brackit.query.update.op.OpType;
 /**
  * @author Johannes Lichtenberger
  */
-public class ReplaceRecordValueOp implements ObjectUpdateOp {
+public class ReplaceRecordValueOp implements ObjectUpdateOp, ContentOp {
   private final Object target;
 
   private final QNm field;
 
-  private final Sequence value;
+  private Sequence value;
 
   public ReplaceRecordValueOp(Object target, QNm field, Sequence value) {
     this.target = target;
@@ -61,6 +61,16 @@ public class ReplaceRecordValueOp implements ObjectUpdateOp {
   @Override
   public java.lang.Object getTargetIdentity() {
     return new TargetFieldIdentity(target, field);
+  }
+
+  @Override
+  public Sequence getContent() {
+    return value;
+  }
+
+  @Override
+  public void setContent(Sequence content) {
+    value = content;
   }
 
   @Override

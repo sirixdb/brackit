@@ -7,11 +7,11 @@ import io.brackit.query.update.op.OpType;
 /**
  * @author Johannes Lichtenberger
  */
-public final class InsertIntoArrayOp implements ArrayPositionOp {
+public final class InsertIntoArrayOp implements ArrayPositionOp, ContentOp {
 
   private final Array target;
 
-  private final Sequence source;
+  private Sequence source;
 
   private final int position;
 
@@ -38,6 +38,16 @@ public final class InsertIntoArrayOp implements ArrayPositionOp {
   @Override
   public int getPosition() {
     return position;
+  }
+
+  @Override
+  public Sequence getContent() {
+    return source;
+  }
+
+  @Override
+  public void setContent(Sequence content) {
+    source = content;
   }
 
   @Override

@@ -34,12 +34,12 @@ import io.brackit.query.update.op.OpType;
 /**
  * @author Johannes Lichtenberger
  */
-public class ReplaceArrayValueOp implements ArrayPositionOp {
+public class ReplaceArrayValueOp implements ArrayPositionOp, ContentOp {
   private final Array target;
 
   private final int index;
 
-  private final Sequence value;
+  private Sequence value;
 
   public ReplaceArrayValueOp(Array target, int index, Sequence value) {
     this.target = target;
@@ -65,6 +65,16 @@ public class ReplaceArrayValueOp implements ArrayPositionOp {
   @Override
   public int getPosition() {
     return index;
+  }
+
+  @Override
+  public Sequence getContent() {
+    return value;
+  }
+
+  @Override
+  public void setContent(Sequence content) {
+    value = content;
   }
 
   @Override
