@@ -28,14 +28,10 @@
 package io.brackit.query.expr;
 
 import io.brackit.query.atomic.Bool;
-import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryContext;
-import io.brackit.query.QueryException;
 import io.brackit.query.Tuple;
-import io.brackit.query.sequence.TypedSequence;
 import io.brackit.query.jdm.Expr;
 import io.brackit.query.jdm.Item;
-import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.type.SequenceType;
 
@@ -59,28 +55,7 @@ public class InstanceOf implements Expr {
 
   @Override
   public Item evaluateToItem(QueryContext ctx, Tuple tuple) {
-    try {
-      Sequence sequence = expr.evaluate(ctx, tuple);
-
-      if (sequence instanceof Item) {
-        TypedSequence.toTypedItem(expected, (Item) sequence);
-      } else {
-        Sequence typed = TypedSequence.toTypedSequence(expected, sequence);
-
-        if (typed != null) {
-          try (Iter it = typed.iterate()) {
-            while (it.next() != null)
-              ;
-          }
-        }
-      }
-      return Bool.TRUE;
-    } catch (QueryException e) {
-      if (e.getCode() == ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE) {
-        return Bool.FALSE;
-      }
-      throw e;
-    }
+    return expected.matches(expr.evaluate(ctx, tuple)) ? Bool.TRUE : Bool.FALSE;
   }
 
   @Override
