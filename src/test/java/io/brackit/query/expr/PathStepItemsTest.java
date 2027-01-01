@@ -58,7 +58,12 @@ public class PathStepItemsTest {
       "count(<x/>/(function() {1}, [1], 3)) | 3", "<x/>/(function() {1}) instance of item() | true",
       "<x/>/({'a': 1}, [2], 3) | {\"a\":1} [2] 3", "<x/>/3 | 3", "count(<x/>/({'a': 1}, <b/>)) | err:XPTY0018",
       "<x/>/(<b/>, {'a': 1}) | err:XPTY0018", "<x/>/(<b/>, [1]) | err:XPTY0018", "<x/>/({'a': 1})/a | err:XPTY0019",
-      "<x/>/{'a': 1}/{'b': 2} | err:XPTY0019", "<x><y/></x>/y/{'a': 1}.a | 1", "reverse([1, 2]) | [1,2]" })
+      "<x/>/{'a': 1}/{'b': 2} | err:XPTY0019", "<x><y/></x>/y/{'a': 1}.a | 1", "reverse([1, 2]) | [1,2]",
+      "<x/>/[1, 2] | [1,2]", "<x/>/[] | []", "count(<x/>/[1, 2]) | 1", "<x><y/><y/></x>/y/[1, 2] | [1,2] [1,2]",
+      "let $a := [1, 2] return <x/>/$a | [1,2]", "let $o := {'a': [1, 2]} return <x/>/$o.a | [1,2]",
+      "declare function local:f() { [1, 2] }; <x/>/local:f() | [1,2]", "<x/>/jn:parse('[1, 2]') | [1,2]",
+      "<x/>/[[1], [2]][0] | [1]", "<x/>/[<y/>]/z | err:XPTY0019", "count(<x><y/></x>/y/string()) | 1",
+      "<x/>/(1, 2) | 1 2", "<x a='1'/>/@a/string($$) | 1", "count(<x/>/y/[1]) | 0" })
   public void itemsThatAreNoNodes(String query, String expected) {
     assertEquals(expected, run(query), query);
   }

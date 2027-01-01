@@ -1124,6 +1124,9 @@ public class Compiler implements Translator {
       Binding sizeBinding = table.bind(Bits.FS_LAST, SequenceType.INTEGER);
       AST step = node.getChild(i);
       Expr e2 = expr(step, true);
+      if (canBeArray(step)) {
+        e2 = new SequenceExpr(e2); // keeps the array, whose iterator returns its entries
+      }
 
       table.unbind();
       table.unbind();
@@ -1138,6 +1141,22 @@ public class Compiler implements Translator {
       e1 = new PathStepExpr(e1, e2, bindItem, bindPos, bindSize, lastStep, skipDDO, checkInput);
     }
     return e1;
+  }
+
+  /** Whether the result of a path step can be an array; the usual steps return nodes or atomic items. */
+  private boolean canBeArray(AST step) {
+    return switch (step.getType()) {
+      case XQ.StepExpr, XQ.ContextItemExpr, XQ.ParenthesizedExpr -> false;
+      case XQ.FunctionCall -> {
+        final ItemType type = ctx.getFunctions()
+                                 .resolve((QNm) step.getValue(), step.getChildCount())
+                                 .getSignature()
+                                 .getResultType()
+                                 .getItemType();
+        yield !(type instanceof AtomicType || type instanceof NodeType);
+      }
+      default -> true;
+    };
   }
 
   protected Expr stepExpr(AST node) throws QueryException {
