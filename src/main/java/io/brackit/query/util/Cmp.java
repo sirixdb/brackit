@@ -29,6 +29,7 @@ package io.brackit.query.util;
 
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
+import io.brackit.query.atomic.AbstractNumeric;
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.Bool;
 import io.brackit.query.atomic.Dbl;
@@ -108,9 +109,9 @@ public enum Cmp {
     if (compare == 0) {
       res = this == Cmp.ge || this == Cmp.le;
     } else if (compare < 0) {
-      res = this == Cmp.le || this == Cmp.lt;
+      res = (this == Cmp.le || this == Cmp.lt) && compare != -AbstractNumeric.UNORDERED;
     } else {
-      res = this == Cmp.ge || this == Cmp.gt;
+      res = (this == Cmp.ge || this == Cmp.gt) && compare != AbstractNumeric.UNORDERED;
     }
 
     return res;

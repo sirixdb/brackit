@@ -132,9 +132,9 @@ public class Flt extends AbstractNumeric implements FltNumeric {
   public int cmp(Atomic other) throws QueryException {
     if (other instanceof Numeric) {
       if (!(other instanceof DblNumeric)) {
-        return Float.compare(v, ((Numeric) other).floatValue());
+        return compareValues(v, ((Numeric) other).floatValue());
       }
-      return Double.compare(v, ((Numeric) other).doubleValue());
+      return compareValues(v, ((Numeric) other).doubleValue());
     }
     throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
                              "Cannot compare '%s' with '%s'",
@@ -145,9 +145,9 @@ public class Flt extends AbstractNumeric implements FltNumeric {
   @Override
   public int atomicCmpInternal(Atomic other) {
     if (!(other instanceof DblNumeric)) {
-      return Float.compare(v, ((Numeric) other).floatValue());
+      return compareTotal(v, ((Numeric) other).floatValue());
     }
-    return Double.compare(v, ((Numeric) other).doubleValue());
+    return compareTotal(v, ((Numeric) other).doubleValue());
   }
 
   @Override

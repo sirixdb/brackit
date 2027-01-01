@@ -105,9 +105,9 @@ public class Int64 extends AbstractNumeric implements LonNumeric {
     } else if (other instanceof DecNumeric) {
       return new BigDecimal(v).compareTo(((Numeric) other).decimalValue());
     } else if (other instanceof DblNumeric) {
-      return Double.compare(v, ((Numeric) other).doubleValue());
+      return compareValues(v, ((Numeric) other).doubleValue());
     } else if (other instanceof FltNumeric) {
-      return Float.compare(v, ((Numeric) other).floatValue());
+      return compareValues((float) v, ((Numeric) other).floatValue());
     }
     throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
                              "Cannot compare '%s' with '%s'",
@@ -126,9 +126,9 @@ public class Int64 extends AbstractNumeric implements LonNumeric {
     } else if (other instanceof DecNumeric) {
       return new BigDecimal(v).compareTo(((Numeric) other).decimalValue());
     } else if (other instanceof DblNumeric) {
-      return Double.compare(v, ((Numeric) other).doubleValue());
+      return compareTotal(v, ((Numeric) other).doubleValue());
     } else {
-      return Float.compare(v, ((Numeric) other).floatValue());
+      return compareTotal((float) v, ((Numeric) other).floatValue());
     }
   }
 

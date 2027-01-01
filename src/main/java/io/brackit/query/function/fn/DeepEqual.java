@@ -30,6 +30,7 @@ package io.brackit.query.function.fn;
 import java.util.Arrays;
 
 import io.brackit.query.ErrorCode;
+import io.brackit.query.atomic.AbstractNumeric;
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.Bool;
 import io.brackit.query.atomic.QNm;
@@ -289,7 +290,8 @@ public class DeepEqual extends AbstractFunction {
 
   private static boolean atomicDeepEquals(Atomic a, Atomic b) throws QueryException {
     try {
-      return a.eq(b);
+      // F&O 3.1 §14.2.3: unlike for the operator eq, NaN is equal to itself here
+      return a.eq(b) || AbstractNumeric.isNaN(a) && AbstractNumeric.isNaN(b);
     } catch (QueryException e) {
       if (e.getCode().eq(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE)) {
         return false;

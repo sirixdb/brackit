@@ -35,6 +35,7 @@ import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
+import io.brackit.query.atomic.AbstractNumeric;
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.util.Cmp;
 import io.brackit.query.ErrorCode;
@@ -243,7 +244,15 @@ public class MultiTypeJoinTable {
       table = createTable();
       tables.put(type, table);
     }
-    table.add(atomic, pos, bindings);
+    addKey(table, atomic, pos, bindings);
+  }
+
+  // NaN satisfies no comparison, itself included, but has a place in the order of
+  // the keys. It is therefore kept out of the tables.
+  private static void addKey(AbstractJoinTable table, Atomic key, int pos, Sequence[] bindings) throws QueryException {
+    if (!AbstractNumeric.isNaN(key)) {
+      table.add(key, pos, bindings);
+    }
   }
 
   private void probeItem(FastList<TValue> matches, Item key) throws QueryException {
@@ -378,7 +387,7 @@ public class MultiTypeJoinTable {
       return;
     }
     for (TEntry entry : from.entries()) {
-      to.add(castKey(entry.key.atomic, type), entry.value.pos, entry.value.bindings);
+      addKey(to, castKey(entry.key.atomic, type), entry.value.pos, entry.value.bindings);
     }
   }
 

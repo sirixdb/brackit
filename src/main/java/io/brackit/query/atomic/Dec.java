@@ -106,9 +106,9 @@ public class Dec extends AbstractNumeric implements DecNumeric {
     if (other instanceof DecNumeric) {
       return v.compareTo(((Numeric) other).decimalValue());
     } else if (other instanceof DblNumeric) {
-      return Double.compare(v.doubleValue(), ((Numeric) other).doubleValue());
+      return compareValues(v.doubleValue(), ((Numeric) other).doubleValue());
     } else if (other instanceof FltNumeric) {
-      return Float.compare(v.floatValue(), ((Numeric) other).floatValue());
+      return compareValues(v.floatValue(), ((Numeric) other).floatValue());
     }
     throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
                              "Cannot compare '%s' with '%s'",
@@ -121,9 +121,9 @@ public class Dec extends AbstractNumeric implements DecNumeric {
     if (other instanceof DecNumeric) {
       return v.compareTo(((Numeric) other).decimalValue());
     } else if (other instanceof DblNumeric) {
-      return Double.compare(v.doubleValue(), ((Numeric) other).doubleValue());
+      return compareTotal(v.doubleValue(), ((Numeric) other).doubleValue());
     } else {
-      return Float.compare(v.floatValue(), ((Numeric) other).floatValue());
+      return compareTotal(v.floatValue(), ((Numeric) other).floatValue());
     }
   }
 

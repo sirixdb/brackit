@@ -30,6 +30,7 @@ package io.brackit.query.util.join;
 import java.util.Arrays;
 import java.util.List;
 
+import io.brackit.query.atomic.AbstractNumeric;
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.util.Cmp;
 import io.brackit.query.ErrorCode;
@@ -116,6 +117,10 @@ public class SortedJoinTable extends AbstractJoinTable {
   }
 
   private void greaterLookup(FastList<TValue> matches, Atomic key) {
+    if (AbstractNumeric.isNaN(key)) {
+      // above every key in the order of the table, but greater than none
+      return;
+    }
     TKey tKey = new TKey(key);
     int lower = 0;
     int upper = size;

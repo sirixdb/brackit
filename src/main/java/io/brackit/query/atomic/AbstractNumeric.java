@@ -53,6 +53,26 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
   }
 
   /**
+   * Magnitude of the result of {@link Atomic#cmp(Atomic)} if an operand is NaN. NaN is not ordered
+   * (F&O 3.1 §4.3), so no comparison operator but {@code ne} holds for such a result. It travels in
+   * the result so that an operator needs no further look at its operands.
+   */
+  public static final int UNORDERED = Integer.MAX_VALUE;
+
+  /** Value comparison, F&O 3.1 §4.3: both zeros are equal, NaN is {@link #UNORDERED}. */
+  protected static int compareValues(double a, double b) {
+    return a < b ? -1 : a > b ? 1 : a == b ? 0 : a != a ? UNORDERED : -UNORDERED;
+  }
+
+  /**
+   * Total order for sorting, grouping and hashing: both zeros are equal, NaN is equal to itself and
+   * greater than everything else.
+   */
+  protected static int compareTotal(double a, double b) {
+    return a < b ? -1 : a > b ? 1 : a == b ? 0 : Double.compare(a, b);
+  }
+
+  /**
    *
    */
   private static final int INTEGER_DIV_SCALE = 18;
@@ -385,8 +405,9 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
 
   @Override
   public final int hashCode() {
-    // Use same hash code as in OpenJDK's java.lang.Double
-    long bits = Double.doubleToLongBits(doubleValue());
+    // Use same hash code as in OpenJDK's java.lang.Double, with one hash code for both zeros:
+    // -0.0 + 0.0 is 0.0
+    long bits = Double.doubleToLongBits(doubleValue() + 0.0);
     return (int) (bits ^ bits >>> 32);
   }
 }

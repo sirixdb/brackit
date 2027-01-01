@@ -68,7 +68,9 @@ public interface Atomic extends Item, Comparable<Atomic> {
    * This method backs up the operations lt, le, eq, ge, gt on atomic types as
    * defined in XQuery 3.0: B.2 Operator Mapping.
    * <p>
-   * The result is defined as in {@link Comparable#compareTo(Object)}.
+   * The result is defined as in {@link Comparable#compareTo(Object)}, except that a comparison with
+   * NaN yields {@link AbstractNumeric#UNORDERED} or its negation, for which every operator but ne is
+   * false.
    * <p>
    * If two Atomics are of a different, incomparable type, an exception with
    * error code {@link ErrorCode#ERR_TYPE_INAPPROPRIATE_TYPE} must be thrown.

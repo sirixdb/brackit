@@ -144,7 +144,7 @@ public class Dbl extends AbstractNumeric implements DblNumeric {
   public int cmp(Atomic other) throws QueryException {
     if (other instanceof Numeric) {
       // Implies numeric type promotion and substitution
-      return Double.compare(v, ((Numeric) other).doubleValue());
+      return compareValues(v, ((Numeric) other).doubleValue());
     }
     throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
                              "Cannot compare '%s' with '%s'",
@@ -155,7 +155,7 @@ public class Dbl extends AbstractNumeric implements DblNumeric {
   @Override
   public int atomicCmpInternal(Atomic atomic) {
     // Implies numeric type promotion and substitution
-    return Double.compare(v, ((Numeric) atomic).doubleValue());
+    return compareTotal(v, ((Numeric) atomic).doubleValue());
   }
 
   @Override

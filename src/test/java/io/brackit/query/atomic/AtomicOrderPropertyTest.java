@@ -1,7 +1,9 @@
 package io.brackit.query.atomic;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
@@ -118,5 +120,95 @@ public class AtomicOrderPropertyTest {
         assertEquals(Integer.signum(left.atomicCmp(right)), -Integer.signum(right.atomicCmp(left)), pair);
       }
     }
+  }
+
+  private static final double[] SPECIAL_DOUBLES = { 0.0, -0.0, 1.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY,
+      Double.NEGATIVE_INFINITY, Double.MIN_VALUE, -Double.MIN_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, 0.1 };
+
+  private static boolean ieee(Cmp cmp, double left, double right) {
+    return switch (cmp) {
+      case eq -> left == right;
+      case ne -> left != right;
+      case lt -> left < right;
+      case le -> left <= right;
+      case gt -> left > right;
+      case ge -> left >= right;
+    };
+  }
+
+  /** The total order: numeric order, both zeros equal, NaN equal to itself and above everything. */
+  private static int totalOrder(double left, double right) {
+    if (Double.isNaN(left) || Double.isNaN(right)) {
+      return Boolean.compare(Double.isNaN(left), Double.isNaN(right));
+    }
+    return left < right ? -1 : left > right ? 1 : 0;
+  }
+
+  private static void assertIeee(double left, double right, Atomic leftAtomic, Atomic rightAtomic) {
+    String pair = leftAtomic.type() + " " + left + " and " + rightAtomic.type() + " " + right + ", seed " + SEED;
+    for (Cmp cmp : Cmp.values()) {
+      assertEquals(ieee(cmp, left, right), cmp.vCmp(null, leftAtomic, rightAtomic), () -> cmp + " of " + pair);
+      assertEquals(ieee(cmp, left, right), cmp.gCmp(null, leftAtomic, rightAtomic), () -> cmp + " of " + pair);
+    }
+    int order = totalOrder(left, right);
+    assertEquals(order, Integer.signum(leftAtomic.atomicCmp(rightAtomic)), () -> "total order of " + pair);
+    if (order == 0) {
+      assertEquals(leftAtomic.hashCode(), rightAtomic.hashCode(), () -> "hash code of " + pair);
+    }
+  }
+
+  /**
+   * F&O 3.1 §4.3.1 op:numeric-equal, §4.3.2 op:numeric-less-than, §4.3.3 op:numeric-greater-than:
+   * IEEE 754 comparison, so positive and negative zero are equal and NaN is neither equal to, less
+   * than nor greater than any value, itself included.
+   */
+  @Test
+  public void doublesAndFloats() {
+    Random random = new Random(SEED);
+    double[] values = Arrays.copyOf(SPECIAL_DOUBLES, 90);
+    for (int i = SPECIAL_DOUBLES.length; i < values.length; i++) {
+      values[i] = i % 2 == 0 ? Double.longBitsToDouble(random.nextLong()) : random.nextInt(20) / 4.0 - 2;
+    }
+    for (double left : values) {
+      for (double right : values) {
+        assertIeee(left, right, new Dbl(left), new Dbl(right));
+        assertIeee((float) left, (float) right, new Flt((float) left), new Flt((float) right));
+        assertIeee((float) left, right, new Flt((float) left), new Dbl(right));
+        assertIeee(left, (float) right, new Dbl(left), new Flt((float) right));
+      }
+    }
+  }
+
+  /** The same operators with one xs:integer or xs:decimal operand, promoted by XQuery 3.1 B.1. */
+  @Test
+  public void exactNumbersAgainstSpecialDoubles() {
+    for (int exact : new int[] { 0, 1, -1, 7 }) {
+      Atomic[] atomics = { new Int32(exact), new Int64(exact), new Int(BigDecimal.valueOf(exact)), new Dec(BigDecimal
+                                                                                                                     .valueOf(exact)) };
+      for (Atomic atomic : atomics) {
+        for (double special : SPECIAL_DOUBLES) {
+          assertIeee(exact, special, atomic, new Dbl(special));
+          assertIeee(special, exact, new Dbl(special), atomic);
+          assertIeee(exact, (float) special, atomic, new Flt((float) special));
+          assertIeee((float) special, exact, new Flt((float) special), atomic);
+        }
+      }
+    }
+  }
+
+  /** Exact numeric types among themselves, xs:decimal with different scales of one value included. */
+  @Test
+  public void exactNumbers() {
+    assertOrder(samples(new Random(SEED), 120, (r, i) -> {
+      long value = i < 60 ? r.nextInt(9) - 4 : r.nextLong();
+      BigDecimal exact = BigDecimal.valueOf(value);
+      return switch (i % 5) {
+        case 0 -> new Sample<>(BigDecimal.valueOf((int) value), (Atomic) new Int32((int) value));
+        case 1 -> new Sample<>(exact, new Int64(value));
+        case 2 -> new Sample<>(exact.scaleByPowerOfTen(3), new Int(exact.scaleByPowerOfTen(3)));
+        case 3 -> new Sample<>(exact, new Dec(exact.setScale(r.nextInt(4))));
+        default -> new Sample<>(exact.movePointLeft(2), new Dec(exact.movePointLeft(2)));
+      };
+    }), Comparator.<BigDecimal>naturalOrder());
   }
 }
