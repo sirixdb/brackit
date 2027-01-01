@@ -297,30 +297,30 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
     }
   }
 
-  protected final Numeric idivideDouble(double a, double b) {
-    if (b == 0) {
-      return a < 0 ? Dbl.NINF : a == 0 ? Dbl.NaN : Dbl.PINF;
-    }
-
-    if (Double.isInfinite(a) && Double.isInfinite(b)) {
-      return Dbl.NaN;
-    }
-
-    double r = Math.floor(a / b);
-    return r < Integer.MAX_VALUE ? new Int32((int) r) : r < Long.MAX_VALUE ? new Int64((long) r) : new Int(r);
+  protected final Numeric idivideDouble(double a, double b) throws QueryException {
+    return truncate(a / b, b);
   }
 
-  protected final Numeric idivideFloat(float a, float b) {
-    if (b == 0) {
-      return a < 0 ? Flt.NINF : a == 0 ? Flt.NaN : Flt.PINF;
-    }
+  protected final Numeric idivideFloat(float a, float b) throws QueryException {
+    return truncate(a / b, b);
+  }
 
-    if (Float.isInfinite(a) && Float.isInfinite(b)) {
-      return Flt.NaN;
+  /** The integer part of a quotient (F&O 3.1 §4.2.5). It is exact also where it is larger than a long. */
+  private static Numeric truncate(double quotient, double divisor) throws QueryException {
+    final int i = (int) quotient;
+    // a saturated int is not the integer part, and NaN is not equal to anything
+    if (Math.abs(quotient - i) < 1) {
+      return new Int32(i);
     }
-
-    float r = (float) Math.floor(a / b);
-    return r < Integer.MAX_VALUE ? new Int32((int) r) : r < Long.MAX_VALUE ? new Int64((long) r) : new Int(r);
+    if (divisor == 0) {
+      throw new QueryException(ErrorCode.ERR_DIVISION_BY_ZERO);
+    }
+    if (!Double.isFinite(quotient)) {
+      throw new QueryException(ErrorCode.ERR_NUMERIC_OVERFLOW_UNDERFLOW,
+                               "The quotient %s of an integer division is no integer",
+                               quotient);
+    }
+    return Math.abs(quotient) < 0x1p63 ? new Int64((long) quotient) : new Int(new BigDecimal(quotient));
   }
 
   protected final Numeric idivideInt(int a, int b) throws QueryException {
