@@ -63,7 +63,7 @@ public class DynamicCallTest {
       "[1,2](()) | err:XPTY0004", "[1,2]('a') | err:XPTY0004", "[1,2](2) | err:FORG0006", "[1,2](-1) | err:FORG0006",
       "[1,2](4294967296) | err:FORG0006", "[1,2](-4294967296) | err:FORG0006",
       "[1,2](99999999999999999999) | err:FORG0006", "[1,2](2147483647) | err:FORG0006", "{'a':1}('a') | 1",
-      "{'a':1}('a','b') | err:XPTY0004" })
+      "{'a':1}('a','b') | err:XPTY0004", "[1,2](0) | 1", "[1,2](1) | 2", "[1,2](2147483647) | err:FORG0006" })
   public void callsOfArraysAndObjects(String query, String expected) {
     assertEquals(expected, run(query), query);
   }

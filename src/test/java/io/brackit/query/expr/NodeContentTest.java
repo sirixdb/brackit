@@ -181,8 +181,20 @@ public class NodeContentTest {
       "element {QName('u','e')} {element c {<d/>}} | <e xmlns=\"u\"><c xmlns=\"\"><d/></c></e>",
       "<e xmlns='u'>{element {QName('','c')} {}}</e> | <e xmlns=\"u\"><c xmlns=\"\"/></e>",
       "<e xmlns='u'><c xmlns=''/></e> | <e xmlns=\"u\"><c xmlns=\"\"/></e>", "element {'e'} {<c/>} | <e><c/></e>",
-      "<e><c/></e> | <e><c/></e>" })
+      "<e><c/></e> | <e><c/></e>",
+      "declare default element namespace 'u'; element e {element {QName('','f')} {}} | <e xmlns=\"u\"><f xmlns=\"\"/></e>",
+      "declare namespace p = 'u'; namespace-uri(element {QName('v','p:a')} {element {QName('u','p:x')} {}}/p:x) | u",
+      "count(element {QName('v','p:a')} {element {QName('u','p:x')} {}}/*[?namespace-uri($$) eq 'u']) | 1" })
   public void namespacesOfNewElements(String query, String expected) {
     assertEquals(expected, run(query), query);
+  }
+
+  /** The prefix of a name stands for its namespace, also if it stands for another one in the parent. */
+  @Test
+  public void aPrefixIsBoundAgain() {
+    String element = run("element {QName('v','p:a')} {element {QName('u','p:x')} {}}");
+    assertEquals("<p:a xmlns:p=\"v\">", element.substring(0, element.indexOf('>') + 1));
+    String child = element.substring(element.indexOf("<p:x "));
+    assertEquals(true, child.contains(" xmlns:p=\"u\""), element);
   }
 }

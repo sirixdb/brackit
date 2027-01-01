@@ -98,9 +98,10 @@ public class RoundHalfToEvenTest {
     final Random random = new Random(11);
     for (int i = 0; i < 50_000; i++) {
       final int precision = random.nextInt(-12, 30);
-      final double value = switch (random.nextInt(3)) {
+      final double value = switch (random.nextInt(4)) {
         case 0 -> (random.nextInt(2_000_001) - 1_000_000) / Math.pow(10, random.nextInt(8));
         case 1 -> (random.nextInt(20_001) - 10_000 + 0.5) / Math.pow(10, random.nextInt(8));
+        case 2 -> (random.nextInt(2_000_001) - 1_000_000) / Math.pow(10, Math.max(precision, 0) + random.nextInt(3));
         default -> (random.nextDouble() - 0.5) * Math.pow(2, random.nextInt(-10, 80));
       };
       final BigDecimal expected = new BigDecimal(value).setScale(precision, RoundingMode.HALF_EVEN);

@@ -522,10 +522,6 @@ public class Tokenizer {
     return laQName(pos, true);
   }
 
-  protected EQNameToken laQNameSkipWS() {
-    return laQName(pos + ws(pos), false);
-  }
-
   private EQNameToken laQName(int pos, boolean fullStops) {
     Token la = laNCName(pos, fullStops);
     if (la == null) {

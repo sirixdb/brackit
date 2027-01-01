@@ -272,4 +272,10 @@ public class CorrelatedTableJoinTest extends XQueryBaseTest {
                 "for $c in [3,1,2,1][] let $m := " + nested(leftBindings) + " return ($c, count($m))");
   }
 
+  @Test
+  public void theSecondArgumentOfAnAggregateIsKept() {
+    String sum = "for $a in (1,2,3) let $b := (for $c in (2,3,3) where $c eq $a return $c) return fn:sum(%s)";
+    assertQuery("none 2 6", sum.formatted("$b, 'none'"));
+    assertQuery("0 2 6", sum.formatted("$b"));
+  }
 }

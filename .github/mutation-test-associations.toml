@@ -346,7 +346,7 @@ tests = ["io.brackit.query.operator.AggregateArgumentTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.LetBindToLeftJoin"
-tests = ["io.brackit.query.operator.AggregateArgumentTest"]
+tests = ["io.brackit.query.compiler.optimizer.CorrelatedTableJoinTest", "io.brackit.query.operator.AggregateArgumentTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.TopDownPipeline"
@@ -386,7 +386,7 @@ tests = ["io.brackit.query.expr.TypeErrorsOfOperandsTest"]
 
 [[association]]
 class = "io.brackit.query.expr.Treat"
-tests = ["io.brackit.query.expr.TypeErrorsOfOperandsTest"]
+tests = ["io.brackit.query.SequenceTypeStrictnessTest", "io.brackit.query.expr.TypeErrorsOfOperandsTest"]
 
 [[association]]
 class = "io.brackit.query.expr.PathStepExpr"

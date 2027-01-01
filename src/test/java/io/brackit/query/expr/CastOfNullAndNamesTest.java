@@ -72,7 +72,8 @@ public class CastOfNullAndNamesTest {
   @ParameterizedTest
   @CsvSource(delimiter = '|', value = { "<a>null</a> = null | false", "null = <a>null</a> | false",
       "null != <a>1</a> | true", "null < <a>1</a> | true", "<a>1</a> < null | false", "<a/> <= null | false",
-      "<a>1</a> > null | true", "<a>1</a> = 1 | true", "true() = <a>true</a> | true" })
+      "<a>1</a> > null | true", "<a>1</a> = 1 | true", "true() = <a>true</a> | true", "<a>true</a> = true() | true",
+      "<a>2020-01-01</a> = xs:date('2020-01-01') | true", "<a>x</a> = <b>x</b> | true", "<a>x</a> = 'x' | true" })
   public void untypedValuesAndNull(String query, String expected) {
     assertEquals(expected, run(query), query);
   }
