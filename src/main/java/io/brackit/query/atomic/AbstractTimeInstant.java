@@ -43,6 +43,12 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
 
   public static final DTD MAX_TIMEZONE = new DTD(false, (byte) 14, (byte) 0, (byte) 0, (byte) 0);
 
+  /**
+   * The timezone of this machine when the class was loaded.
+   *
+   * @deprecated No query depends on it: the implicit timezone is {@link #UTC_TIMEZONE}.
+   */
+  @Deprecated
   public static DTD LOCAL_TIMEZONE;
 
   static {
@@ -56,13 +62,10 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     LOCAL_TIMEZONE = new DTD(offset < 0, 0, (byte) hours, (byte) minutes, micros);
   }
 
-  /** Values with a timezone are equal if they are the same in UTC; the ones without are only equal to each other. */
+  /** Equal points in time have one hash, whatever timezone they are written with. */
   @Override
   public final int hashCode() {
-    final AbstractTimeInstant utc = canonicalize();
-    int days = (utc.getYear() << 9) ^ (utc.getMonth() << 5) ^ utc.getDay();
-    int minutes = (utc.getHours() << 6) ^ utc.getMinutes();
-    return AbstractDuration.mix((days << 11) ^ minutes) ^ utc.getMicros();
+    return (int) (instant() * 0x9E3779B97F4A7C15L >>> 32);
   }
 
   protected DTD parseTimezone(String str, char[] charArray, int pos, int length) throws QueryException {
@@ -119,73 +122,28 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     return new DTD(negative, 0, hour, minute, 0);
   }
 
+  /** F&O 3.1 §9.4: the order of the points in time. A value without a timezone is one in the implicit timezone, UTC. */
   protected int cmp(AbstractTimeInstant other) {
-    boolean aHasTZ = false;
-    boolean bHasTZ = false;
-    AbstractTimeInstant a = this;
-    AbstractTimeInstant b = other;
+    // Overwhelmingly both have the same timezone or none. The same offset on both sides cannot change their order.
+    if (sameOffset(getTimezone(), other.getTimezone())) {
+      return compareFields(this, other);
+    }
+    return Long.compare(instant(), other.instant());
+  }
 
-    // EQUAL offsets (overwhelmingly: both UTC) need no normalization — subtracting the same
-    // duration from both sides cannot change their order, and the mixed-normalization hazard
-    // canonicalize() guards against requires DIFFERING offsets. Skips two DateTime+add
-    // allocations per comparison on the sort/comparator hot path.
-    final DTD thisTz = a.getTimezone();
-    final DTD otherTz = b.getTimezone();
-    if (thisTz != null && otherTz != null && sameOffset(thisTz, otherTz)) {
-      return compareFields(a, b);
+  /**
+   * The point in time in microseconds of UTC. A type without year, month or day has the same reference value for all
+   * of its instances, so that two of them compare as the specification says.
+   */
+  private long instant() {
+    final long days = julianDayNumber(getYear(), Math.max(getMonth(), 1), Math.max(getDay(), 1));
+    long minutes = (days * 24 + getHours()) * 60 + getMinutes();
+    final DTD timezone = getTimezone();
+    if (timezone != null) {
+      final int offset = timezone.getHours() * 60 + timezone.getMinutes();
+      minutes += timezone.isNegative() ? offset : -offset;
     }
-
-    // A value with ANY timezone — including UTC (Z / +00:00) — IS timezoned. The old guard treated
-    // a 00:00 offset as "no timezone", so a UTC value compared against a non-UTC value wrongly took
-    // the implicit-timezone ±14h undecidable path (e.g. "…01:00Z" eq "…03:00+02:00" -> false).
-    if (a.getTimezone() != null) {
-      a = new DateTime(a.getYear(),
-                       a.getMonth(),
-                       a.getDay(),
-                       a.getHours(),
-                       a.getMinutes(),
-                       a.getMicros(),
-                       a.getTimezone()).canonicalize();
-      aHasTZ = true;
-    }
-    if (b.getTimezone() != null) {
-      b = new DateTime(b.getYear(),
-                       b.getMonth(),
-                       b.getDay(),
-                       b.getHours(),
-                       b.getMinutes(),
-                       b.getMicros(),
-                       b.getTimezone()).canonicalize();
-      bHasTZ = true;
-    }
-
-    if (!(aHasTZ ^ bHasTZ)) {
-      return compareFields(a, b);
-    } else if (aHasTZ) {
-      AbstractTimeInstant b2 = b.add(false, MAX_TIMEZONE, UTC_TIMEZONE);
-      int res = compareFields(a, b2);
-      if (res < 0) {
-        return res;
-      }
-      AbstractTimeInstant b3 = b.add(true, MIN_TIMEZONE, UTC_TIMEZONE);
-      res = compareFields(a, b3);
-      if (res > 0) {
-        return res;
-      }
-      return 0; // undecidable
-    } else {
-      AbstractTimeInstant a2 = a.add(true, MIN_TIMEZONE, UTC_TIMEZONE);
-      int res = compareFields(a2, b);
-      if (res < 0) {
-        return res;
-      }
-      AbstractTimeInstant a3 = a.add(false, MAX_TIMEZONE, UTC_TIMEZONE);
-      res = compareFields(a3, b);
-      if (res > 0) {
-        return res;
-      }
-      return 0; // undecidable
-    }
+    return minutes * 60_000_000 + getMicros();
   }
 
   private int compareFields(TimeInstant a, TimeInstant b) {
@@ -380,13 +338,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
 
   @Override
   public final int atomicCmpInternal(Atomic atomic) {
-    AbstractTimeInstant other = (AbstractTimeInstant) atomic;
-    int res = cmp(other);
-    if (res != 0) {
-      return res;
-    }
-    // a value with a timezone and one without are never the same, even if their comparison is undecided
-    return Boolean.compare(getTimezone() != null, other.getTimezone() != null);
+    return cmp((AbstractTimeInstant) atomic);
   }
 
   protected abstract AbstractTimeInstant create(short year, byte month, byte day, byte hours, byte minutes, int micros,
@@ -444,9 +396,9 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
   }
 
   private static boolean sameOffset(final DTD a, final DTD b) {
-    return a.isNegative() == b.isNegative() && a.getDays() == b.getDays() && a.getHours() == b.getHours() && a
-                                                                                                              .getMinutes()
-        == b.getMinutes() && a.getMicros() == b.getMicros();
+    return a == b || a != null && b != null && a.isNegative() == b.isNegative() && a.getDays() == b.getDays() && a
+                                                                                                                  .getHours()
+        == b.getHours() && a.getMinutes() == b.getMinutes() && a.getMicros() == b.getMicros();
   }
 
   protected String timezoneString() {

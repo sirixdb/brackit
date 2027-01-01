@@ -63,6 +63,10 @@ public interface QueryContext {
 
   Time getTime();
 
+  /**
+   * The implicit timezone, which is always UTC. Comparisons, hashes and indexes of dates and times have no context to
+   * ask and use UTC, so an implementation must not return another one.
+   */
   DTD getImplicitTimezone();
 
   AnyURI getBaseUri();

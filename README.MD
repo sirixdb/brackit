@@ -440,6 +440,13 @@ rename json $obj.old as "new"
 - Python-style array slices: `$arr[start:end:step]`
 - Statement syntax with semicolons (syntactic sugar for let-bindings)
 
+### Implicit timezone
+
+The implicit timezone is always UTC; it depends neither on the machine nor on the query context. A date or time without a
+timezone is therefore the same value as the one written with `Z`, in every comparison, `order by`, `group by`, join,
+`distinct-values` and index, and `xs:date('2020-01-01') eq xs:date('2020-01-01Z')` is true. `fn:implicit-timezone()`
+returns `PT0S`, and `fn:current-dateTime()` is given in UTC.
+
 ## Community
 
 Join us on [Discord](https://discord.gg/AstddxGxjP) to ask questions, share ideas, or contribute!

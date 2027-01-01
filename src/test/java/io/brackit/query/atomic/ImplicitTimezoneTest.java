@@ -1,0 +1,172 @@
+/*
+ * [New BSD License]
+ * Copyright (c) 2011-2012, Brackit Project Team <info@brackit.org>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the Brackit Project Team nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package io.brackit.query.atomic;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.function.Function;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import io.brackit.query.BrackitQueryContext;
+import io.brackit.query.Query;
+
+/**
+ * F&O 3.1 §9.4: a date or time without a timezone is compared as if it had the implicit timezone. The specification
+ * leaves the value to the implementation; here it is always UTC.
+ */
+public class ImplicitTimezoneTest {
+  private static final String[] ZONES = { "", "", "Z", "+01:00", "-01:00", "+00:30", "-00:30", "+14:00", "-14:00",
+      "+05:45" };
+
+  private static final List<Function<Random, Atomic>> TYPES = List.of(r -> new DateTime(date(r) + "T" + time(r) + zone(
+                                                                                                                       r)),
+                                                                      r -> new Date(date(r) + zone(r)),
+                                                                      r -> new Time(time(r) + zone(r)),
+                                                                      r -> new GYE(pick(r, "2019", "2020", "-0001")
+                                                                          + zone(r)),
+                                                                      r -> new GYM(pick(r,
+                                                                                        "2019-12",
+                                                                                        "2020-01",
+                                                                                        "2020-02",
+                                                                                        "-0001-12") + zone(r)),
+                                                                      r -> new GMD(pick(r,
+                                                                                        "--01-01",
+                                                                                        "--02-28",
+                                                                                        "--02-29",
+                                                                                        "--03-01",
+                                                                                        "--12-31") + zone(r)),
+                                                                      r -> new GMon(pick(r, "--01", "--02", "--12")
+                                                                          + zone(r)),
+                                                                      r -> new GDay(pick(r, "---01", "---02", "---31")
+                                                                          + zone(r)));
+
+  private static String pick(Random random, String... values) {
+    return values[random.nextInt(values.length)];
+  }
+
+  private static String zone(Random random) {
+    return pick(random, ZONES);
+  }
+
+  private static String date(Random random) {
+    return pick(random, "2020-01-01", "2019-12-31", "2020-02-29", "2020-03-01", "0001-01-01", "-0001-12-31");
+  }
+
+  private static String time(Random random) {
+    return pick(random, "00:00:00", "23:00:00", "00:30:00", "01:00:00", "14:00:00", "10:00:00", "00:00:00.5");
+  }
+
+  /** The comparison of a type is one total order, with and without timezones, and equal values have one hash. */
+  @Test
+  public void comparisonIsATotalOrder() {
+    Random random = new Random(20270101);
+    for (Function<Random, Atomic> type : TYPES) {
+      int mixedEqual = 0;
+      for (int i = 0; i < 40000; i++) {
+        Atomic a = type.apply(random);
+        Atomic b = type.apply(random);
+        Atomic c = type.apply(random);
+        int ab = Integer.signum(a.atomicCmp(b));
+        assertEquals(-ab, Integer.signum(b.atomicCmp(a)), a + " " + b);
+        assertEquals(ab == 0, a.equals(b), a + " " + b);
+        assertEquals(ab == 0, a.eq(b), a + " " + b);
+        if (ab == 0) {
+          assertEquals(a.hashCode(), b.hashCode(), a + " " + b);
+          assertEquals(Integer.signum(a.atomicCmp(c)), Integer.signum(b.atomicCmp(c)), a + " " + b + " " + c);
+          mixedEqual += hasZone(a) != hasZone(b) ? 1 : 0;
+        } else if (ab == Integer.signum(b.atomicCmp(c))) {
+          assertEquals(ab, Integer.signum(a.atomicCmp(c)), a + " " + b + " " + c);
+        }
+      }
+      assertTrue(mixedEqual > 50, type.apply(random).type() + ": " + mixedEqual);
+    }
+  }
+
+  /** A value without a timezone takes the place of the same value in UTC, whatever it is compared with. */
+  @Test
+  public void withoutATimezoneIsUtc() {
+    for (int i = 0; i < TYPES.size(); i++) {
+      for (int seed = 0; seed < 3000; seed++) {
+        Atomic value = TYPES.get(i).apply(new Random(seed));
+        Atomic other = TYPES.get(i).apply(new Random(seed * 31L + 7));
+        if (!hasZone(value)) {
+          Atomic utc = (Atomic) new Query(value.type() + "('" + value.stringValue() + "Z')").execute(
+                                                                                                     new BrackitQueryContext());
+          assertEquals(0, value.atomicCmp(utc), value.toString());
+          assertEquals(utc.hashCode(), value.hashCode(), value.toString());
+          assertEquals(Integer.signum(utc.atomicCmp(other)),
+                       Integer.signum(value.atomicCmp(other)),
+                       value + " " + other);
+        }
+      }
+    }
+  }
+
+  private static boolean hasZone(Atomic value) {
+    return ((AbstractTimeInstant) value).getTimezone() != null;
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {
+      "xs:dateTime('2020-01-01T00:00:00') eq xs:dateTime('2020-01-01T00:00:00Z') | true",
+      "xs:dateTime('2020-01-01T00:00:00') eq xs:dateTime('2020-01-01T01:00:00+01:00') | true",
+      "xs:dateTime('2020-01-01T00:00:00') lt xs:dateTime('2020-01-01T00:00:00.5Z') | true",
+      "xs:date('2020-01-01') eq xs:date('2020-01-01Z') | true",
+      "xs:date('2020-01-01') lt xs:date('2020-01-01Z') | false",
+      "xs:date('2020-01-01') gt xs:date('2020-01-01+01:00') | true",
+      "xs:date('2020-01-01') lt xs:date('2020-01-01-01:00') | true",
+      "xs:time('12:00:00') eq xs:time('13:00:00+01:00') | true",
+      "xs:time('00:00:00+01:00') eq xs:time('23:00:00') | false", "xs:gYear('2020') eq xs:gYear('2020Z') | true",
+      "xs:gYear('2020') eq xs:gYear('2020+01:00') | false",
+      "xs:gYearMonth('2020-01') eq xs:gYearMonth('2020-01Z') | true", "xs:gMonth('--01') eq xs:gMonth('--01Z') | true",
+      "xs:gMonthDay('--01-28') eq xs:gMonthDay('--01-28Z') | true",
+      "xs:gMonthDay('--01-28+05:45') eq xs:gMonthDay('--12-28') | false",
+      "xs:gDay('---31') eq xs:gDay('---31Z') | true",
+      "deep-equal(xs:date('2020-01-01'), xs:date('2020-01-01Z')) | true",
+      "count(distinct-values((xs:date('2020-01-01'), xs:date('2020-01-01Z'), xs:date('2020-01-01+01:00')))) | 2",
+      "index-of((xs:time('12:00:00'), xs:time('12:00:00Z')), xs:time('11:00:00-01:00')) | 1 2",
+      "for $x in (xs:date('2020-01-02'), xs:date('2020-01-01Z'), xs:date('2020-01-02+14:00'), xs:date('2020-01-02-14:00')) order by $x return $x | 2020-01-01Z 2020-01-02+14:00 2020-01-02 2020-01-02-14:00",
+      "for $x in (xs:date('2020-01-02'), xs:date('2020-01-02Z')) let $d := $x group by $d return count($x) | 2",
+      "for $a in (xs:date('2020-01-02'), xs:date('2020-01-03Z')) for $b at $p in (xs:date('2020-01-03'), xs:date('2020-01-02Z')) where $a eq $b return $p | 2 1",
+      "implicit-timezone() | PT0S", "timezone-from-dateTime(current-dateTime()) | PT0S",
+      "adjust-dateTime-to-timezone(xs:dateTime('2020-01-01T00:00:00')) eq xs:dateTime('2020-01-01T00:00:00') | true" })
+  public void queries(String query, String expected) {
+    StringWriter out = new StringWriter();
+    new Query(query).serialize(new BrackitQueryContext(), new PrintWriter(out, true));
+    assertEquals(expected, out.toString(), query);
+  }
+}

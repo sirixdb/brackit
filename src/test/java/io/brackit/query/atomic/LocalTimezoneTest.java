@@ -81,9 +81,15 @@ public class LocalTimezoneTest {
         DateTime dateTime = (DateTime) new Query("current-dateTime()").execute(context);
         Instant after = Instant.now();
         OffsetDateTime actual = OffsetDateTime.parse(dateTime.stringValue());
-        assertCurrentInstant(actual, expectedOffset, before, after);
+        assertCurrentInstant(actual, ZoneOffset.UTC, before, after);
         Time time = (Time) new Query("current-time()").execute(context);
         assertEquals(actual.toOffsetTime(), OffsetTime.parse(time.stringValue()));
+        // the implicit timezone does not depend on the machine
+        for (String query : new String[] { "implicit-timezone() eq xs:dayTimeDuration('PT0S')",
+            "xs:date('2020-01-01') eq xs:date('2020-01-01Z')",
+            "current-dateTime() eq adjust-dateTime-to-timezone(current-dateTime(), ())" }) {
+          assertEquals(Bool.TRUE, new Query(query).execute(context), query);
+        }
       });
     }
   }
