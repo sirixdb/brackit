@@ -36,6 +36,7 @@ import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.module.Module;
 import io.brackit.query.operator.TupleImpl;
+import io.brackit.query.update.UpdateList;
 import io.brackit.query.util.Cfg;
 import io.brackit.query.util.serialize.Serializer;
 import io.brackit.query.util.serialize.StringSerializer;
@@ -83,6 +84,17 @@ public class Query {
       throw new QueryException(ErrorCode.BIT_DYN_INT_ERROR, "Module does not contain a query body.");
     }
     QueryExecution execution = new QueryExecution(ctx);
+    int pendingBefore = UpdateList.countPending(ctx);
+    try {
+      return run(ctx, body, execution, lazy);
+    } catch (Throwable e) {
+      // A query that fails changes nothing, neither now nor with the next query of the same context.
+      UpdateList.dropPending(ctx, pendingBefore);
+      throw e;
+    }
+  }
+
+  private static Sequence run(QueryContext ctx, Expr body, QueryExecution execution, boolean lazy) {
     Sequence result = execution.bind(execution.call(() -> body.evaluate(ctx, new TupleImpl())));
 
     if (!lazy || body.isUpdating()) {
@@ -95,7 +107,12 @@ public class Query {
           }
         }
       }
-      execution.run(ctx::applyUpdates);
+      try {
+        execution.run(ctx::applyUpdates);
+      } finally {
+        // applied once, also if the context serves another query
+        ctx.setUpdateList(null);
+      }
     }
 
     return result;

@@ -31,6 +31,7 @@ import io.brackit.query.update.json.op.PendingJsonUpdates;
 import io.brackit.query.update.op.OpType;
 import io.brackit.query.update.op.UpdateOp;
 import io.brackit.query.ErrorCode;
+import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
 import io.brackit.query.atomic.Una;
 import io.brackit.query.jdm.Kind;
@@ -81,6 +82,20 @@ public final class UpdateList {
 
   public void append(UpdateOp op) {
     ops.add(op);
+  }
+
+  /** The number of pending updates of a context. */
+  public static int countPending(QueryContext ctx) {
+    final UpdateList updates = ctx.getUpdateList();
+    return updates == null ? 0 : updates.ops.size();
+  }
+
+  /** Drops the pending updates of a context except for the first {@code count} ones. */
+  public static void dropPending(QueryContext ctx, int count) {
+    final UpdateList updates = ctx.getUpdateList();
+    if (updates != null && updates.ops.size() > count) {
+      updates.ops.subList(count, updates.ops.size()).clear();
+    }
   }
 
   public static boolean isTextNormalizationDeferred() {
