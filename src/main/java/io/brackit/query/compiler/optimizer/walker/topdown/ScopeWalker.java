@@ -410,36 +410,34 @@ public abstract class ScopeWalker extends Walker {
       }
     }
 
+    /** The order in which the scopes are opened: an enclosing scope comes before those in it. */
     @Override
     public int compareTo(Scope other) {
-      if (other == this) {
-        return 0;
+      int levels = depth() - other.depth();
+      Scope a = this;
+      Scope b = other;
+      for (int i = levels; i > 0; i--) {
+        a = a.parent;
       }
-      Scope cp = this;
-      while (cp != null) {
-        Scope lca = other;
-        while (lca != null) {
-          if (lca == cp) {
-            // found least common ancestor
-            // case 0: node == this is not allowed
-            // case 1: lca is this
-            if (lca == this)
-              return -1;
-            // case 2: lca is node
-            if (lca == other)
-              return 1;
-            // case 3: c and lcap have the same parent
-            // nodes must be in the same chain -> search
-            // scan from context node to n
-            if (division != other.division) {
-              return division < other.division ? -1 : 1;
-            }
-          }
-          lca = lca.parent;
-        }
-        cp = cp.parent;
+      for (int i = levels; i < 0; i++) {
+        b = b.parent;
       }
-      return -1;
+      if (a == b) {
+        return levels;
+      }
+      while (a.parent != b.parent) {
+        a = a.parent;
+        b = b.parent;
+      }
+      return Integer.compare(a.division, b.division);
+    }
+
+    private int depth() {
+      int depth = 0;
+      for (Scope s = parent; s != null; s = s.parent) {
+        depth++;
+      }
+      return depth;
     }
 
     public String numberString() {
@@ -1060,6 +1058,7 @@ public abstract class ScopeWalker extends Walker {
       Scope s = tmp[i];
       if (p.compareTo(s) != 0) {
         tmp[pos++] = s;
+        p = s;
       }
     }
     return Arrays.copyOfRange(tmp, 0, pos);

@@ -354,7 +354,7 @@ tests = ["io.brackit.query.compiler.optimizer.WindowClauseTest", "io.brackit.que
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.ScopeWalker"
-tests = ["io.brackit.query.compiler.optimizer.WindowClauseTest", "io.brackit.query.expr.ArraySliceTest", "io.brackit.query.expr.QuantifiedExprTest", "io.brackit.query.expr.TryCatchTest", "io.brackit.query.function.InlineFunctionTest", "io.brackit.query.operator.AllowingEmptyTest"]
+tests = ["io.brackit.query.compiler.optimizer.WindowClauseTest", "io.brackit.query.expr.ArraySliceTest", "io.brackit.query.expr.QuantifiedExprTest", "io.brackit.query.expr.TryCatchTest", "io.brackit.query.function.InlineFunctionTest", "io.brackit.query.operator.AllowingEmptyTest", "io.brackit.query.operator.NestedFlworTest"]
 
 [[association]]
 class = "io.brackit.query.expr.ArithmeticExpr"

@@ -1,15 +1,18 @@
 package io.brackit.query.operator;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
+import io.brackit.query.compiler.CompileChain;
 
 /**
  * XQuery 3.1 §3.12.2: a tuple for which the binding sequence of a for clause is empty is left out, the next ones not.
@@ -76,5 +79,22 @@ public class NestedFlworTest {
       "for $a in (1,2,3) let $g := $a mod 2 group by $g where $g eq 1 return [$a] | [1,3]" })
   public void countNumbersTheTuplesBeforeALaterWhere(String query, String expected) {
     assertEquals(expected, run(query), query);
+  }
+
+  /** The optimizer sorts the variables of an expression by their scope; 32 and more need a real order. */
+  @Test
+  public void expressionsWithManyVariablesAreSorted() {
+    for (String query : new String[] {
+        "for $v0 in ( ) for $v1 in ( for $v2 in $v0 let $v3 := for $v4 in ( ) let $v7 := for $v8 in $v0 "
+            + "< $v0 where $v8 = $v4 and $v4 = $v0 return $v8 for $v9 in $v4 = $v7 where $v0 = $v4 ( $v7 ) "
+            + "return ( $v2 ) let $v10 := for $v11 in ( ) let $v12 := $v11 return ( $v3 ) group by $v3 return "
+            + "( ( $v10 ) , $v0 ) ) where $v0 = $v1 return $v0 ",
+        "for $v0 in ( ) where $v0 for $v1 at $v2 in ( for $v3 in ( for $v4 in ( ) for $v5 in ( ) where "
+            + "$v5 = $v0 or $v5 = $v5 return ( for $v6 in ( ) where $v6 = $v6 for $v7 in ( ) where $v6 = $v5 "
+            + "and $v4 = $v7 where $v6 return $v5 ) ) where $v3 = $v0 and $v3 = $v0 let $v8 := ( ) where $v0 < "
+            + "$v3 and $v0 = $v8 for $v9 in ( for $v10 in ( $v8 ) where $v8 != $v3 return ( $v0 ) ) where $v8 "
+            + "eq $v9 where $v3 return $v9 ) where $v1 = $v0 where $v0 = $v2 return ( ) " }) {
+      assertDoesNotThrow(() -> new CompileChain().compile(query), query);
+    }
   }
 }

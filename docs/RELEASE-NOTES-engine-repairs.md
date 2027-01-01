@@ -139,6 +139,7 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
 - **`let $x := for … for …` or with a join inside:** if the inner loops had no result for an outer row, the row was lost or came back several times. Now each outer row appears once, with an empty `$x`.
 - **`group by` followed by a join or a second `group by`:** grouped variables had only their first value there (`fn:sum($b)` gave 5 instead of 22). Now they have all values.
 - **`where` after `count $c`:** the condition was evaluated first, so that `$c` numbered only the remaining rows. Now `$c` is the number of the row before the condition.
+- **Queries with many variables in nested loops:** some failed with `IllegalArgumentException: Comparison method violates its general contract!`. Now they are compiled.
 - **`where` after `satisfies` and in `catch`:** it raised an internal error. Now it works.
 - **`allowing empty` with filters:** it raised an internal error. Now it works.
 - **Endless recursion and too deep nesting:** they ended in a StackOverflowError. Now they raise bit:BIDY0006, which
