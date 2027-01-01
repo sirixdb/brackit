@@ -27,14 +27,11 @@
  */
 package io.brackit.query.update.json;
 
-import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryContext;
-import io.brackit.query.QueryException;
 import io.brackit.query.Tuple;
 import io.brackit.query.update.json.op.InsertIntoArrayOp;
 import io.brackit.query.jdm.Expr;
 import io.brackit.query.jdm.Item;
-import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Array;
 
@@ -73,35 +70,11 @@ public final class AppendJsonArrayValue implements Expr {
   }
 
   private void insertInto(QueryContext ctx, Tuple tuple) {
-    final Sequence target = targetExpr.evaluate(ctx, tuple);
-    Item targetItem;
-
-    if (target == null) {
-      throw new QueryException(ErrorCode.ERR_UPDATE_INSERT_TARGET_IS_EMPTY_SEQUENCE);
-    } else if (target instanceof Item) {
-      targetItem = (Item) target;
-    } else {
-      try (Iter it = target.iterate()) {
-        targetItem = it.next();
-
-        if (targetItem == null) {
-          throw new QueryException(ErrorCode.ERR_UPDATE_INSERT_TARGET_IS_EMPTY_SEQUENCE);
-        }
-        if (it.next() != null) {
-          throw new QueryException(ErrorCode.ERR_UPDATE_INSERT_TARGET_NOT_A_SINGLE_ED_NODE);
-        }
-      }
+    final Item target = JsonUpdateRules.singleTarget(targetExpr.evaluate(ctx, tuple));
+    if (!(target instanceof Array array)) {
+      throw JsonUpdateRules.wrongTarget(target);
     }
 
-    // array
-    if (!(targetItem instanceof Array)) {
-      throw new QueryException(ErrorCode.ERR_UPDATE_INSERT_TARGET_NOT_A_SINGLE_ED_NODE,
-                               "Target item is atomic value %s",
-                               targetItem);
-    }
-
-    final Sequence source = sourceExpr.evaluateToItem(ctx, tuple);
-
-    ctx.addPendingUpdate(new InsertIntoArrayOp((Array) targetItem, source, -1));
+    ctx.addPendingUpdate(new InsertIntoArrayOp(array, sourceExpr.evaluateToItem(ctx, tuple), -1));
   }
 }

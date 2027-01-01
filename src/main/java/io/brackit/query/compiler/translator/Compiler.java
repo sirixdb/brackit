@@ -330,14 +330,9 @@ public class Compiler implements Translator {
     Expr sourceExpr = expr(node.getChild(0), true);
     Expr targetExpr = expr(node.getChild(1), true);
 
-    final int position;
-    if (node.getChildCount() == 3) {
-      position = ((Int32) node.getChild(2).getValue()).intValue();
-    } else {
-      position = -1;
-    }
+    Expr positionExpr = node.getChildCount() == 3 ? expr(node.getChild(2), true) : null;
 
-    return new InsertJson(sourceExpr, targetExpr, position);
+    return new InsertJson(sourceExpr, targetExpr, positionExpr);
   }
 
   private Expr appendJsonExpr(AST node) {
@@ -367,6 +362,10 @@ public class Compiler implements Translator {
 
   private Expr renameJsonExpr(AST node) {
     AST derefNode = node.getChild(0);
+    if (derefNode.getType() != XQ.DerefExpr) {
+      throw new QueryException(ErrorCode.JSON_UPDATE_TARGET_NOT_AN_OBJECT_OR_ARRAY,
+                               "The target of rename json has to name a field of an object");
+    }
     Expr targetExpr = expr(derefNode.getChild(0), true);
     Expr oldFieldExpr = expr(derefNode.getChild(1), true);
     Expr newFieldExpr = expr(node.getChild(1), true);

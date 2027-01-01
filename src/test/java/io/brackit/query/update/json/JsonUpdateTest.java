@@ -191,4 +191,62 @@ public class JsonUpdateTest {
   public void replaceChangesWhatItsPathReads(String json, String target, String expected) {
     assertEquals(expected, updated(json, "replace json value of " + target + " with 5"));
   }
+
+  /** JSON insert, append and rename: the error for each wrong target, selector and content. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+      JNUP0008 | {"n":5}       | insert json {"a":1} into $d.n
+      JNUP0008 | {"n":5}       | insert json 1 into $d.n at position 0
+      JNUP0008 | {"n":5}       | insert json 1 into $d.x
+      JNUP0008 | [{},{}]       | insert json {"a":1} into $d[]
+      JNUP0019 | {"a":1}       | insert json 5 into $d
+      JNUP0019 | {"a":1}       | insert json ({"b":1},5) into $d
+      JNUP0006 | {"a":1}       | insert json {"x":1,"a":2} into $d
+      JNUP0006 | {"a":()}      | insert json {"a":2} into $d
+      JNUP0016 | [1]           | insert json 5 into $d at position 2
+      JNUP0016 | [1]           | insert json 5 into $d at position -1
+      JNUP0016 | [1]           | insert json 5 into $d at position 4294967296
+      JNUP0007 | [1]           | insert json 5 into $d at position "0"
+      JNUP0007 | [1]           | insert json 5 into $d at position ()
+      JNUP0008 | {"n":5}       | append json 1 into $d
+      JNUP0008 | {"n":5}       | append json 1 into $d.n
+      JNUP0008 | {"n":5}       | append json 1 into ()
+      JNUP0008 | [[],[]]       | append json 1 into $d[]
+      JNUP0008 | {"n":5}       | rename json $d.n.a as "b"
+      JNUP0008 | {"n":5}       | rename json $d.x.a as "b"
+      JNUP0008 | [{"a":1}]     | rename json $d.a as "b"
+      JNUP0008 | [{"a":1}]     | rename json $d[0] as "b"
+      JNUP0008 | {"a":1}       | rename json $d as "b"
+      JNUP0016 | {"a":1}       | rename json $d.b as "c"
+      JNUP0007 | {"a":1}       | rename json $d.(()) as "c"
+      JNUP0007 | {"a":1}       | rename json $d.a as 5
+      JNUP0007 | {"a":1}       | rename json $d.a as ()
+      JNUP0007 | {"a":1}       | rename json $d.a as ("b","c")
+      JNUP0006 | {"a":1,"b":2} | rename json $d.a as "b"
+      """)
+  public void insertAppendAndRenameRefuseAWrongTarget(String code, String json, String update) {
+    assertRefused(code, json, update);
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+      {"a":1}       | insert json {"b":2,"c":3} into $d                     | {"a":1,"b":2,"c":3}
+      [{"a":1}]     | insert json {"b":2} into $d[]                         | [{"a":1,"b":2}]
+      {"a":1}       | insert json ({"b":2},{"c":3}) into $d                 | {"a":1,"b":2,"c":3}
+      {"a":1}       | insert json (for $i in (2,3) return {concat("k",$i):$i}) into $d | {"a":1,"k2":2,"k3":3}
+      {"a":1}       | insert json () into $d                                | {"a":1}
+      [1,2]         | insert json 5 into $d at position 0                   | [5,1,2]
+      [1,2]         | insert json 5 into $d at position 2                   | [1,2,5]
+      [1,2]         | for $i in 1 return insert json 5 into $d at position $i | [1,5,2]
+      [1,2]         | insert json 5 into $d                                 | [1,2,5]
+      [1,2]         | append json 5 into $d                                 | [1,2,5]
+      [[1]]         | append json 5 into $d[]                               | [[1,5]]
+      {"a":1,"b":2} | rename json $d.a as "c"                               | {"c":1,"b":2}
+      {"a":1}       | rename json $d.a as "a"                               | {"a":1}
+      {"a":1}       | rename json $d.(concat("","a")) as concat("b","c")    | {"bc":1}
+      {"a":1}       | rename json $d.a as 1.5                               | {"1.5":1}
+      """)
+  public void insertAppendAndRenameChangeTheirTarget(String json, String update, String expected) {
+    assertEquals(expected, updated(json, update));
+  }
 }

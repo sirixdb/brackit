@@ -746,6 +746,13 @@ public class ErrorCode {
   public static final QNm BIT_DYN_INT_ERROR = new QNm(BIT_NSURI, BIT_PREFIX, "BIDY0300");
 
   /**
+   * jerr:JNUP0006 - an update would give an object two fields of the same name
+   */
+  public static final QNm JSON_UPDATE_DUPLICATE_KEY = new QNm(Namespaces.JERR_NSURI,
+                                                              Namespaces.JERR_PREFIX,
+                                                              "JNUP0006");
+
+  /**
    * jerr:JNUP0007 - the selector of an update is no key of an object and no position in an array
    */
   public static final QNm JSON_UPDATE_SELECTOR_NOT_A_KEY_OR_POSITION = new QNm(Namespaces.JERR_NSURI,
@@ -765,4 +772,11 @@ public class ErrorCode {
   public static final QNm JSON_UPDATE_SELECTOR_NOT_RESOLVED = new QNm(Namespaces.JERR_NSURI,
                                                                       Namespaces.JERR_PREFIX,
                                                                       "JNUP0016");
+
+  /**
+   * jerr:JNUP0019 - the content of an insertion into an object is not an object
+   */
+  public static final QNm JSON_UPDATE_CONTENT_NOT_AN_OBJECT = new QNm(Namespaces.JERR_NSURI,
+                                                                      Namespaces.JERR_PREFIX,
+                                                                      "JNUP0019");
 }

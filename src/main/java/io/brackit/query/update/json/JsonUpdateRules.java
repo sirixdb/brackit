@@ -56,17 +56,25 @@ final class JsonUpdateRules {
    * or a string would update an entry that the same path does not read.
    */
   static int position(Array array, Expr selector, QueryContext ctx, Tuple tuple) {
+    return position(array, selector, ctx, tuple, array.length());
+  }
+
+  /** The position in the array before which to insert; the one after the last entry is allowed. */
+  static int insertPosition(Array array, Expr selector, QueryContext ctx, Tuple tuple) {
+    return position(array, selector, ctx, tuple, new Int32(Math.addExact(array.len(), 1)));
+  }
+
+  private static int position(Array array, Expr selector, QueryContext ctx, Tuple tuple, IntNumeric end) {
     final Item item = selector.evaluateToItem(ctx, tuple);
     if (!(item instanceof IntNumeric position)) {
       throw new QueryException(ErrorCode.JSON_UPDATE_SELECTOR_NOT_A_KEY_OR_POSITION,
                                "The selector of an array is not a single position: %s",
                                item);
     }
-    final IntNumeric length = array.length();
-    if (position.cmp(Int32.ZERO) < 0 || position.cmp(length) >= 0) {
+    if (position.cmp(Int32.ZERO) < 0 || position.cmp(end) >= 0) {
       throw new QueryException(ErrorCode.JSON_UPDATE_SELECTOR_NOT_RESOLVED,
                                "The array of length %s has no position %s",
-                               length,
+                               array.length(),
                                position);
     }
     return position.intValue();
@@ -76,7 +84,7 @@ final class JsonUpdateRules {
    * The key that a selector names. A lookup reads an integer as the position of a field and any other atomic item
    * as its string, so an integer names no key.
    */
-  private static QNm key(Expr selector, QueryContext ctx, Tuple tuple) {
+  static QNm key(Expr selector, QueryContext ctx, Tuple tuple) {
     final Item item = selector.evaluateToItem(ctx, tuple);
     if (item instanceof QNm key) {
       return key;
@@ -96,6 +104,13 @@ final class JsonUpdateRules {
       throw new QueryException(ErrorCode.JSON_UPDATE_SELECTOR_NOT_RESOLVED, "The object has no key '%s'", key);
     }
     return key;
+  }
+
+  /** A key that an object is about to get must not exist yet. */
+  static void requireNewKey(Object object, QNm key) {
+    if (hasKey(object, key)) {
+      throw new QueryException(ErrorCode.JSON_UPDATE_DUPLICATE_KEY, "The object already has a key '%s'", key);
+    }
   }
 
   private static boolean hasKey(Object object, QNm key) {
