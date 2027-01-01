@@ -953,7 +953,9 @@ public class Compiler implements Translator {
     Expr nameExpr = expr(node.getChild(0), true);
     Expr[] contentExpr = node.getChildCount() > 1 ? contentSequence(node.getChild(1)) : new Expr[0];
     StaticContext sctx = node.getStaticContext();
-    return new AttributeExpr(sctx, nameExpr, contentExpr, appendOnly(node));
+    // an attribute of a document is an error that the document constructor reports
+    boolean inDocument = node.getParent() != null && node.getParent().getType() == XQ.CompDocumentConstructor;
+    return new AttributeExpr(sctx, nameExpr, contentExpr, !inDocument && appendOnly(node));
   }
 
   protected Expr commentExpr(AST node) throws QueryException {

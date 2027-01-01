@@ -27,6 +27,9 @@
  */
 package io.brackit.query.node.d2linked;
 
+import io.brackit.query.ErrorCode;
+import io.brackit.query.QueryException;
+
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.node.stream.EmptyStream;
@@ -203,7 +206,9 @@ public final class ElementD2Node extends ParentD2Node implements Scope {
       D2Node prev = null;
       for (D2Node attribute = firstAttribute; attribute != null; attribute = attribute.sibling) {
         if (attribute.getName().equals(name)) {
-          throw new DocumentException("Attribute '%s' already exists.", name);
+          throw new QueryException(ErrorCode.ERR_DUPLICATE_CONSTRUCTED_ATTRIBUTE,
+                                   "Attribute '%s' already exists.",
+                                   name);
         }
         prev = attribute;
       }

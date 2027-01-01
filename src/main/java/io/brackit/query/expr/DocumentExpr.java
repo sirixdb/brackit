@@ -47,8 +47,8 @@ public class DocumentExpr extends ConstructedNodeBuilder implements Expr {
     }
 
     @Override
-    public Node<?> addNode(Node<?> document, Node<?> node) {
-      return document.append(node);
+    public void addNode(Node<?> document, Node<?> node) {
+      document.append(node);
     }
   };
 

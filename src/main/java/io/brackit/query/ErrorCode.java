@@ -156,11 +156,16 @@ public class ErrorCode {
                                                                                            "XQST0016");
 
   /**
-   * err:XQST0040
+   * err:XQST0022
    */
   public static final QNm ERR_ENCLOSED_EXPR_IN_NS_ATTRIBUTE = new QNm(Namespaces.ERR_NSURI,
                                                                       Namespaces.ERR_PREFIX,
-                                                                      "XQST0040");
+                                                                      "XQST0022");
+
+  /**
+   * err:XQST0040 - a direct element constructor with two attributes of one name
+   */
+  public static final QNm ERR_DUPLICATE_ATTRIBUTE = new QNm(Namespaces.ERR_NSURI, Namespaces.ERR_PREFIX, "XQST0040");
 
   /**
    * err:XQST0032
@@ -612,6 +617,20 @@ public class ErrorCode {
   public static final QNm ERR_UPDATE_DUPLICATE_REPLACE_VALUE_TARGET = new QNm(Namespaces.ERR_NSURI,
                                                                               Namespaces.ERR_PREFIX,
                                                                               "XUDY0017");
+
+  /**
+   * err:XUTY0004 - an attribute after a node that is no attribute, in the nodes to insert
+   */
+  public static final QNm ERR_UPDATE_ATTRIBUTE_FOLLOWING_NON_ATTRIBUTE = new QNm(Namespaces.ERR_NSURI,
+                                                                                 Namespaces.ERR_PREFIX,
+                                                                                 "XUTY0004");
+
+  /**
+   * err:XQDY0025 - a constructed element with two attributes of one name
+   */
+  public static final QNm ERR_DUPLICATE_CONSTRUCTED_ATTRIBUTE = new QNm(Namespaces.ERR_NSURI,
+                                                                        Namespaces.ERR_PREFIX,
+                                                                        "XQDY0025");
 
   /**
    * err:XUDY0021 - the updates would give an invalid document, as an element with two attributes of one name

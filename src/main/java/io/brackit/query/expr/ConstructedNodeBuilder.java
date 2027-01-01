@@ -58,31 +58,40 @@ public abstract class ConstructedNodeBuilder {
   protected interface ContentSink<T> {
     void addAttribute(T parent, Node<?> attribute) throws QueryException;
 
-    Node<?> addNode(T parent, Node<?> node) throws QueryException;
+    void addNode(T parent, Node<?> node) throws QueryException;
   }
 
   protected static final ContentSink<Node<?>> ELEMENT = new ContentSink<>() {
     @Override
     public void addAttribute(Node<?> element, Node<?> attribute) {
+      if (element.hasChildren()) {
+        throw new QueryException(ErrorCode.ERR_TYPE_CONTENT_SEQUENCE_ATTRIBUTE_FOLLOWING_NON_ATTRIBUTE,
+                                 "The attribute %s follows other content of the element",
+                                 attribute.getName());
+      }
       element.setAttribute(attribute);
     }
 
     @Override
-    public Node<?> addNode(Node<?> element, Node<?> node) {
-      return element.append(node);
+    public void addNode(Node<?> element, Node<?> node) {
+      element.append(node);
     }
   };
 
   protected static final ContentSink<List<Node<?>>> LIST = new ContentSink<>() {
     @Override
     public void addAttribute(List<Node<?>> nodes, Node<?> attribute) {
+      if (!nodes.isEmpty() && nodes.getLast().getKind() != Kind.ATTRIBUTE) {
+        throw new QueryException(ErrorCode.ERR_UPDATE_ATTRIBUTE_FOLLOWING_NON_ATTRIBUTE,
+                                 "The attribute %s follows a node that is no attribute",
+                                 attribute.getName());
+      }
       nodes.add(attribute);
     }
 
     @Override
-    public Node<?> addNode(List<Node<?>> nodes, Node<?> node) {
+    public void addNode(List<Node<?>> nodes, Node<?> node) {
       nodes.add(node);
-      return node;
     }
   };
 
@@ -99,7 +108,7 @@ public abstract class ConstructedNodeBuilder {
       return;
     }
     if (source instanceof Node<?> node) {
-      addNodeContent(sink, parent, node, null);
+      addNodeContent(sink, parent, node);
     } else if (source instanceof Item item) {
       final String value = ((Atomic) item).stringValue();
       if (!value.isEmpty()) {
@@ -111,12 +120,11 @@ public abstract class ConstructedNodeBuilder {
   }
 
   private <T> void addItems(QueryContext ctx, ContentSink<T> sink, T parent, Sequence source) {
-    Node<?> prevSibling = null;
     try (Iter s = source.iterate()) {
       Item next = s.next();
       while (next != null) {
         if (next instanceof Node<?> node) {
-          prevSibling = addNodeContent(sink, parent, node, prevSibling);
+          addNodeContent(sink, parent, node);
           next = s.next();
         } else {
           final String value = ((Atomic) next).stringValue();
@@ -126,40 +134,30 @@ public abstract class ConstructedNodeBuilder {
             text.append(' ').append(((Atomic) next).stringValue());
           }
           if (text != null || !value.isEmpty()) {
-            prevSibling = addText(ctx, sink, parent, text == null ? value : text.toString());
+            addText(ctx, sink, parent, text == null ? value : text.toString());
           }
         }
       }
     }
   }
 
-  private static <T> Node<?> addText(QueryContext ctx, ContentSink<T> sink, T parent, String value) {
-    return sink.addNode(parent, ctx.getNodeFactory().text(new Str(value)));
+  private static <T> void addText(QueryContext ctx, ContentSink<T> sink, T parent, String value) {
+    sink.addNode(parent, ctx.getNodeFactory().text(new Str(value)));
   }
 
-  private static <T> Node<?> addNodeContent(ContentSink<T> sink, T parent, Node<?> contentNode, Node<?> prevSibling) {
-    final Kind kind = contentNode.getKind();
+  private static <T> void addNodeContent(ContentSink<T> sink, T parent, Node<?> node) {
+    final Kind kind = node.getKind();
     if (kind == Kind.ATTRIBUTE) {
-      if (prevSibling != null) {
-        throw new QueryException(ErrorCode.ERR_TYPE_CONTENT_SEQUENCE_ATTRIBUTE_FOLLOWING_NON_ATTRIBUTE);
-      }
-      sink.addAttribute(parent, contentNode);
-      return null;
-    }
-    if (kind == Kind.DOCUMENT) {
-      Node<?> last = prevSibling;
-      try (Stream<? extends Node<?>> children = contentNode.getChildren()) {
-        Node<?> child;
-        while ((child = children.next()) != null) {
-          last = sink.addNode(parent, child);
+      sink.addAttribute(parent, node);
+    } else if (kind == Kind.DOCUMENT) {
+      try (Stream<? extends Node<?>> children = node.getChildren()) {
+        for (Node<?> child; (child = children.next()) != null;) {
+          sink.addNode(parent, child);
         }
       }
-      return last;
+    } else if (kind != Kind.TEXT || !node.getValue().stringValue().isEmpty()) {
+      sink.addNode(parent, node);
     }
-    if (kind == Kind.TEXT && contentNode.getValue().stringValue().isEmpty()) {
-      return prevSibling;
-    }
-    return sink.addNode(parent, contentNode);
   }
 
   /**

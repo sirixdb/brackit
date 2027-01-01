@@ -1230,15 +1230,18 @@ public class ExprAnalyzer extends AbstractAnalyzer {
     }
 
     // finally process non-direct-namespace-attribute content
-    AST p = null;
+    final Set<QNm> attributeNames = new HashSet<>();
     for (int i = 0; i < cseq.getChildCount(); i++) {
       AST c = cseq.getChild(i);
       if (c.getType() == XQ.DirAttributeConstructor) {
         dirAttribute(c);
+        final QNm attributeName = (QNm) c.getChild(0).getValue();
+        if (!attributeNames.add(attributeName)) {
+          throw new QueryException(ErrorCode.ERR_DUPLICATE_ATTRIBUTE, "Duplicate attribute '%s'", attributeName);
+        }
       } else {
         dirElementContent(c);
       }
-      p = c;
     }
 
     // restore static context
