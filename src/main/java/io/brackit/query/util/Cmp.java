@@ -199,7 +199,7 @@ public enum Cmp {
     if (lType.instanceOf(Type.UNA)) {
       if (rType.isNumeric()) {
         lAtomic = Dbl.parse(((Una) lAtomic).str);
-      } else if (rType.instanceOf(Type.UNA) || rType.instanceOf(Type.STR)) {
+      } else if (rType.instanceOf(Type.UNA) || rType.instanceOf(Type.STR) || rType == Type.NULL) {
         // Optimized: Avoid explicit cast
         /*
          * rAtomic = Cast.cast(ctx, rAtomic, Type.STR, false); lAtomic =
@@ -211,7 +211,7 @@ public enum Cmp {
     } else if (rType.instanceOf(Type.UNA)) {
       if (lType.isNumeric()) {
         rAtomic = Dbl.parse(((Una) rAtomic).str);
-      } else if (lType.instanceOf(Type.STR)) {
+      } else if (lType.instanceOf(Type.STR) || lType == Type.NULL) {
         // Optimized: Avoid explicit cast
         /*
          * lAtomic = Cast.cast(ctx, lAtomic, Type.STR, false); rAtomic =

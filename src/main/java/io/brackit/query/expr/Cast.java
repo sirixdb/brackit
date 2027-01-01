@@ -285,6 +285,9 @@ public class Cast implements Expr {
         return atomic;
       } else if (source.instanceOf(Type.NOT)) {
         return new QNm(atomic.stringValue());
+      } else if (sctx == null || source != Type.STR && source != Type.UNA) {
+        // a prefix has no meaning without the namespaces of the expression
+        throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE, "Illegal cast from %s to %s", source, target);
       } else {
         // The 2-arg constructor SPLITS "prefix:local" (the 1-arg one stores the whole string as
         // the local name and normalizes the prefix to "", so EVERY string cast — prefixed or not —
@@ -315,6 +318,11 @@ public class Cast implements Expr {
           }
         }
       }
+    } else if (target == Type.NULL) {
+      if (source == target) {
+        return atomic;
+      }
+      throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE, "Illegal cast from %s to %s", source, target);
     } else if (target == Type.NOT || target == Type.ANA) {
       throw new QueryException(ErrorCode.ERR_ILLEGAL_CAST_TARGET_TYPE, "Cast to %s is not allowed", target);
     } else {
