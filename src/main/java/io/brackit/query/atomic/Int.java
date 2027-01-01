@@ -259,6 +259,6 @@ public class Int extends AbstractNumeric implements IntNumeric {
 
   @Override
   public Numeric roundHalfToEven(int precision) throws QueryException {
-    return this;
+    return roundHalfToEven(this, precision);
   }
 }

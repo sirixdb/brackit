@@ -276,22 +276,6 @@ public class Flt extends AbstractNumeric implements FltNumeric {
     if (Float.isInfinite(v) || v == 0 || Float.isNaN(v)) {
       return this;
     }
-
-    double factor = Math.pow(10, precision);
-    double scaled = v * factor;
-
-    if (Float.isInfinite((float) scaled)) {
-      BigDecimal bd = new BigDecimal(v);
-      bd = bd.scaleByPowerOfTen(precision);
-      // Previously we used BigDecimal setScale(int, int) version. However, since that
-      // is deprecated
-      // the recommended approach is to use BigDecimal.setScale(int, RoundingMode)
-      bd = bd.setScale(0, RoundingMode.HALF_EVEN);
-      bd = bd.scaleByPowerOfTen(-precision);
-      return new Flt(bd.floatValue());
-    }
-
-    scaled = Math.rint(scaled);
-    return new Flt((float) (scaled / factor));
+    return new Flt((float) roundHalfToEven(v, precision));
   }
 }

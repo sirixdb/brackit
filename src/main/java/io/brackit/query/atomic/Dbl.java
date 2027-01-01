@@ -260,19 +260,6 @@ public class Dbl extends AbstractNumeric implements DblNumeric {
     if (Double.isInfinite(v) || v == 0 || Double.isNaN(v)) {
       return this;
     }
-
-    double factor = Math.pow(10, precision);
-    double scaled = v * factor;
-
-    if (Double.isInfinite(scaled)) {
-      BigDecimal bd = new BigDecimal(v);
-      bd = bd.scaleByPowerOfTen(precision);
-      bd = bd.setScale(0, RoundingMode.HALF_EVEN);
-      bd = bd.scaleByPowerOfTen(-precision);
-      return new Dbl(bd.doubleValue());
-    }
-
-    scaled = Math.rint(scaled);
-    return new Dbl(scaled / factor);
+    return new Dbl(roundHalfToEven(v, precision));
   }
 }

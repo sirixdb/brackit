@@ -373,6 +373,6 @@ public class Int32 extends AbstractNumeric implements LonNumeric {
 
   @Override
   public Numeric roundHalfToEven(int precision) throws QueryException {
-    return this;
+    return roundHalfToEven(this, precision);
   }
 }

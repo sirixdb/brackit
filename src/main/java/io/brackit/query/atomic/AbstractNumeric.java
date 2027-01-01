@@ -451,4 +451,42 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
     long bits = Double.doubleToLongBits(doubleValue() + 0.0);
     return (int) (bits ^ bits >>> 32);
   }
+
+  /**
+   * Rounds to a number of digits after the decimal point, or before it if negative; of two values that are equally
+   * near, the one with an even last digit is taken (F&O 3.1 §4.4.5).
+   */
+  static BigDecimal roundHalfToEven(BigDecimal value, int precision) {
+    if (precision >= value.scale()) {
+      return value;
+    }
+    if (precision < (long) value.scale() - value.precision()) {
+      // the value is less than half of the unit to which it is rounded
+      return BigDecimal.ZERO;
+    }
+    return value.setScale(precision, RoundingMode.HALF_EVEN);
+  }
+
+  static Numeric roundHalfToEven(IntNumeric value, int precision) throws QueryException {
+    if (precision >= 0) {
+      return value;
+    }
+    final BigDecimal rounded = roundHalfToEven(value.decimalValue(), precision);
+    return rounded.precision() - (long) rounded.scale() < 19 ? new Int64(rounded.longValue()) : new Int(rounded);
+  }
+
+  /** @param value neither zero nor infinite nor NaN */
+  static double roundHalfToEven(double value, int precision) {
+    if (precision >= 0 && precision <= 22) {
+      // the powers of ten up to 10^22 are exact
+      final double factor = Math.pow(10, precision);
+      final double scaled = value * factor;
+      final double rounded = Math.rint(scaled);
+      // unless the product is so near to the middle of two integers that its own rounding can matter
+      if (Math.abs(scaled) < 0x1p40 && Math.abs(Math.abs(scaled - rounded) - 0.5) > 0x1p-13) {
+        return rounded / factor;
+      }
+    }
+    return Math.copySign(roundHalfToEven(new BigDecimal(value), precision).doubleValue(), value);
+  }
 }

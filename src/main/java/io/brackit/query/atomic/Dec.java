@@ -266,8 +266,6 @@ public class Dec extends AbstractNumeric implements DecNumeric {
 
   @Override
   public Numeric roundHalfToEven(int precision) throws QueryException {
-    BigDecimal bd = v.scaleByPowerOfTen(precision);
-    bd = bd.setScale(0, RoundingMode.HALF_EVEN);
-    return new Dec(bd.scaleByPowerOfTen(-precision));
+    return new Dec(roundHalfToEven(v, precision));
   }
 }
