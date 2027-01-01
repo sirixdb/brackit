@@ -897,9 +897,11 @@ public class ExprAnalyzer extends AbstractAnalyzer {
     }
     if (expr.getType() == XQ.ArrayIndexSlice) {
       expr(expr.getChild(0));
-      exprSingle(expr.getChild(1));
-      if (expr.getChildCount() == 3) {
-        exprSingle(expr.getChild(2));
+      for (int i = 1; i < expr.getChildCount(); i++) {
+        // a bound that is left out has no expression
+        if (expr.getChild(i).getType() != XQ.EmptySequenceType) {
+          exprSingle(expr.getChild(i));
+        }
       }
       return true;
     }
