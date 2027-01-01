@@ -28,15 +28,13 @@
 package io.brackit.query.update.json.op;
 
 import io.brackit.query.atomic.QNm;
-import io.brackit.query.jdm.StructuredItem;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.update.op.OpType;
-import io.brackit.query.update.op.UpdateOp;
 
 /**
  * @author Johannes Lichtenberger
  */
-public class DeleteRecordFieldOp implements UpdateOp {
+public class DeleteRecordFieldOp implements ObjectUpdateOp {
   private final Object target;
 
   private final QNm field;
@@ -52,8 +50,12 @@ public class DeleteRecordFieldOp implements UpdateOp {
   }
 
   @Override
-  public StructuredItem getTarget() {
+  public Object getTarget() {
     return target;
+  }
+
+  QNm getField() {
+    return field;
   }
 
   @Override

@@ -129,7 +129,7 @@ public final class UpdateList {
       }
     }
 
-    PendingJsonUpdates.checkConflicts(ops);
+    final List<UpdateOp> ordered = PendingJsonUpdates.inOrder(ops);
 
     // Collect all target identities marked for deletion
     final Set<Object> deletedTargetIdentities = new HashSet<>();
@@ -142,7 +142,7 @@ public final class UpdateList {
     final Map<Node<?>, Node<?>> textBoundaries = new HashMap<>();
 
     // Apply all updates, skipping property updates to deleted targets
-    for (final UpdateOp op : PendingJsonUpdates.resolvePositions(ops)) {
+    for (final UpdateOp op : ordered) {
       // Skip property updates to nodes that will be deleted (same target identity)
       if (propertyUpdateOps.contains(op.getType()) && deletedTargetIdentities.contains(op.getTargetIdentity())) {
         if (log.isDebugEnabled()) {

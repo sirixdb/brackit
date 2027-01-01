@@ -109,9 +109,6 @@ public final class InsertJson implements Expr {
                                "Only the fields of an object can be inserted into an object: %s",
                                item);
     }
-    for (int i = 0, length = source.len(); i < length; i++) {
-      JsonUpdateRules.requireNewKey(target, source.name(i));
-    }
     ctx.addPendingUpdate(new InsertIntoRecordOp(target, source));
   }
 }

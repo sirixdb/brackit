@@ -106,13 +106,6 @@ final class JsonUpdateRules {
     return key;
   }
 
-  /** A key that an object is about to get must not exist yet. */
-  static void requireNewKey(Object object, QNm key) {
-    if (hasKey(object, key)) {
-      throw new QueryException(ErrorCode.JSON_UPDATE_DUPLICATE_KEY, "The object already has a key '%s'", key);
-    }
-  }
-
   private static boolean hasKey(Object object, QNm key) {
     if (object.get(key) != null) {
       return true;

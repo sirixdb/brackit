@@ -30,12 +30,11 @@ package io.brackit.query.update.json.op;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.update.op.OpType;
-import io.brackit.query.update.op.UpdateOp;
 
 /**
  * @author Johannes Lichtenberger
  */
-public class RenameRecordFieldOp implements UpdateOp {
+public class RenameRecordFieldOp implements ObjectUpdateOp {
   private final Object target;
 
   private final QNm name;
@@ -61,6 +60,10 @@ public class RenameRecordFieldOp implements UpdateOp {
   @Override
   public java.lang.Object getTargetIdentity() {
     return new TargetFieldIdentity(target, name);
+  }
+
+  QNm getFieldName() {
+    return name;
   }
 
   QNm getNewFieldName() {

@@ -68,10 +68,6 @@ public final class RenameJsonField extends ConstructedNodeBuilder implements Exp
 
     final QNm oldFieldName = JsonUpdateRules.existingKey(object, oldFieldNameExpr, ctx, tuple);
     final QNm newFieldName = JsonUpdateRules.key(newFieldNameExpr, ctx, tuple);
-    if (!newFieldName.equals(oldFieldName)) {
-      JsonUpdateRules.requireNewKey(object, newFieldName);
-    }
-
     ctx.addPendingUpdate(new RenameRecordFieldOp(object, oldFieldName, newFieldName));
 
     return null;

@@ -29,15 +29,13 @@ package io.brackit.query.update.json.op;
 
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.Sequence;
-import io.brackit.query.jdm.json.JsonItem;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.update.op.OpType;
-import io.brackit.query.update.op.UpdateOp;
 
 /**
  * @author Johannes Lichtenberger
  */
-public class ReplaceRecordValueOp implements UpdateOp {
+public class ReplaceRecordValueOp implements ObjectUpdateOp {
   private final Object target;
 
   private final QNm field;
@@ -56,7 +54,7 @@ public class ReplaceRecordValueOp implements UpdateOp {
   }
 
   @Override
-  public JsonItem getTarget() {
+  public Object getTarget() {
     return target;
   }
 

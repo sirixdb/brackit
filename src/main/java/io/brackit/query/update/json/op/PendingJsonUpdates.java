@@ -52,16 +52,19 @@ public final class PendingJsonUpdates {
   }
 
   /**
-   * Two updates may not replace the value of the same target (JNUP0009), rename the same field (JNUP0010), nor give one
-   * object two fields of the same
-   * name (JNUP0005 for two insertions, otherwise JNUP0006).
+   * Checks the JSON updates and brings them into an order in which they can be applied one after the other, although
+   * each one names the fields and positions as they were before the first update.
    *
-   * @throws QueryException before any of the updates has been applied
+   * @param ops all updates, in the order of their kinds
+   * @return the updates in the order of their application
+   * @throws QueryException before any of the updates has been applied: JNUP0009 for two replacements of the same
+   *                        value, JNUP0010 for two renamings of the same field, JNUP0005 and JNUP0006 for two fields
+   *                        of the same name in one object
    */
-  public static void checkConflicts(List<UpdateOp> ops) {
+  public static List<UpdateOp> inOrder(List<UpdateOp> ops) {
     checkSelectors(ops, OpType.REPLACE_VALUE, ErrorCode.JSON_UPDATE_DUPLICATE_REPLACE);
     checkSelectors(ops, OpType.RENAME, ErrorCode.JSON_UPDATE_DUPLICATE_RENAME);
-    checkNewKeys(ops);
+    return resolvePositions(resolveKeys(ops));
   }
 
   private static void checkSelectors(List<UpdateOp> ops, OpType type, QNm code) {
@@ -76,27 +79,31 @@ public final class PendingJsonUpdates {
     }
   }
 
-  private static void checkNewKeys(List<UpdateOp> ops) {
-    // All insertions come before the renamings.
-    Set<TargetFieldIdentity> newKeys = null;
+  /** Moves the updates of each object to the place of the last of them. */
+  private static List<UpdateOp> resolveKeys(List<UpdateOp> ops) {
+    Map<Object, PendingObjectUpdates> byObject = null;
     for (final UpdateOp op : ops) {
-      if (op instanceof InsertIntoRecordOp insert) {
-        newKeys = newKeys == null ? new HashSet<>() : newKeys;
-        final Object source = insert.getSource();
-        for (int i = 0, length = source.len(); i < length; i++) {
-          addNewKey(newKeys, insert.getTarget(), source.name(i), ErrorCode.JSON_UPDATE_DUPLICATE_INSERT);
-        }
-      } else if (op instanceof RenameRecordFieldOp rename) {
-        newKeys = newKeys == null ? new HashSet<>() : newKeys;
-        addNewKey(newKeys, rename.getTarget(), rename.getNewFieldName(), ErrorCode.JSON_UPDATE_DUPLICATE_KEY);
+      if (op instanceof ObjectUpdateOp update) {
+        byObject = byObject == null ? new HashMap<>() : byObject;
+        byObject.computeIfAbsent(update.getTarget(), PendingObjectUpdates::new).add(update);
       }
     }
-  }
-
-  private static void addNewKey(Set<TargetFieldIdentity> newKeys, Object target, QNm key, QNm code) {
-    if (!newKeys.add(new TargetFieldIdentity(target, key))) {
-      throw new QueryException(code, "More than one update gives the object a key '%s'", key);
+    if (byObject == null) {
+      return ops;
     }
+
+    final List<UpdateOp> result = new ArrayList<>(ops.size());
+    for (final UpdateOp op : ops) {
+      if (op instanceof ObjectUpdateOp update) {
+        final PendingObjectUpdates updates = byObject.get(update.getTarget());
+        if (updates.last() == op) {
+          updates.addInOrder(result);
+        }
+      } else {
+        result.add(op);
+      }
+    }
+    return result;
   }
 
   /**
@@ -107,7 +114,7 @@ public final class PendingJsonUpdates {
    * @param ops the updates in the order of their application
    * @return the updates in an order that can be applied one after the other
    */
-  public static List<UpdateOp> resolvePositions(List<UpdateOp> ops) {
+  private static List<UpdateOp> resolvePositions(List<UpdateOp> ops) {
     Map<Array, List<ArrayPositionOp>> byArray = null;
     for (final UpdateOp op : ops) {
       if (op instanceof ArrayPositionOp positioned && positioned.getPosition() >= 0) {

@@ -5,12 +5,11 @@ import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.update.op.OpType;
-import io.brackit.query.update.op.UpdateOp;
 
 /**
  * @author Johannes Lichtenberger
  */
-public final class InsertIntoRecordOp implements UpdateOp {
+public final class InsertIntoRecordOp implements ObjectUpdateOp {
 
   private final Object target;
 

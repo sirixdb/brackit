@@ -6,6 +6,12 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.StringJoiner;
+import java.util.TreeMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -30,7 +36,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The updating expressions of the JSONiq Extension to XQuery: what each one changes, and that an error leaves the
@@ -279,10 +287,136 @@ public class JsonUpdateTest {
     assertEquals(expected, updated(json, updates));
   }
 
-  /** JNUP0006 for an insertion and a renaming that give an object the same new key. */
+  /**
+   * JSONiq, application of updates: every update names the fields of the object as it was before the first one, the
+   * order of the updates does not matter, and two fields of the same name are an error only after all of them have
+   * been applied. A key that one update takes away is therefore free for another one.
+   */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', quoteCharacter = '`',
+      textBlock = """
+          {"a":1,"b":2}       | delete json $d.a; insert json {"a":3} into $d                         | {"b":2,"a":3}
+          {"a":1,"b":2}       | delete json $d.a; delete json $d.a; insert json {"a":3} into $d       | {"b":2,"a":3}
+          {"a":1,"b":2}       | delete json $d.a; insert json {"c":4,"a":3} into $d                   | {"b":2,"c":4,"a":3}
+          {"a":1,"b":2}       | delete json $d.a; replace json value of $d.a with 9; insert json {"a":3} into $d | {"b":2,"a":3}
+          {"a":1,"b":2}       | rename json $d.a as "c"; insert json {"a":3} into $d                  | {"c":1,"b":2,"a":3}
+          {"a":1,"b":2}       | rename json $d.a as "b"; delete json $d.b                             | {"b":1}
+          {"a":1,"b":2}       | rename json $d.a as "b"; replace json value of $d.b with 9; delete json $d.b | {"b":1}
+          {"a":1,"b":2}       | rename json $d.a as "b"; rename json $d.b as "c"                      | {"b":1,"c":2}
+          {"a":1,"b":2}       | rename json $d.a as "b"; rename json $d.b as "a"                      | {"b":1,"a":2}
+          {"a":1,"b":2}       | rename json $d.a as "b"; rename json $d.b as "a"; replace json value of $d.a with 9 | {"b":9,"a":2}
+          {"a":1,"b":2,"c":3} | rename json $d.a as "b"; rename json $d.b as "c"; rename json $d.c as "d" | {"b":1,"c":2,"d":3}
+          {"a":1,"b":2,"c":3} | rename json $d.a as "b"; rename json $d.b as "c"; rename json $d.c as "a" | {"b":1,"c":2,"a":3}
+          {"a":1,"b":2,"a'":3,"c":4} | rename json $d.a as "b"; rename json $d.b as "a"; rename json $d.c as "a''" | {"b":1,"a":2,"a'":3,"a''":4}
+          {"a":1,"b":2}       | rename json $d.a as "b"; delete json $d.a                             | {"b":2}
+          {"a":1,"b":2}       | rename json $d.a as "b"; delete json $d.a; insert json {"a":3} into $d | {"b":2,"a":3}
+          {"a":1,"b":2}       | rename json $d.a as "a"; insert json {"c":3} into $d                  | {"a":1,"b":2,"c":3}
+          {"a":{"x":1}}       | delete json $d.a; insert json {"y":2} into $d.a; insert json {"a":3} into $d | {"a":3}
+          [{"a":1},{"a":2}]   | delete json $d[].a; for $o in $d[] return insert json {"a":3} into $o; append json 5 into $d | [{"a":3},{"a":3},5]
+          """)
+  public void aKeyThatIsTakenAwayIsFreeInTheSameQuery(String json, String updates, String expected) {
+    List<String> order = new ArrayList<>(List.of(updates.split(";")));
+    for (int i = 0; i < order.size(); i++) {
+      assertEquals(expected, updated(json, "(" + String.join(", ", order) + ")"), order.toString());
+      assertEquals(expected,
+                   updated(json, "(" + String.join(", ", order.reversed()) + ")"),
+                   order.reversed().toString());
+      Collections.rotate(order, 1);
+    }
+  }
+
+  /** JNUP0006 if an object would have two fields of the same name after all updates. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+      {"a":1}             | insert json {"y":1} into $d, rename json $d.a as "y"
+      {"a":1,"b":2}       | insert json {"a":3} into $d, delete json $d.b
+      {"a":1,"b":2}       | insert json {"a":3} into $d, replace json value of $d.a with 3
+      {"a":1,"b":2}       | insert json {"b":3} into $d, rename json $d.a as "b", delete json $d.b
+      {"a":1,"b":2}       | insert json {"b":3} into $d, rename json $d.a as "b", delete json $d.a
+      {"a":1,"b":2}       | rename json $d.a as "c", rename json $d.b as "c"
+      {"a":1,"b":2}       | rename json $d.a as "b", rename json $d.b as "b"
+      {"a":1,"b":2}       | rename json $d.a as "a", insert json {"a":3} into $d
+      [{"a":1},{"a":1}]   | delete json $d[0].a, insert json {"a":3} into $d[1]
+      """)
+  public void twoFieldsOfOneNameAfterAllUpdatesAreRefused(String json, String updates) {
+    assertRefused("JNUP0006", json, "(" + updates + ")");
+  }
+
+  /** Any set of updates of one object, in any order, against the rule for the object after all of them. */
   @Test
-  public void severalUpdatesMayNotCreateTheSameKey() {
-    assertRefused("JNUP0006", "{\"a\":1}", "(insert json {\"y\":1} into $d, rename json $d.a as \"y\")");
+  public void updatesOfOneObjectAgreeWithTheModel() {
+    Random random = new Random(20270102);
+    String[] keys = { "a", "b", "c", "d", "e" };
+    int refused = 0;
+    for (int run = 0; run < 2000; run++) {
+      Map<String, String> before = new LinkedHashMap<>();
+      for (String key : keys) {
+        if (random.nextInt(3) > 0) {
+          before.put(key, key + key);
+        }
+      }
+      Map<String, String> values = new HashMap<>(before);
+      Map<String, String> names = new HashMap<>();
+      Set<String> deleted = new HashSet<>();
+      Map<String, String> inserted = new LinkedHashMap<>();
+      List<String> updates = new ArrayList<>();
+      for (String key : before.keySet()) {
+        if (random.nextInt(4) == 0) {
+          deleted.add(key);
+          updates.add("delete json $d." + key);
+        }
+        if (random.nextInt(4) == 0) {
+          values.put(key, "new " + key);
+          updates.add("replace json value of $d.%s with \"new %s\"".formatted(key, key));
+        }
+        if (random.nextInt(2) == 0) {
+          names.put(key, keys[random.nextInt(keys.length)]);
+          updates.add("rename json $d.%s as \"%s\"".formatted(key, names.get(key)));
+        }
+      }
+      for (String key : keys) {
+        if (random.nextInt(4) == 0) {
+          inserted.put(key, "inserted " + key);
+          updates.add("insert json {\"%s\":\"inserted %s\"} into $d".formatted(key, key));
+        }
+      }
+      Collections.shuffle(updates, random);
+
+      Map<String, String> expected = new TreeMap<>(inserted);
+      int fields = inserted.size();
+      for (String key : before.keySet()) {
+        if (!deleted.contains(key)) {
+          expected.put(names.getOrDefault(key, key), values.get(key));
+          fields++;
+        }
+      }
+      updates.add("()");
+      String update = "(" + String.join(", ", updates) + ")";
+      if (fields > expected.size()) {
+        assertRefused("JNUP0006", json(before), update);
+        refused++;
+      } else {
+        assertEquals(expected, fields(updated(json(before), update)), json(before) + " " + update);
+      }
+    }
+    assertTrue(refused > 200 && refused < 1800, "refused: " + refused);
+  }
+
+  private static String json(Map<String, String> fields) {
+    StringJoiner json = new StringJoiner(",", "{", "}");
+    fields.forEach((key, value) -> json.add("\"" + key + "\":\"" + value + "\""));
+    return json.toString();
+  }
+
+  private static Map<String, String> fields(String json) {
+    Map<String, String> fields = new TreeMap<>();
+    for (String field : json.substring(1, json.length() - 1).split(",")) {
+      if (!field.isEmpty()) {
+        String[] parts = field.replace("\"", "").split(":");
+        assertNull(fields.put(parts[0], parts[1]), json);
+      }
+    }
+    return fields;
   }
 
   /**
