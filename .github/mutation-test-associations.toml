@@ -137,10 +137,6 @@ class = "io.brackit.query.compiler.translator.Compiler"
 tests = ["io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.compiler.parser.CharacterReferenceTest"]
 
 [[association]]
-class = "io.brackit.query.Query"
-tests = ["io.brackit.query.update.QuerySnapshotTest"]
-
-[[association]]
 class = "io.brackit.query.update.UpdateList"
 tests = ["io.brackit.query.update.QuerySnapshotTest", "io.brackit.query.update.json.JsonUpdateTest"]
 
