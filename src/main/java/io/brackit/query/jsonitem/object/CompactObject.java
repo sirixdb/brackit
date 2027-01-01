@@ -56,8 +56,8 @@ import io.brackit.query.jsonitem.array.DArray;
  */
 public final class CompactObject extends AbstractObject {
 
-  private final QNm[] fields;
-  private final Sequence[] values;
+  private QNm[] fields;
+  private Sequence[] values;
 
   public CompactObject(QNm[] fields, Sequence[] values) {
     this.fields = fields;
@@ -131,7 +131,7 @@ public final class CompactObject extends AbstractObject {
     return fields.length;
   }
 
-  // Mutation methods — delegate to ArrayObject by converting
+  // Updates change the object itself: nobody looks at what these methods return.
 
   @Override
   public Object replace(QNm field, Sequence value) {
@@ -164,7 +164,9 @@ public final class CompactObject extends AbstractObject {
     System.arraycopy(values, 0, newValues, 0, values.length);
     newFields[fields.length] = field;
     newValues[values.length] = value;
-    return new CompactObject(newFields, newValues);
+    fields = newFields;
+    values = newValues;
+    return this;
   }
 
   @Override
@@ -193,6 +195,8 @@ public final class CompactObject extends AbstractObject {
     System.arraycopy(fields, index + 1, newFields, index, fields.length - index - 1);
     System.arraycopy(values, 0, newValues, 0, index);
     System.arraycopy(values, index + 1, newValues, index, values.length - index - 1);
-    return new CompactObject(newFields, newValues);
+    fields = newFields;
+    values = newValues;
+    return this;
   }
 }

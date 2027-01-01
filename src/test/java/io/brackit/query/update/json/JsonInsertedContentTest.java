@@ -224,6 +224,19 @@ public class JsonInsertedContentTest {
     assertEquals("{\"a\":{\"b\":1},\"c\":{\"a\":{\"b\":1},\"c\":2}}", print(data));
   }
 
+  /** JSON that has been parsed is changed in place as any other, not in a copy that nobody sees. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "insert json {\"c\":3} into $d | {\"a\":1,\"b\":{},\"c\":3}",
+      "insert json {\"c\":3} into $d.b | {\"a\":1,\"b\":{\"c\":3}}", "delete json $d.a | {\"b\":{}}",
+      "delete json $d.b | {\"a\":1}", "(delete json $d.a, delete json $d.b) | {}",
+      "rename json $d.a as \"c\" | {\"c\":1,\"b\":{}}",
+      "(delete json $d.a, insert json {\"a\":2} into $d) | {\"b\":{},\"a\":2}" })
+  public void updatesOfParsedObjects(String update, String expected) {
+    Sequence data = new FastJSONParser("{\"a\":1,\"b\":{}}").parse();
+    run(update, data);
+    assertEquals(expected, print(data), update);
+  }
+
   /** Cost: content that none of the updates changes is inserted as it is. */
   @Test
   public void otherContentIsNotCopied() {
