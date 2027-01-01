@@ -124,6 +124,29 @@ public class ConstantFolding extends Walker {
   }
 
   /**
+   * Replaces a logical expression by its operand if that is a boolean. Any other operand has to keep the expression,
+   * which yields the effective boolean value of the operand and not the operand itself.
+   */
+  private AST replaceByBoolean(AST node, AST operand) {
+    return isAlwaysBoolean(operand) ? replaceNode(node, operand.copyTree()) : node;
+  }
+
+  /**
+   * Checks if the AST node evaluates to exactly one boolean. A value comparison does not, it may be empty.
+   */
+  private boolean isAlwaysBoolean(AST node) {
+    return switch (node.getType()) {
+      case XQ.Bool, XQ.AndExpr, XQ.OrExpr, XQ.InstanceofExpr, XQ.CastableExpr, XQ.QuantifiedExpr -> true;
+      case XQ.ComparisonExpr -> switch (node.getChild(0).getType()) {
+        case XQ.GeneralCompEQ, XQ.GeneralCompNE, XQ.GeneralCompLT, XQ.GeneralCompLE, XQ.GeneralCompGT,
+            XQ.GeneralCompGE -> true;
+        default -> false;
+      };
+      default -> false;
+    };
+  }
+
+  /**
    * Checks if the AST node represents a string constant.
    */
   private boolean isStringConstant(AST node) {
@@ -316,8 +339,7 @@ public class ConstantFolding extends Walker {
           return replaceNode(node, replacement);
         } else {
           // true and X -> X
-          AST replacement = right.copyTree();
-          return replaceNode(node, replacement);
+          return replaceByBoolean(node, right);
         }
       }
     }
@@ -332,8 +354,7 @@ public class ConstantFolding extends Walker {
           return replaceNode(node, replacement);
         } else {
           // X and true -> X
-          AST replacement = left.copyTree();
-          return replaceNode(node, replacement);
+          return replaceByBoolean(node, left);
         }
       }
     }
@@ -367,8 +388,7 @@ public class ConstantFolding extends Walker {
           return replaceNode(node, replacement);
         } else {
           // false or X -> X
-          AST replacement = right.copyTree();
-          return replaceNode(node, replacement);
+          return replaceByBoolean(node, right);
         }
       }
     }
@@ -383,8 +403,7 @@ public class ConstantFolding extends Walker {
           return replaceNode(node, replacement);
         } else {
           // X or false -> X
-          AST replacement = left.copyTree();
-          return replaceNode(node, replacement);
+          return replaceByBoolean(node, left);
         }
       }
     }

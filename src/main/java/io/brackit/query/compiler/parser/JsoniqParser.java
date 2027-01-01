@@ -884,11 +884,6 @@ public class JsoniqParser extends Tokenizer {
   // End Custom scripting syntax
 
   private AST exprSingle() throws TokenizerException {
-    final AST jsonLiteralExpr = jsonLiteralExpr();
-    if (jsonLiteralExpr != null) {
-      return jsonLiteralExpr;
-    }
-
     AST expr = flowrExpr();
     expr = expr != null ? expr : quantifiedExpr();
     expr = expr != null ? expr : switchExpr();
@@ -916,21 +911,38 @@ public class JsoniqParser extends Tokenizer {
     return expr;
   }
 
+  /**
+   * The literals true, false and null of JSONiq, which are operands like every other literal. The words alone are
+   * the names of steps if the option is off; with an empty argument list they are always the literals.
+   */
   private AST jsonLiteralExpr() {
-    if (jsoniqBooleanAndNullLiterals) {
-      // for JSON-like semantics the tokens 'true' and 'false' are matched as boolean constants and not as
-      // path expressions, the token 'null' is interpreted as js:null
-      if (attemptSymSkipWS("true")) {
-        attemptSymSkipWS("()");
-        return new AST(XQ.Bool, Bool.TRUE);
-      } else if (attemptSymSkipWS("false")) {
-        attemptSymSkipWS("()");
-        return new AST(XQ.Bool, Bool.FALSE);
-      } else if (attemptSymSkipWS("null")) {
-        return new AST(XQ.Null);
-      }
+    final Token la = laNCNameSkipWS();
+    if (la == null) {
+      return null;
     }
-    return null;
+    final AST literal = switch (la.string()) {
+      case "true" -> new AST(XQ.Bool, Bool.TRUE);
+      case "false" -> new AST(XQ.Bool, Bool.FALSE);
+      case "null" -> new AST(XQ.Null);
+      default -> null;
+    };
+    if (literal == null) {
+      return null;
+    }
+    final Token open = laSkipWS(la, "(");
+    if (open == null) {
+      if (!jsoniqBooleanAndNullLiterals) {
+        return null;
+      }
+      consume(la);
+      return literal;
+    }
+    final Token close = laSkipWS(open, ")");
+    if (close == null) {
+      return null;
+    }
+    consume(close);
+    return literal;
   }
 
   // Begin JSONiq Update Facility
@@ -2425,7 +2437,9 @@ public class JsoniqParser extends Tokenizer {
       AST treat = fnRootTreatAsDocument();
       path = new AST[] { treat, step };
     } else {
-      step = stepExpr();
+      // only the first step can be a literal, a/true selects the child named true
+      AST literal = jsonLiteralExpr();
+      step = literal != null ? postFixExpr(literal) : stepExpr();
       if (step == null) {
         return null;
       }
@@ -3054,10 +3068,10 @@ public class JsoniqParser extends Tokenizer {
 
   private AST postFixExpr() throws TokenizerException {
     AST expr = primaryExpr();
-    if (expr == null) {
-      return null;
-    }
+    return expr == null ? null : postFixExpr(expr);
+  }
 
+  private AST postFixExpr(AST expr) throws TokenizerException {
     while (true) {
       // BEGIN Custom object deref extension
       AST deref = derefStep();
@@ -4085,15 +4099,7 @@ public class JsoniqParser extends Tokenizer {
     if (emptyArray == null) {
       do {
         AST f = new AST(attemptSkipS("=") ? XQ.FlattenedField : XQ.SequenceField);
-        if (attemptSymSkipWS("true()")) {
-          f.addChild(new AST(XQ.Bool, Bool.TRUE));
-        } else if (attemptSymSkipWS("false()")) {
-          f.addChild(new AST(XQ.Bool, Bool.FALSE));
-        } else if (attemptSymSkipWS("jn:null()") || attemptSymSkipWS("null()")) {
-          f.addChild(new AST(XQ.FunctionCall, new QNm(JSONFun.JSON_NSURI, JSONFun.JSON_PREFIX, "null")));
-        } else {
-          f.addChild(exprSingle());
-        }
+        f.addChild(exprSingle());
         array.addChild(f);
       } while (attemptSkipWS(","));
     }
