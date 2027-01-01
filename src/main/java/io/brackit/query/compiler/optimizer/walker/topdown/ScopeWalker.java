@@ -963,11 +963,12 @@ public abstract class ScopeWalker extends Walker {
     walkInspect(expr.getChild(0), true, false);
     table.openScope(expr, false);
     for (int i = 1; i < 7; i++) {
-      table.bind((QNm) expr.getChild(i).getChild(0).getValue(), ONE_ITEM);
+      // all but the code can be empty
+      table.bind((QNm) expr.getChild(i).getChild(0).getValue(), i == 1 ? ONE_ITEM : ITEMS);
     }
     for (int i = 7; i < expr.getChildCount(); i++) {
       // child i,0 is catch error list
-      walkInspect(expr.getChild(i).getChild(0), true, false);
+      walkInspect(expr.getChild(i).getChild(1), true, false);
     }
     table.closeScope();
   }

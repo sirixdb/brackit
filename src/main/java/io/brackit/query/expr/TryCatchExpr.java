@@ -141,7 +141,8 @@ public class TryCatchExpr implements Expr {
   @Override
   public Sequence evaluate(QueryContext ctx, Tuple tuple) {
     try {
-      return expr.evaluate(ctx, tuple);
+      // an error that a lazy sequence raises later could not be caught any more
+      return ExprUtil.materialize(expr.evaluate(ctx, tuple));
     } catch (QueryException e) {
       for (int i = 0; i < catches.length; i++) {
         if (catches[i].length == 0) {
