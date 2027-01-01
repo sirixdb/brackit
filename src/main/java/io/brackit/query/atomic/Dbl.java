@@ -166,7 +166,7 @@ public class Dbl extends AbstractNumeric implements DblNumeric {
       return v > 0 ? "INF" : "-INF";
     if (v == 0)
       return 1 / v == 1 / 0.0 ? "0" : "-0";
-    return killTrailingZeros(v > 0 && v >= 1e-6 && v < 1e6 || -v >= 1e-6 && -v < 1e6 ? DD.format(v) : SD.format(v));
+    return toLexical(v, Double.toString(v));
   }
 
   // new BigDecimal(double) is INTENTIONAL: the cast keeps the double's exact binary value (BigDecimal.valueOf would substitute the shortest decimal approximation).

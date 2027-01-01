@@ -29,9 +29,6 @@ package io.brackit.query.atomic;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
-import java.util.Locale;
 
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
@@ -76,16 +73,6 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
    *
    */
   private static final int INTEGER_DIV_SCALE = 18;
-
-  private static final DecimalFormatSymbols DF_SYMBOL = new DecimalFormatSymbols(Locale.US);
-
-  protected static final DecimalFormat SD = new DecimalFormat("0.0################E0##", DF_SYMBOL);
-
-  protected static final DecimalFormat DD = new DecimalFormat("#####0.0################", DF_SYMBOL);
-
-  protected static final DecimalFormat SF = new DecimalFormat("0.0######E0##", DF_SYMBOL);
-
-  protected static final DecimalFormat DF = new DecimalFormat("#####0.0######", DF_SYMBOL);
 
   @Override
   public final int atomicCode() {
@@ -388,6 +375,59 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
     return isDecimal ? new Dec(a.remainder(b)) : new Int(a.remainder(b));
   }
 
+  /**
+   * Cast of a finite xs:double or xs:float other than zero to xs:string, F&O 3.1 §19.1.2: written like
+   * an xs:decimal if its absolute value is at least 0.000001 and less than 1000000, otherwise in the
+   * canonical representation of XML Schema with a mantissa and an exponent.
+   *
+   * @param value    the value, an xs:float widened to double
+   * @param shortest {@link Double#toString(double)} or {@link Float#toString(float)} of the value: the
+   *                 fewest digits that read back as the same value, in scientific notation outside of
+   *                 [0.001, 10000000)
+   */
+  protected static String toLexical(double value, String shortest) {
+    double magnitude = Math.abs(value);
+    int exponent = shortest.indexOf('E');
+    if (magnitude >= 1e-6 && magnitude < 1e6) {
+      if (exponent < 0) {
+        return shortest.endsWith(".0") ? shortest.substring(0, shortest.length() - 2) : shortest;
+      }
+      return shiftPointLeft(shortest, exponent);
+    }
+    return exponent < 0 ? toMillions(shortest) : shortest;
+  }
+
+  /** {@code d.dddE-n}, n from 4 to 6, as a decimal fraction without an exponent. */
+  private static String shiftPointLeft(String shortest, int exponent) {
+    int first = shortest.charAt(0) == '-' ? 1 : 0;
+    StringBuilder decimal = new StringBuilder(shortest.length() + 4).append(shortest, 0, first).append("0.");
+    for (int zeros = shortest.charAt(exponent + 2) - '1'; zeros > 0; zeros--) {
+      decimal.append('0');
+    }
+    decimal.append(shortest.charAt(first));
+    if (!shortest.startsWith(".0E", first + 1)) {
+      decimal.append(shortest, first + 2, exponent);
+    }
+    return decimal.toString();
+  }
+
+  /** {@code ddddddd.ddd}, seven digits before the point, with the mantissa {@code d.ddd} and E6. */
+  private static String toMillions(String shortest) {
+    int first = shortest.charAt(0) == '-' ? 1 : 0;
+    int point = first + 7;
+    StringBuilder canonical = new StringBuilder(shortest.length() + 2).append(shortest, 0, first + 1)
+                                                                      .append('.')
+                                                                      .append(shortest, first + 1, point)
+                                                                      .append(shortest, point + 1, shortest.length());
+    int end = canonical.length();
+    while (canonical.charAt(end - 1) == '0' && canonical.charAt(end - 2) != '.') {
+      end--;
+    }
+    canonical.setLength(end);
+    return canonical.append("E6").toString();
+  }
+
+  /** Removes the trailing zeros after the point of a number written without an exponent. */
   protected final String killTrailingZeros(String s) {
     int len = s.length() - 1;
     int pos = len;

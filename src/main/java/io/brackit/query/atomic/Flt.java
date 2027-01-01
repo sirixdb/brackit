@@ -70,8 +70,9 @@ public class Flt extends AbstractNumeric implements FltNumeric {
         parsed = Float.NEGATIVE_INFINITY;
       } else if (str.equals("NaN")) {
         parsed = Float.NaN;
+      } else {
+        throw new QueryException(e, ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:float", str);
       }
-      throw new QueryException(e, ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:float", str);
     }
     this.v = parsed;
   }
@@ -158,7 +159,7 @@ public class Flt extends AbstractNumeric implements FltNumeric {
       return v > 0 ? "INF" : "-INF";
     if (v == 0)
       return 1 / v == 1 / 0.0f ? "0" : "-0";
-    return killTrailingZeros(v > 0 && v >= 1e-6 && v < 1e6 || -v >= 1e-6 && -v < 1e6 ? DF.format(v) : SF.format(v));
+    return toLexical(v, Float.toString(v));
   }
 
   // new BigDecimal(float) is INTENTIONAL: exact binary value, not the shortest decimal approximation.
