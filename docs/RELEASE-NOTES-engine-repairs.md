@@ -134,6 +134,7 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
 - **Second argument of aggregates after `group by`:** `sum($e, 'none')` ignored it. Now it is used.
 - **`fn:sum` of an empty group:** after `group by`, or in a loop that became a join, it returned nothing. Now it is 0.
 - **A second `for` clause:** the whole loop ended, without an error, at the first row without the field it reads (`for $o in … for $x in $o.b`). Now only that row is left out.
+- **`order by`, `group by` and `count` of an expression directly after `return`:** they ran over all rows of the outer loop. Now they run once per outer row, as they did with parentheses.
 - **`where` after `satisfies` and in `catch`:** it raised an internal error. Now it works.
 - **`allowing empty` with filters:** it raised an internal error. Now it works.
 - **Endless recursion and too deep nesting:** they ended in a StackOverflowError. Now they raise bit:BIDY0006, which
@@ -247,6 +248,9 @@ of an error. In the updates `$d` is changed, and the result is `$d` after the qu
 | `try { for $i in (1, 2) return $i + 'a' } catch * { 'caught' }` | `XPTY0004` | `caught` |
 | `for $a in (1,2,3) let $b := for $c in (2,3,3) where $c eq $a return $c return fn:sum($b)` | `2 6` | `0 2 6` |
 | `for $o in ({"b":1},{"a":2},{"b":3}) for $x in $o.b return $x` | `1` | `1 3` |
+| `for $a in (2,1) return for $b in (1,2) order by $b return $a*10+$b` | `21 11 22 12` | `21 22 11 12` |
+| `for $a in (5,6) return for $b in (1,1,2) group by $b return $a` | `5 5 6 6 5 6` | `5 5 6 6` |
+| `for $a in (2,1) return for $b in (1,2) count $c return $c` | `1 2 3 4` | `1 2 1 2` |
 | `last()` | `BIDY0001` | `XPDY0002` |
 | `for tumbling window $w in (1, 2, 3) start when true() return count($w)` | `XPST0003` | `BIDY0005` |
 | `typeswitch ({}.a) case xs:integer return 1 default return 2` | Exception | `2` |

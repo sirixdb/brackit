@@ -68,7 +68,7 @@ public final class TopDownPipeline extends Walker {
       case XQ.GroupByClause:
         return pipelineClause(node, pos, XQ.GroupBy);
       case XQ.ReturnClause:
-        if (clause.getChild(0).getType() == XQ.FlowrExpr) {
+        if (clause.getChild(0).getType() == XQ.FlowrExpr && !dependsOnItsTuples(clause.getChild(0))) {
           return pipeline(clause.getChild(0), 0);
         } else {
           AST end = new AST(XQ.End);
@@ -82,6 +82,20 @@ public final class TopDownPipeline extends Walker {
                                  "FLWOR clause is not supported by this processor (no operator implementation): %s",
                                  XQ.NAMES[clause.getType()]);
     }
+  }
+
+  /**
+   * Order by, group by and count see all tuples of their own expression. In one pipeline with the outer expression they
+   * would see those of all its iterations.
+   */
+  private static boolean dependsOnItsTuples(AST flwor) {
+    for (int i = 0; i < flwor.getChildCount(); i++) {
+      int type = flwor.getChild(i).getType();
+      if (type == XQ.OrderByClause || type == XQ.GroupByClause || type == XQ.CountClause) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private AST pipelineClause(AST node, int pos, int opType) {
