@@ -932,6 +932,7 @@ public abstract class ScopeWalker extends Walker {
       table.promoteBindings();
       table.closeScope();
     }
+    walkInspect(expr.getChild(expr.getChildCount() - 1), true, false);
     table.closeScope();
   }
 
