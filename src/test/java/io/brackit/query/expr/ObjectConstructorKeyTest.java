@@ -27,6 +27,11 @@
  */
 package io.brackit.query.expr;
 
+import java.util.Set;
+import java.util.Random;
+import java.util.LinkedHashSet;
+import java.util.ArrayList;
+import static java.util.stream.Collectors.joining;
 import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.ErrorCode;
 import io.brackit.query.Query;
@@ -199,6 +204,37 @@ public class ObjectConstructorKeyTest {
         assertEquals(values[i], object.value(i));
         assertEquals(values[i], object.value(new Int32(i)));
       }
+    }
+  }
+
+  /** Names with the same hash, as Aa and BB, and more names than the 64 bits that stand for them. */
+  @Test
+  public void randomFieldsGiveEachNameOnce() {
+    Random random = new Random(6);
+    for (int i = 0; i < 300; i++) {
+      int size = 1 + random.nextInt(i % 10 == 0 ? 90 : 8);
+      List<String> names = new ArrayList<>();
+      for (int k = 0; k < size; k++) {
+        names.add(k % 3 == 0 ? (random.nextBoolean() ? "Aa" : "BB") + k / 6 : "n" + k);
+      }
+      names = new ArrayList<>(new LinkedHashSet<>(names));
+      String object = names.stream().map(name -> "'" + name + "': '" + name + "'").collect(joining(", ", "{", "}"));
+      List<String> fields = new ArrayList<>();
+      Set<String> expected = new LinkedHashSet<>();
+      for (int k = 1 + random.nextInt(2 * size); k > 0; k--) {
+        int position = random.nextInt(names.size());
+        String name = names.get(position);
+        fields.add(switch (random.nextInt(3)) {
+          case 0 -> "" + position;
+          case 1 -> "($p || '" + name + "')";
+          default -> "'" + name + "'";
+        });
+        expected.add(name);
+      }
+      String query = "let $p := '' return " + object + fields.stream().collect(joining(", ", "{", "}"));
+      assertEquals(expected.stream().map(name -> '"' + name + "\":\"" + name + '"').collect(joining(",", "{", "}")),
+                   result(query),
+                   query);
     }
   }
 }

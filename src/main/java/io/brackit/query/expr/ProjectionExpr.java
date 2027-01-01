@@ -69,9 +69,32 @@ public class ProjectionExpr implements Expr {
       if (selected == null) {
         return null;
       }
-      final Map<QNm, Sequence> byName = LinkedHashMap.newLinkedHashMap(selected.len());
-      for (int i = 0; i < selected.len(); i++) {
-        byName.putIfAbsent(selected.name(i), selected.value(i));
+      // One bit for the hash of each name. Only a name whose bit is taken has to be compared with those before it.
+      long taken = 0;
+      for (int i = 0, length = selected.len(); i < length; i++) {
+        final long bit = 1L << selected.name(i).getLocalName().hashCode();
+        if ((taken & bit) != 0 && isBefore(selected, i)) {
+          return withoutRepeatedNames(selected);
+        }
+        taken |= bit;
+      }
+      return selected;
+    }
+
+    private static boolean isBefore(Object object, int position) {
+      final QNm name = object.name(position);
+      for (int i = 0; i < position; i++) {
+        if (object.name(i).equals(name)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    private static Object withoutRepeatedNames(Object object) {
+      final Map<QNm, Sequence> byName = LinkedHashMap.newLinkedHashMap(object.len());
+      for (int i = 0; i < object.len(); i++) {
+        byName.putIfAbsent(object.name(i), object.value(i));
       }
       return new ArrayObject(byName.keySet().toArray(new QNm[0]), byName.values().toArray(new Sequence[0]));
     }
