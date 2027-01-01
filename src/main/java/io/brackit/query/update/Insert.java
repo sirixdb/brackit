@@ -201,7 +201,7 @@ public final class Insert extends ConstructedNodeBuilder implements Expr {
 
     if (!abNodeKind.contains(node.getKind())) {
       throw new QueryException(ErrorCode.ERR_UPDATE_INSERT_TARGET_NOT_A_SINGLE_ETCP_NODE,
-                               "Target node kind %s is not allowed for insert type: %",
+                               "Target node kind %s is not allowed for insert type: %s",
                                node.getKind(),
                                insertType);
     }

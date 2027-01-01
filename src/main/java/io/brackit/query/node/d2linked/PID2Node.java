@@ -69,7 +69,7 @@ public final class PID2Node extends D2Node {
 
   private Str checkValue(Atomic v) throws DocumentException {
     String s = v.stringValue();
-    if (s.contains("?>-")) {
+    if (s.contains("?>")) {
       throw new DocumentException("Processing instructions must not contain the character sequence \"?>\"");
     }
     return v.asStr();
