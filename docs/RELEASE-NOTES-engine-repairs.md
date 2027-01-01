@@ -15,11 +15,13 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
   reads back as the same value is printed.
 - **Truth value of decimals:** `if (0.5)` was false. Now only zero is false.
 - **Truth value of infinity:** `if (xs:double('INF'))` was false. Now it is true.
-- **`true`, `false` and `null` as operands:** `true() eq false()` was a syntax error, and `5 and true()` gave 5. Now they
+- **`true`, `false` and `null` as operands:** `true() eq false()` was a syntax error, and `5 and true()` gave 5. Now
+  they
   work with every operator.
 - **Spelling of numbers:** `1d`, `0x1p3`, `Infinity`, `+-1` and digits of other scripts were read as numbers. Now they
   raise FORG0001.
-- **Integer division:** `-7 idiv 2e0` gave -4, large results were cut to 32 bits, and a division by zero gave INF. Now the
+- **Integer division:** `-7 idiv 2e0` gave -4, large results were cut to 32 bits, and a division by zero gave INF. Now
+  the
   result is truncated and exact, or FOAR0001 or FOAR0002.
 - **`round-half-to-even`:** it ignored a negative precision and rounded some doubles wrongly. Now each precision works.
 - **Constant comparisons:** `"a" ne 1` was decided when the query was compiled, but `1 ne "a"` when it ran. Now both are
@@ -27,7 +29,8 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
 
 ### Dates, times and durations
 
-- **No timezone:** such dates were compared with the timezone of the machine, and only in some functions. Now they are in
+- **No timezone:** such dates were compared with the timezone of the machine, and only in some functions. Now they are
+  in
   UTC everywhere.
 - **Equal points in time in two timezones:** `distinct-values`, `group by` and joins took them for two values or failed.
   Now they are one value.
@@ -90,7 +93,8 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
 - **Parsed objects:** insertions into and deletions from objects of `FastJSONParser` were lost. Now they are done.
 - **Stored objects:** each update of an object of a store ended in a ClassCastException. Now they can be updated and
   merged.
-- **Updates in a loop:** reading the result could evaluate the query again on the changed data. Now it is evaluated once.
+- **Updates in a loop:** reading the result could evaluate the query again on the changed data. Now it is evaluated
+  once.
 
 ### Text and constructors
 
@@ -106,7 +110,8 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
 - **Leading blanks of processing instructions:** they were kept. Now they are removed.
 - **Empty strings in comments, texts and instructions:** their separating blank was lost. Now it is kept.
 - **Empty text nodes:** `<a>{""}</a>` had a child. Now it has none.
-- **Names from strings:** `element {"p:x"} {}` had no namespace, and `element {"p q"} {}` was accepted. Now the prefix is
+- **Names from strings:** `element {"p:x"} {}` had no namespace, and `element {"p q"} {}` was accepted. Now the prefix
+  is
   resolved, and bad names raise XQDY0074.
 - **Attributes with a namespace and no prefix:** they were printed without their namespace. Now a prefix is declared.
 - **Children without a namespace:** in an element with a default namespace they were printed without `xmlns=""`, and so
@@ -121,7 +126,8 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
 
 ### XML updates
 
-- **Several updates of attributes:** they were checked one by one, and an error could leave half of them applied. Now the
+- **Several updates of attributes:** they were checked one by one, and an error could leave half of them applied. Now
+  the
   final state is checked before anything is changed.
 - **Replace and delete of one node:** the replacement was lost. Now it stays.
 
@@ -133,19 +139,31 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
 - **`try`:** errors of sequences and of FLWOR expressions were not caught. Now they are.
 - **Second argument of aggregates after `group by`:** `sum($e, 'none')` ignored it. Now it is used.
 - **`fn:sum` of an empty group:** after `group by`, or in a loop that became a join, it returned nothing. Now it is 0.
-- **A second `for` clause:** the whole loop ended, without an error, at the first row without the field it reads (`for $o in … for $x in $o.b`). Now only that row is left out.
-- **`order by`, `group by` and `count` of an expression directly after `return`:** they ran over all rows of the outer loop. Now they run once per outer row, as they did with parentheses.
-- **`let $x := for … group by …`:** the variables of the outer loop were joined too, so that values came back several times. Now they keep their value.
-- **`let $x := for … for …` or with a join inside:** if the inner loops had no result for an outer row, the row was lost or came back several times. Now each outer row appears once, with an empty `$x`.
-- **`group by` followed by a join or a second `group by`:** grouped variables had only their first value there (`fn:sum($b)` gave 5 instead of 22). Now they have all values.
-- **`where` after `count $c`:** the condition was evaluated first, so that `$c` numbered only the remaining rows. Now `$c` is the number of the row before the condition.
-- **Queries with many variables in nested loops:** some failed with `IllegalArgumentException: Comparison method violates its general contract!`. Now they are compiled.
-- **Two or more joins in nested loops, or a join after `count` or `group by`:** some queries used the rows of an earlier outer row, or numbered the wrong rows. Now each outer row has its own.
+- **A second `for` clause:** the whole loop ended, without an error, at the first row without the field it reads (`for
+  $o in … for $x in $o.b`). Now only that row is left out.
+- **`order by`, `group by` and `count` of an expression directly after `return`:** they ran over all rows of the outer
+  loop. Now they run once per outer row, as they did with parentheses.
+- **`let $x := for … group by …`:** the variables of the outer loop were joined too, so that values came back several
+  times. Now they keep their value.
+- **`let $x := for … for …` or with a join inside:** if the inner loops had no result for an outer row, the row was lost
+  or came back several times. Now each outer row appears once, with an empty `$x`.
+- **`group by` followed by a join or a second `group by`:** grouped variables had only their first value there
+  (`fn:sum($b)` gave 5 instead of 22). Now they have all values.
+- **`where` after `count $c`:** the condition was evaluated first, so that `$c` numbered only the remaining rows. Now
+  `$c` is the number of the row before the condition.
+- **Queries with many variables in nested loops:** some failed with `IllegalArgumentException: Comparison method
+  violates its general contract!`. Now they are compiled.
+- **Two or more joins in nested loops, or a join after `count` or `group by`:** some queries used the rows of an earlier
+  outer row, or numbered the wrong rows. Now each outer row has its own.
 - **`..` from the root element:** it found nothing. Now it finds the document node.
 - **`<<` and `>>` with an ancestor or an attribute:** the answer was always false. Now it follows document order.
-- **`preceding`, `following` and `preceding-sibling`:** nodes beside the root element were missing, and from an attribute the answers were wrong. Now they are those of XPath.
-- **Paths with several steps:** some returned a node twice or in the wrong order, for example `/*/following-sibling::*`. Now each node comes once, in document order.
-- **A `let` whose expression starts with another `let` with a loop:** rows were lost or repeated. Now the number of rows stays.
+- **`preceding`, `following` and `preceding-sibling`:** nodes beside the root element were missing. From an attribute,
+  `following` left out the content of its element, and `preceding` returned nodes that come later. Now they are those of
+  XPath.
+- **Paths with several steps:** some returned a node twice or in the wrong order, for example `/*/following-sibling::*`.
+  Now each node comes once, in document order.
+- **A `let` whose expression starts with another `let` with a loop:** rows were lost or repeated. Now the number of rows
+  stays.
 - **`where` after `satisfies` and in `catch`:** it raised an internal error. Now it works.
 - **`allowing empty` with filters:** it raised an internal error. Now it works.
 - **Endless recursion and too deep nesting:** they ended in a StackOverflowError. Now they raise bit:BIDY0006, which

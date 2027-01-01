@@ -401,4 +401,11 @@ public class AxesTest {
       }
     });
   }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "parent", "ancestor", "following", "preceding", "following-sibling", "preceding-sibling",
+      "child", "descendant", "attribute" })
+  public void anAttributeWithoutAnElementIsAlone(String axis) {
+    assertEquals("0", serialize("count(attribute i {1}/" + axis + "::node())"));
+  }
 }

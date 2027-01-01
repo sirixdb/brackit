@@ -179,7 +179,7 @@ public final class UnrelatedContent {
       switch (expr.getType()) {
         case XQ.VariableRef -> addVariable((QNm) expr.getValue());
         case XQ.ExternalVariable -> outside = true;
-        case XQ.ContextItemExpr -> addContextItem(expr);
+        case XQ.ContextItemExpr -> outside = true;
         case XQ.FunctionCall -> addCall(expr);
         case XQ.ArithmeticExpr, XQ.ComparisonExpr, XQ.AndExpr, XQ.OrExpr, XQ.StringConcatExpr, XQ.RangeExpr,
             XQ.CastExpr, XQ.CastableExpr, XQ.InstanceofExpr, XQ.QuantifiedExpr -> {
@@ -219,18 +219,6 @@ public final class UnrelatedContent {
           }
         }
       }
-    }
-
-    private void addContextItem(AST expr) {
-      for (AST child = expr, parent; (parent = child.getParent()) != null; child = parent) {
-        final int type = parent.getType();
-        final boolean focus = type == XQ.FilterExpr || type == XQ.PathExpr || type == XQ.MapExpr;
-        if (focus && child != parent.getChild(0) || type == XQ.FunctionDecl || type == XQ.InlineFuncItem) {
-          unknown = true;
-          return;
-        }
-      }
-      outside = true;
     }
 
     private void addCall(AST call) {

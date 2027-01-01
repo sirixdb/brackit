@@ -115,6 +115,7 @@ public class UnrelatedContentTest {
       "u | let $a := [] for $i in 1 to 3 return append json [$i] into $a",
       "u | for $a in ([], []) return append json {} into $a",
       "u | declare variable $a external; append json [1] into $a",
+      "u | declare function local:f($x) as element() {<a>{$x}</a>}; append json {'x': local:f($$.b)} into $$.a",
       "u | declare function local:f($x) as xs:integer {1}; append json {'x': local:f($$)} into $$.a",
       "s | append json $$.b into $$.a", "s | append json {'x': $$.b} into $$.a",
       "s | declare variable $a external; append json [$a] into $$.a", "s | let $a := [] return append json $a into $a",

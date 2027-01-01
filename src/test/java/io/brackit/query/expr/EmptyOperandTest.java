@@ -58,7 +58,8 @@ public class EmptyOperandTest {
       "typeswitch ({}.a) case xs:integer return 1 default $x return count($x) | 0",
       "typeswitch ({'a':1}.a) case xs:integer return 1 default return 2 | 1", "{ {}.a } | {}",
       "{ {}.a, 'b':1 } | {\"b\":1}", "{ {'a':1}, {}.a, {'b':2} } | {\"a\":1,\"b\":2}", "count(jn:keys({}.a)) | 0",
-      "count(jn:keys([{}].a)) | 0", "jn:keys({'b':1}) | b" })
+      "count(jn:keys([{}].a)) | 0", "jn:keys({'b':1}) | b",
+      "let $x := ({'a':1},{'b':2,'c':3}) return {$x} | {\"a\":1,\"b\":2,\"c\":3}", "let $x := () return {$x} | {}" })
   public void missingFieldsAreEmpty(String query, String expected) {
     assertEquals(expected, run(query), query);
   }
