@@ -335,4 +335,24 @@ public class ConstantFoldingTest extends XQueryBaseTest {
     }
     return count;
   }
+
+  /** XQuery 3.1 §3.7.1: a comparison of types that have no such operator is an error, which folding must not hide. */
+  @Test
+  public void onlyComparableConstantsAreFolded() {
+    String[] constants = { "'a'", "'b'", "1", "2.5", "1e0", "true", "false" };
+    for (String operator : new String[] { "eq", "ne", "lt", "le", "gt", "ge" }) {
+      for (int i = 0; i < constants.length; i++) {
+        for (int k = 0; k < constants.length; k++) {
+          String query = constants[i] + " " + operator + " " + constants[k];
+          int expected = kind(i) == kind(k) ? 0 : 1;
+          AST folded = ConstantFolding.walkUntilStable(new JsoniqParser(query).parse());
+          assertEquals(expected, count(folded, XQ.ComparisonExpr), query);
+        }
+      }
+    }
+  }
+
+  private static int kind(int constant) {
+    return constant < 2 ? 0 : constant < 5 ? 1 : 2;
+  }
 }

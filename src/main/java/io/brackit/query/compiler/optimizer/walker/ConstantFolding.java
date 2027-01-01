@@ -117,6 +117,14 @@ public class ConstantFolding extends Walker {
   }
 
   /**
+   * Checks if two constants have types that a value comparison can compare. What the comparison does with others is
+   * left to the execution.
+   */
+  private boolean isComparable(AST left, AST right) {
+    return left.getType() == right.getType() || isNumericConstant(left) && isNumericConstant(right);
+  }
+
+  /**
    * Checks if the AST node represents a boolean constant.
    */
   private boolean isBooleanConstant(AST node) {
@@ -280,7 +288,7 @@ public class ConstantFolding extends Walker {
     AST right = node.getChild(2);
 
     // Only fold value comparisons with constant operands
-    if (!isConstant(left) || !isConstant(right)) {
+    if (!isConstant(left) || !isConstant(right) || !isComparable(left, right)) {
       return node;
     }
 
