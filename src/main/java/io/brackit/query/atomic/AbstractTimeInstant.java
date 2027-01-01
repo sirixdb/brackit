@@ -195,8 +195,16 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     return res;
   }
 
+  /** F&O 3.1 §9.1.1: the year has to be one that the type can hold. */
+  private static int checkYear(int year) {
+    if (year > Short.MAX_VALUE || year < -Short.MAX_VALUE) {
+      throw new QueryException(ErrorCode.ERR_OVERFLOW_UNDERFLOW_IN_DATETIME, "The year %s is out of range", year);
+    }
+    return year;
+  }
+
   protected AbstractTimeInstant add(boolean negate, Duration duration, DTD newTimezone) {
-    short durationYears = duration.getYears();
+    int durationYears = duration.getYears();
     byte durationMonths = duration.getMonths();
     int durationDays = duration.getDays();
     byte durationHours = duration.getHours();
@@ -215,7 +223,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     int temp = getMonth() + durationMonths;
     int newMonth = modulo(temp, 1, 13);
     int carry = fQuotient(temp, 1, 13);
-    int newYear = getYear() + durationYears + carry;
+    int newYear = checkYear(getYear() + durationYears + carry);
 
     temp = getMicros() + durationMicros;
     int newMicros = modulo(temp, 60000000);
@@ -229,8 +237,12 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     int newHours = modulo(temp, 24);
     carry = fQuotient(temp, 24);
 
+    if (getDay() == 0) { // a time of day, which stays one after any number of days
+      return create((short) 0, (byte) 0, (byte) 0, (byte) newHours, (byte) newMinutes, newMicros, newTimezone);
+    }
+
     byte maxDayInMonth = maxDayInMonth(newYear, newMonth);
-    int newDays = (getDay() > maxDayInMonth ? maxDayInMonth : getDay() < 1 ? 1 : getDay()) + durationDays + carry;
+    long newDays = (getDay() > maxDayInMonth ? maxDayInMonth : getDay()) + (long) durationDays + carry;
 
     // Day-of-month is 1..maxDayInMonth (NOT 0..maxDayInMonth-1). Two pre-fix bugs:
     //
@@ -248,7 +260,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
         int prevYear = newYear;
         if (prevMonth < 1) {
           prevMonth = 12;
-          prevYear -= 1;
+          prevYear = checkYear(prevYear - 1);
         }
         newDays += maxDayInMonth(prevYear, prevMonth);
         newMonth = prevMonth;
@@ -259,7 +271,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
         int nextYear = newYear;
         if (nextMonth > 12) {
           nextMonth = 1;
-          nextYear += 1;
+          nextYear = checkYear(nextYear + 1);
         }
         newMonth = nextMonth;
         newYear = nextYear;

@@ -90,7 +90,7 @@ public class YMD extends AbstractDuration {
       pos++;
     int end = pos;
     int sectionTerminator = (pos < length) ? charArray[pos++] : -1;
-    int v = (start != end) ? Integer.parseInt(str.substring(start, end)) : -1; // parse leading value
+    int v = start != end ? parseComponent(str, start, end, "xs:yearMonthDuration") : -1; // parse leading value
 
     if (sectionTerminator == 'Y') {
       if (v > Short.MAX_VALUE) {
@@ -106,7 +106,7 @@ public class YMD extends AbstractDuration {
         pos++;
       end = pos;
       sectionTerminator = (pos < length) ? charArray[pos++] : -1;
-      v = (start != end) ? Integer.parseInt(str.substring(start, end)) : -1;
+      v = start != end ? parseComponent(str, start, end, "xs:yearMonthDuration") : -1;
     }
 
     if ((sectionTerminator == 'M') && (v > -1)) {

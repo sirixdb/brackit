@@ -103,7 +103,7 @@ public class Dur extends AbstractDuration {
       pos++;
     int end = pos;
     int sectionTerminator = pos < length ? charArray[pos++] : -1;
-    int v = start != end ? Integer.parseInt(str.substring(start, end)) : -1; // parse leading value
+    int v = start != end ? parseComponent(str, start, end, "xs:duration") : -1; // parse leading value
 
     if (sectionTerminator == 'Y') {
       if (v > Short.MAX_VALUE) {
@@ -119,7 +119,7 @@ public class Dur extends AbstractDuration {
         pos++;
       end = pos;
       sectionTerminator = pos < length ? charArray[pos++] : -1;
-      v = start != end ? Integer.parseInt(str.substring(start, end)) : -1;
+      v = start != end ? parseComponent(str, start, end, "xs:duration") : -1;
     }
 
     if (sectionTerminator == 'M' && v > -1) {
@@ -140,7 +140,7 @@ public class Dur extends AbstractDuration {
         pos++;
       end = pos;
       sectionTerminator = pos < length ? charArray[pos++] : -1;
-      v = start != end ? Integer.parseInt(str.substring(start, end)) : -1;
+      v = start != end ? parseComponent(str, start, end, "xs:duration") : -1;
     }
 
     if (sectionTerminator == 'D' && v > -1) {
@@ -151,7 +151,7 @@ public class Dur extends AbstractDuration {
         pos++;
       end = pos;
       sectionTerminator = pos < length ? charArray[pos++] : -1;
-      v = start != end ? Integer.parseInt(str.substring(start, end)) : -1;
+      v = start != end ? parseComponent(str, start, end, "xs:duration") : -1;
     }
 
     if (sectionTerminator == 'T') {
@@ -160,7 +160,7 @@ public class Dur extends AbstractDuration {
         pos++;
       end = pos;
       sectionTerminator = pos < length ? charArray[pos++] : -1;
-      v = start != end ? Integer.parseInt(str.substring(start, end)) : -1;
+      v = start != end ? parseComponent(str, start, end, "xs:duration") : -1;
 
       if (sectionTerminator == -1) {
         throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast '%s' to xs:duration", str);
@@ -178,7 +178,7 @@ public class Dur extends AbstractDuration {
           pos++;
         end = pos;
         sectionTerminator = pos < length ? charArray[pos++] : -1;
-        v = start != end ? Integer.parseInt(str.substring(start, end)) : -1;
+        v = start != end ? parseComponent(str, start, end, "xs:duration") : -1;
       }
 
       if (sectionTerminator == 'M' && v > -1) {
@@ -199,7 +199,7 @@ public class Dur extends AbstractDuration {
           pos++;
         end = pos;
         sectionTerminator = pos < length ? charArray[pos++] : -1;
-        v = start != end ? Integer.parseInt(str.substring(start, end)) : -1;
+        v = start != end ? parseComponent(str, start, end, "xs:duration") : -1;
       }
 
       if ((sectionTerminator == '.' || sectionTerminator == 'S') && v > -1) {
@@ -248,6 +248,11 @@ public class Dur extends AbstractDuration {
 
     if (sectionTerminator != -1) {
       throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast '%s' to xs:duration", str);
+    }
+    if (days < 0) { // the hours, minutes and seconds add less than 2^31 to them
+      throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST,
+                               "Cannot cast '%s' to xs:duration: component too large",
+                               str);
     }
 
     this.years = years;
