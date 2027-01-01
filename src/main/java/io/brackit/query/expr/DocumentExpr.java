@@ -71,7 +71,7 @@ public class DocumentExpr extends ConstructedNodeBuilder implements Expr {
       }
     };
 
-    Tuple t = tuple.concat(document);
+    Tuple t = bind ? tuple.concat(document) : tuple;
     Sequence content = contentExpr.evaluate(ctx, t);
     buildContentSequence(ctx, sink, content);
     return document;
