@@ -31,7 +31,6 @@ import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
 import io.brackit.query.Tuple;
-import io.brackit.query.atomic.Int32;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.expr.ConstructedNodeBuilder;
 import io.brackit.query.jdm.Expr;
@@ -108,14 +107,12 @@ public final class ReplaceJsonValue extends ConstructedNodeBuilder implements Ex
     }
 
     // Standard path-based replacement (parent.field or array[index])
-    final Sequence recordFieldOrArrayIndexSeq = recordFieldOrArrayIndex.evaluateToItem(ctx, tuple);
-
-    if (target instanceof Array) {
-      final Int32 index = (Int32) recordFieldOrArrayIndexSeq;
-      ctx.addPendingUpdate(new ReplaceArrayValueOp((Array) target, index.intValue(), source));
+    if (targetItem instanceof Array array) {
+      final int index = JsonUpdateRules.position(array, recordFieldOrArrayIndex, ctx, tuple);
+      ctx.addPendingUpdate(new ReplaceArrayValueOp(array, index, source));
     } else {
-      final QNm field = (QNm) recordFieldOrArrayIndexSeq;
-      ctx.addPendingUpdate(new ReplaceRecordValueOp((Object) target, field, source));
+      final QNm field = JsonUpdateRules.key(recordFieldOrArrayIndex, ctx, tuple);
+      ctx.addPendingUpdate(new ReplaceRecordValueOp((Object) targetItem, field, source));
     }
 
     return null;

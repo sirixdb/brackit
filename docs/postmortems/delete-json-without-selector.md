@@ -10,7 +10,7 @@
   every selector for an object that was neither a name nor a string.
 - Why tests missed it: the tests of the update expressions ran one well-formed update each and did not look at the
   data afterwards.
-- Regression test: `JsonUpdateTest.deleteRefusesASelectorOfTheWrongKind`, `deleteRefusesAPositionOutOfRange` and
+- Regression test: `JsonUpdateTest.aSelectorOfTheWrongKindIsRefused`, `aPositionOutOfRangeIsRefused` and
   `deleteRemovesWhatItsPathReads`; 16 of 22 cases failed before the change, all pass after it.
 - Choice: the specification casts the selector to xs:integer or xs:string. Brackit's lookup does not cast `1.5` or
   `"1"` to a position and reads an integer after a dot as the position of a field. An update that did cast would

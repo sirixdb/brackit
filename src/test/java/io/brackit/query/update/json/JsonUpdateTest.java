@@ -75,15 +75,17 @@ public class JsonUpdateTest {
       {"a":1}                   | $d.(())
       {"a":1}                   | $d.(0)
       """)
-  public void deleteRefusesASelectorOfTheWrongKind(String json, String target) {
+  public void aSelectorOfTheWrongKindIsRefused(String json, String target) {
     assertRefused("JNUP0007", json, "delete json " + target);
+    assertRefused("JNUP0007", json, "replace json value of " + target + " with 5");
   }
 
   /** JNUP0016: the array has no such position. */
   @ParameterizedTest
   @ValueSource(strings = { "2", "-1", "4294967296", "18446744073709551616" })
-  public void deleteRefusesAPositionOutOfRange(String position) {
+  public void aPositionOutOfRangeIsRefused(String position) {
     assertRefused("JNUP0016", "[1,2]", "delete json $d[" + position + "]");
+    assertRefused("JNUP0016", "[1,2]", "replace json value of $d[" + position + "] with 5");
   }
 
   @ParameterizedTest
@@ -99,5 +101,20 @@ public class JsonUpdateTest {
       """)
   public void deleteRemovesWhatItsPathReads(String json, String target, String expected) {
     assertEquals(expected, updated(json, "delete json " + target));
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+      [1,2,3]       | $d[1]               | [1,5,3]
+      [1,2,3]       | $d[xs:long(1)]      | [1,5,3]
+      [1,2,3]       | $d[xs:integer("2")] | [1,2,5]
+      [[1]]         | $d[][0]             | [[5]]
+      {"a":1,"b":2} | $d.a                | {"a":5,"b":2}
+      {"a":1,"b":2} | $d.(concat("","b")) | {"a":1,"b":5}
+      {"1.5":1}     | $d.(1.5)            | {"1.5":5}
+      [{"a":1}]     | $d[].a              | [{"a":5}]
+      """)
+  public void replaceChangesWhatItsPathReads(String json, String target, String expected) {
+    assertEquals(expected, updated(json, "replace json value of " + target + " with 5"));
   }
 }
