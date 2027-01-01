@@ -109,7 +109,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
         pos++;
       int end = pos;
       int v = end - start == 2 ? Integer.parseInt(str.substring(start, end)) : -1;
-      if (v < 0 || v > 24) {
+      if (v < 0 || v > 14) {
         throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST,
                                  "Cannot cast '%s' to xs:dateTime: illegal hour",
                                  str);
@@ -127,7 +127,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
         pos++;
       end = pos;
       v = end - start == 2 ? Integer.parseInt(str.substring(start, end)) : -1;
-      if (v < 0 || v > 59) {
+      if (v < 0 || v > 59 || (hour == 14 && v != 0)) {
         throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Illegal minute in timezone: %s", str);
       }
       minute = (byte) v;

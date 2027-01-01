@@ -342,7 +342,7 @@ public class StringSerializer implements Serializer {
 
   /** The text of a number, or SERE0020: JSON has neither infinity nor NaN (Serialization 3.1 §9). */
   static String jsonNumber(final Numeric number) {
-    final String text = number.stringValue();
+    final String text = number.toString();
     // INF, -INF and NaN are the only ones that do not end with a digit
     if (text.charAt(text.length() - 1) > '9') {
       throw new QueryException(ErrorCode.ERR_SERIALIZE_NUMBER_NOT_IN_JSON, "JSON has no number %s", text);

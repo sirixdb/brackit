@@ -95,6 +95,32 @@ public class DateTimeLimitsTest {
     assertEquals(expected, run(query), query);
   }
 
+  /** XSD 1.1 §3.3.7.2 maps 24:00:00 to the next day; the resulting year must be representable. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "32767-12-31T24:00:00 | err:FORG0001",
+      "32767-12-30T24:00:00 | 32767-12-31T00:00:00", "32766-12-31T24:00:00 | 32767-01-01T00:00:00",
+      "32767-12-31T23:59:59 | 32767-12-31T23:59:59" })
+  public void midnightAtYearLimit(String lexical, String expected) {
+    assertEquals(expected, run("xs:dateTime('" + lexical + "')"));
+  }
+
+  /** XSD 1.1 §3.3.7.2–§3.3.14.2: every timezone fragment is between -14:00 and +14:00. */
+  @ParameterizedTest
+  @CsvSource({ "dateTime,2020-01-01T00:00:00", "date,2020-01-01", "time,00:00:00", "gYear,2020", "gYearMonth,2020-01",
+      "gMonth,--01", "gMonthDay,--01-01", "gDay,---01" })
+  public void timezoneLimits(String type, String lexical) {
+    for (String sign : new String[] { "+", "-" }) {
+      for (String offset : new String[] { "13:59", "14:00" }) {
+        String query = "'" + lexical + sign + offset + "' castable as xs:" + type;
+        assertEquals("true", run(query), query);
+      }
+      for (String offset : new String[] { "14:01", "15:00", "24:00", "13:60", "25:00" }) {
+        String query = "xs:" + type + "('" + lexical + sign + offset + "')";
+        assertEquals("err:FORG0001", run(query), query);
+      }
+    }
+  }
+
   /** The calendar of the JDK is the same. */
   @Test
   public void additionAgreesWithTheCalendar() {

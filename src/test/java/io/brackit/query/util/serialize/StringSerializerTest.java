@@ -12,15 +12,20 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Random;
 
 import io.brackit.query.util.io.IOUtils;
 import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
 import io.brackit.query.QueryException;
 import io.brackit.query.atomic.Dbl;
+import io.brackit.query.atomic.Dec;
+import io.brackit.query.atomic.Flt;
+import io.brackit.query.atomic.Numeric;
 import io.brackit.query.atomic.Int32;
 import io.brackit.query.function.json.JSONParser;
 import io.brackit.query.jsonitem.array.DArray;
@@ -167,6 +172,75 @@ public class StringSerializerTest {
   public void everyOtherNumberIsWritten() {
     assertEquals("[0,-1,9,1.5,-0,0.5,100000,1.0E20,1.0E-10,3.4028235E38,99999999999999999999]",
                  print("[0,-1,9,1.5,-0e0,0.5e0,1e5,1e20,1e-10,xs:float('3.4028235E38'),99999999999999999999]", false));
+  }
+
+  /** Serialization 3.1 §9 permits exponent notation. A stored decimal need not expand its exponent. */
+  @Test
+  public void storedDecimalWithHugeExponent() throws IOException, InterruptedException {
+    Process process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                                         "-Xmx64m",
+                                         "--enable-preview",
+                                         "--add-modules=jdk.incubator.vector",
+                                         "-cp",
+                                         System.getProperty("surefire.test.class.path",
+                                                            System.getProperty("java.class.path")),
+                                         StringSerializerTest.class.getName()).redirectErrorStream(true).start();
+    String output = new String(process.getInputStream().readAllBytes(), UTF_8);
+    assertEquals(0, process.waitFor(), output);
+  }
+
+  public static void main(String[] args) {
+    // A storage adapter can provide a compact representation independently of the XPath string value.
+    Dec stored = new Dec(new BigDecimal("1E+1000000000")) {
+      @Override
+      public String toString() {
+        return decimalValue().toString();
+      }
+    };
+    for (String text : printNumber(stored)) {
+      assertEquals("[1E+1000000000]", text);
+    }
+  }
+
+  /** Serialization 3.1 §9: finite numbers retain their value and their established spelling. */
+  @Test
+  public void ordinaryNumbersRoundTrip() {
+    Random random = new Random(421);
+    for (int i = 0; i < 1_000; i++) {
+      long integer = random.nextLong();
+      for (Numeric number : List.of(Int32.parse(Long.toString(integer)),
+                                    new Dec(BigDecimal.valueOf(integer, random.nextInt(25) - 12)),
+                                    new Dbl(Double.longBitsToDouble(random.nextLong())),
+                                    new Flt(Float.intBitsToFloat(random.nextInt())))) {
+        if (!Double.isFinite(number.doubleValue())) {
+          continue;
+        }
+        for (String json : printNumber(number)) {
+          assertEquals("[" + number.stringValue() + "]", json);
+          String text = json.substring(1, json.length() - 1);
+          if (number instanceof Dbl) {
+            assertEquals(number.doubleValue(), Double.parseDouble(text));
+          } else if (number instanceof Flt) {
+            assertEquals(number.floatValue(), Float.parseFloat(text));
+          } else {
+            assertEquals(0, number.decimalValue().compareTo(new BigDecimal(text)));
+          }
+        }
+      }
+    }
+  }
+
+  private static List<String> printNumber(Numeric number) {
+    DArray array = new DArray(List.of(number));
+    StringWriter output = new StringWriter();
+    try (StringSerializer serializer = new StringSerializer(new PrintWriter(output))) {
+      serializer.serialize(array);
+    }
+    StringWriter events = new StringWriter();
+    SerializationHandler handler = new SerializationHandler(new PrintWriter(events));
+    handler.item(array);
+    handler.end();
+    return List.of(output.toString(), events.toString());
   }
 
   @Test

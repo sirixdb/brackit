@@ -426,6 +426,16 @@ More answers that change, for which a query shows too little:
 - The output of a document has all of its children.
 - Several inserts at one position of an array keep the order of the query.
 
+### Final integration regressions
+
+These cases were reproduced against the repaired branch at `a03f4d4a` before the final fixes.
+
+| Input | Before final fix | Now | Rule |
+|---|---|---|---|
+| Serialize an array containing a stored `1E+1000000000` | OutOfMemoryError (64 MiB JVM) | `[1E+1000000000]` | Serialization 3.1 §9 permits exponent notation |
+| `xs:dateTime('32767-12-31T24:00:00')` | `-32768-01-01T00:00:00` | `FORG0001` | XSD 1.1 §3.3.7.2 maps midnight to the next day, which exceeds the supported year |
+| `xs:dateTime('2020-01-01T00:00:00+14:01')` | `2020-01-01T00:00:00+14:01` | `FORG0001` | XSD 1.1 §3.3.7.2–§3.3.14.2 bounds offsets to ±14:00 |
+
 ## For stores such as SirixDB
 
 - `AbstractTimeInstant.LOCAL_TIMEZONE` is removed. A query context that overrides `getImplicitTimezone` has to return UTC.

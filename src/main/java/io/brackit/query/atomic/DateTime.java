@@ -237,6 +237,9 @@ public class DateTime extends AbstractTimeInstant {
         hour = 0;
 
         if (month == 13) {
+          if (year == Short.MAX_VALUE) {
+            throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast '%s' to xs:dateTime", str);
+          }
           year++;
           month = 1;
         }
