@@ -38,6 +38,10 @@ public class InsertAttributesOp extends AbstractInsertOp {
     super(target);
   }
 
+  InsertAttributesOp(Node<?> target, AbstractInsertOp source) {
+    super(target, source);
+  }
+
   @Override
   protected void doInsert(Node<?> target, Node<?> content) throws QueryException {
     target.setAttribute(content);

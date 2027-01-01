@@ -30,7 +30,6 @@ package io.brackit.query;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
 import io.brackit.query.atomic.Una;
-import io.brackit.query.jdm.DocumentException;
 import io.brackit.query.jdm.Kind;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.node.Node;
@@ -102,15 +101,18 @@ public class UpdateFacilityTest extends XQueryBaseTest {
   }
 
   @Test
-  public void transformIllegalExpression() {
-    // Two attributes with the same name (insert applied before delete).
-    assertThrows(DocumentException.class,
-                 () -> new Query("copy $c := <x a='a'/> modify (delete node $c/@a, insert node attribute a { 'b' } into $c) return $c").execute(ctx));
+  public void transformReplacesAnAttribute() {
+    // The names are checked after all updates (XQuery Update 1.0 §3.2.2), so that only the new attribute counts.
+    Sequence res = new Query(
+                             "copy $c := <x a='a'/> modify (delete node $c/@a, insert node attribute a { 'b' } into $c) return $c").execute(ctx);
+    Node<?> x = ctx.getNodeFactory().element(new QNm("x"));
+    x.setAttribute(new QNm("a"), new Una("b"));
+    ResultChecker.dCheck(x, res, false);
   }
 
   @Test
   public void transformIllegalExpressionSecond() {
-    // Two attributes with the same name (insert applied before delete).
+    // Two attributes with the same name: the inserted one and the one that replaces the old one.
     assertThrows(QueryException.class,
                  () -> new Query("copy $c := <x a='a'/> modify (delete node $c/@a, insert node attribute a { 'b' } into $c, replace node $c/@a with attribute a { 'b' }) return $c").execute(ctx));
   }

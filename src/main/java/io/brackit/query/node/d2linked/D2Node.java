@@ -474,7 +474,7 @@ public abstract class D2Node extends AbstractNode<D2Node> {
   public void delete() throws DocumentException {
     if (parent != null) {
       if (getKind() == Kind.ATTRIBUTE) {
-        parent.deleteAttribute(getName());
+        ((ElementD2Node) parent).deleteAttribute(this);
       } else {
         parent.deleteChild(this);
       }

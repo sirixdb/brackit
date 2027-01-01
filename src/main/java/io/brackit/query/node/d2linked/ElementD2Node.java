@@ -164,9 +164,15 @@ public final class ElementD2Node extends ParentD2Node implements Scope {
 
   @Override
   public boolean deleteAttribute(QNm name) throws DocumentException {
+    final D2Node attribute = getAttribute(name);
+    return attribute != null && deleteAttribute(attribute);
+  }
+
+  /** Two attributes may have the same name until all updates of a query are applied, so that only one is meant. */
+  boolean deleteAttribute(D2Node deleted) {
     D2Node prev = null;
     for (D2Node attribute = firstAttribute; attribute != null; attribute = attribute.sibling) {
-      if (attribute.getName().equals(name)) {
+      if (attribute == deleted) {
         if (prev != null) {
           prev.sibling = attribute.sibling;
         } else {

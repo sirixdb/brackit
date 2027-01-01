@@ -614,6 +614,27 @@ public class ErrorCode {
                                                                               "XUDY0017");
 
   /**
+   * err:XUDY0021 - the updates would give an invalid document, as an element with two attributes of one name
+   */
+  public static final QNm ERR_UPDATE_RESULT_IS_INVALID = new QNm(Namespaces.ERR_NSURI,
+                                                                 Namespaces.ERR_PREFIX,
+                                                                 "XUDY0021");
+
+  /**
+   * err:XUDY0023 - an update would bind a prefix to another namespace than the one in scope
+   */
+  public static final QNm ERR_UPDATE_NAMESPACE_CONFLICT = new QNm(Namespaces.ERR_NSURI,
+                                                                  Namespaces.ERR_PREFIX,
+                                                                  "XUDY0023");
+
+  /**
+   * err:XUDY0024 - two updates would bind a prefix of one element to different namespaces
+   */
+  public static final QNm ERR_UPDATE_CONFLICTING_NEW_NAMESPACES = new QNm(Namespaces.ERR_NSURI,
+                                                                          Namespaces.ERR_PREFIX,
+                                                                          "XUDY0024");
+
+  /**
    * err:XUDY0027
    */
   public static final QNm ERR_UPDATE_INSERT_TARGET_IS_EMPTY_SEQUENCE = new QNm(Namespaces.ERR_NSURI,

@@ -30,6 +30,9 @@ package io.brackit.query.update.op;
 import io.brackit.query.QueryException;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.StructuredItem;
+import io.brackit.query.jdm.Kind;
+import io.brackit.query.jdm.Scope;
+import io.brackit.query.jdm.Stream;
 import io.brackit.query.jdm.node.Node;
 
 /**
@@ -54,6 +57,39 @@ public class RenameOp implements UpdateOp {
   public void apply(StructuredItem executionTarget) throws QueryException {
     Node<?> executionNode = (Node<?>) executionTarget;
     executionNode.setName(name);
+    if (executionNode.getKind() == Kind.ELEMENT && name.getPrefix().isEmpty()) {
+      bindDefaultNamespace(executionNode, name.getNamespaceURI());
+    }
+  }
+
+  /** The default namespace of the new name holds for the element, but not for its content, which keeps its names. */
+  private static void bindDefaultNamespace(Node<?> element, String uri) {
+    final Scope scope = element.getScope();
+    final String previous = scope == null ? uri : scope.defaultNS();
+    if (previous.equals(uri)) {
+      return;
+    }
+    for (Node<?> child = element.getFirstChild(); child != null; child = child.getNextSibling()) {
+      if (child.getKind() == Kind.ELEMENT && !declaresDefaultNamespace(child.getScope())) {
+        child.getScope().setDefaultNS(previous);
+      }
+    }
+    scope.setDefaultNS(uri);
+  }
+
+  private static boolean declaresDefaultNamespace(Scope scope) {
+    try (Stream<String> prefixes = scope.localPrefixes()) {
+      for (String prefix = prefixes.next(); prefix != null; prefix = prefixes.next()) {
+        if (prefix.isEmpty()) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  final QNm getName() {
+    return name;
   }
 
   @Override

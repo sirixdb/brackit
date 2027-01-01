@@ -29,6 +29,7 @@ package io.brackit.query.update;
 
 import io.brackit.query.update.json.op.PendingJsonUpdates;
 import io.brackit.query.update.op.OpType;
+import io.brackit.query.update.op.PendingAttributeUpdates;
 import io.brackit.query.update.op.UpdateOp;
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryContext;
@@ -129,7 +130,7 @@ public final class UpdateList {
       }
     }
 
-    final List<UpdateOp> ordered = PendingJsonUpdates.inOrder(ops);
+    final List<UpdateOp> ordered = PendingJsonUpdates.inOrder(PendingAttributeUpdates.inOrder(ops));
 
     // Collect all target identities marked for deletion
     final Set<Object> deletedTargetIdentities = new HashSet<>();
