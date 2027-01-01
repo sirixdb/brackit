@@ -3858,6 +3858,11 @@ public class JsoniqParser extends Tokenizer {
     return decl;
   }
 
+  @Override
+  protected boolean hasReferencesInDoubleQuotes() {
+    return true;
+  }
+
   private AST stringLiteral(boolean cond, boolean skipWS) throws TokenizerException {
     Token la = skipWS ? laStringSkipWS(cond) : laString(cond);
     if (la == null) {

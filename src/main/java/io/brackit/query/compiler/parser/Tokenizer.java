@@ -1276,14 +1276,14 @@ public class Tokenizer {
     return input;
   }
 
-  protected String scanString(int pos, char escapeChar, boolean isXml) {
+  private String scanString(int pos, char escapeChar, boolean references, boolean escapes) {
     int e = pos;
     int s = e;
     int len = 0;
     char c;
     while (e < end) {
       c = input[e++];
-      if (c == escapeChar || isXml && c == '&' || !isXml && c == '\\') {
+      if (c == escapeChar || references && c == '&' || escapes && c == '\\') {
         break;
       } else {
         len++;
@@ -1304,7 +1304,7 @@ public class Tokenizer {
       String s = scanPredefEntityRef(spos, cond);
       s = s != null ? s : scanCharRef(spos, cond);
       s = s != null ? s : scanEscape(spos, '\'', "'");
-      s = s != null ? s : scanString(spos, '\'', true);
+      s = s != null ? s : scanString(spos, '\'', true, false);
       if (s != null) {
         buf.append(s);
         spos = lastScanEnd;
@@ -1315,7 +1315,36 @@ public class Tokenizer {
     return buf.toString();
   }
 
+  /**
+   * Whether {@code &lt;} and {@code &#9;} in a double-quoted literal are references. They are in a query, where both
+   * kinds of literals follow the same rule. JSON data and the paths of an index know no references.
+   */
+  protected boolean hasReferencesInDoubleQuotes() {
+    return false;
+  }
+
+  /**
+   * A reference, or an ampersand that cannot be the start of one: the literal may be JSON that was copied into the
+   * query, and there an ampersand is a character like any other.
+   */
+  private String scanReferenceOrAmpersand(int pos, boolean cond) throws TokenizerException {
+    if (pos >= end || input[pos] != '&') {
+      return null;
+    }
+    int e = pos + 1;
+    if (e < end && input[e] == '#') {
+      return scanCharRef(pos, cond);
+    }
+    Token name = laNCName(e);
+    if (name != null && la(name, ";") != null) {
+      return scanPredefEntityRef(pos, cond);
+    }
+    lastScanEnd = e;
+    return "&";
+  }
+
   private String scanQuotStringLiteral(int pos, boolean cond) throws TokenizerException {
+    boolean references = hasReferencesInDoubleQuotes();
     lastScanEnd = pos;
     StringBuilder buf = new StringBuilder();
     int spos = pos;
@@ -1323,7 +1352,8 @@ public class Tokenizer {
       String s = scanJsonPredefCharRef(spos, cond);
       s = s != null ? s : scanJsonCharRef(spos, cond);
       s = s != null ? s : scanEscape(spos, '"', "\"");
-      s = s != null ? s : scanString(spos, '"', false);
+      s = s != null ? s : references ? scanReferenceOrAmpersand(spos, cond) : null;
+      s = s != null ? s : scanString(spos, '"', references, true);
       if (s != null) {
         buf.append(s);
         spos = lastScanEnd;

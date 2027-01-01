@@ -3,12 +3,19 @@ package io.brackit.query.compiler.parser;
 import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
 import io.brackit.query.QueryException;
+import io.brackit.query.atomic.QNm;
+import io.brackit.query.atomic.Str;
+import io.brackit.query.function.json.JSONParser;
 import io.brackit.query.jdm.Item;
 import io.brackit.query.jdm.XMLChar;
+import io.brackit.query.util.path.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,9 +32,10 @@ public class CharacterReferenceTest {
   }
 
   /** The places where a reference can stand, with % in place of the text. */
-  private static final String[] PLACES = { "'%'", "string(<a>%</a>)", "string(<a b='%'/>/@b)",
-      "string(<a b=\"%\"/>/@b)", "string(<a>{'%'}</a>)", "string(<a b=\"{'%'}\"/>/@b)", "string(text {'%'})",
-      "string(attribute b {'%'})", "string(comment {'%'})", "string(element a {'%'})", "concat('%', '')" };
+  private static final String[] PLACES = { "'%'", "\"%\"", "concat(\"%\", \"\")", "string(<a>{\"%\"}</a>)",
+      "string(<a>%</a>)", "string(<a b='%'/>/@b)", "string(<a b=\"%\"/>/@b)", "string(<a>{'%'}</a>)",
+      "string(<a b=\"{'%'}\"/>/@b)", "string(text {'%'})", "string(attribute b {'%'})", "string(comment {'%'})",
+      "string(element a {'%'})", "concat('%', '')" };
 
   @ParameterizedTest
   @CsvSource({ "a&#13;b, 13", "a&#xD;b, 13", "a&#xd;b, 13", "a&#00013;b, 13", "a&#10;b, 10", "a&#9;b, 9",
@@ -48,7 +56,47 @@ public class CharacterReferenceTest {
   @Test
   public void aReferenceMayBeAKey() {
     assertEquals("1", value("{'a&#13;b': 1}.'a&#13;b'"));
+    assertEquals("1", value("{\"a&#13;b\": 1}.\"a&#xD;b\""));
+    assertEquals("1", value("{\"a&#13;b\": 1}.'a&#xD;b'"));
+    assertEquals("1", value("{'a&#13;b': 1}{\"a&#xD;b\"}.\"a&#13;b\""));
     assertEquals("1", value("{'a&#13;b': 1}.(codepoints-to-string((97, 13, 98)))"));
+  }
+
+  /** XQuery 3.1 §2.4.1 and §3.1.1: both kinds of string literal know the same references. */
+  @Test
+  public void predefinedEntitiesInBothKindsOfLiterals() {
+    for (String place : PLACES) {
+      assertEquals("<>&'\"", value(place.replace("%", "&lt;&gt;&amp;&apos;&quot;")), place);
+      assertEquals("&lt;", value(place.replace("%", "&amp;lt;")), place);
+    }
+    assertEquals("a\"b\"", value("\"a&quot;b\"\"\""));
+    assertEquals("[\"a\\\"\\n\"]", print("[\"a&quot;&#10;\"]"));
+  }
+
+  /**
+   * A double-quoted literal is also a string of JSON, in which an ampersand is a character like any other. It stays
+   * one where it cannot be the start of a reference.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = { "&", "a & b", "a&", "&&", "a&b", "a&b c;", "?a=1&b=2;", "& amp;", "&1;", "&;", "&-a;" })
+  public void anAmpersandThatStartsNoReferenceIsTextInDoubleQuotes(String text) {
+    assertEquals(text, value("\"" + text + "\""));
+    assertEquals(text, value("\"" + text + "&amp;\"").replaceAll("&$", ""));
+  }
+
+  /** JSON has no references: what the JSON functions read stays as it is, and so do the names in a path. */
+  @Test
+  public void dataOutsideOfAQueryHasNoReferencesInDoubleQuotes() {
+    assertEquals("a&#13;&amp;&b", ((Str) new JSONParser("\"a&#13;&amp;&b\"").parse()).stringValue());
+    assertEquals(Path.parse("\"a&amp;b\""), new Path<QNm>().self().child(new QNm("a&amp;b")));
+  }
+
+  private static String print(String query) {
+    StringWriter out = new StringWriter();
+    PrintWriter writer = new PrintWriter(out);
+    new Query(query).serialize(new BrackitQueryContext(), writer);
+    writer.flush();
+    return out.toString();
   }
 
   /** CR and CR LF as written in the query are one line ending. U+0085 and U+2028 are none in XML 1.0. */
@@ -72,6 +120,8 @@ public class CharacterReferenceTest {
   @ValueSource(strings = { "&#0;", "&#1;", "&#x1F;", "&#xD800;", "&#xFFFE;", "&#x110000;", "&#99999999999999999999;" })
   public void referencesToNoCharacterAreRefused(String reference) {
     assertRefused("XQST0090", reference);
+    QueryException e = assertThrows(QueryException.class, () -> new Query("\"" + reference + "\""), reference);
+    assertEquals("XQST0090", e.getCode().getLocalName(), reference);
   }
 
   /** XPST0003: what starts like a reference has to be one. */
@@ -82,9 +132,18 @@ public class CharacterReferenceTest {
     assertRefused("XPST0003", reference);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = { "&#", "&#;", "&#x", "&#x;", "&#9", "&#a;", "&#xg;", "a&#1a;b", "&foo;", "&nbsp;", "&LT;",
+      "&lt;&é;" })
+  public void incompleteReferencesInDoubleQuotesAreRefused(String reference) {
+    QueryException e = assertThrows(QueryException.class, () -> new Query("\"" + reference + "\""), reference);
+    assertEquals("XPST0003", e.getCode().getLocalName(), reference);
+    assertInstanceOf(Tokenizer.TokenizerException.class, e.getCause(), reference);
+  }
+
   private static void assertRefused(String code, String reference) {
-    for (String query : new String[] { "'" + reference + "'", "<a>" + reference + "</a>", "<a b='" + reference + "'/>",
-        "'" + reference }) {
+    for (String query : new String[] { "'" + reference + "'", "string('" + reference + "')", "<a>" + reference + "</a>",
+        "<a b='" + reference + "'/>", "'" + reference }) {
       QueryException e = assertThrows(QueryException.class, () -> new Query(query), query);
       assertEquals(code, e.getCode().getLocalName(), query);
       assertInstanceOf(Tokenizer.TokenizerException.class, e.getCause(), query);
@@ -103,7 +162,7 @@ public class CharacterReferenceTest {
         references.append(c % 2 == 0 ? "&#" + c + ";" : "&#x" + Integer.toHexString(c) + ";");
       }
     }
-    for (String place : new String[] { "'%'", "string(<a>%</a>)", "string(<a b='%'/>/@b)" }) {
+    for (String place : new String[] { "'%'", "\"%\"", "string(<a>%</a>)", "string(<a b='%'/>/@b)" }) {
       assertEquals(expected.toString(), value(place.replace("%", references)), place);
     }
   }

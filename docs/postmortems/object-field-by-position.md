@@ -11,6 +11,6 @@
   for the same reason before, `ArrayObject` and array slices had not.
 - Why tests missed it: no test selected a field by position.
 - Regression test: `ObjectConstructorKeyTest.aFieldCanBeSelectedByPosition`, `aPositionWithoutAFieldIsAnError` and
-  `aPositionWithoutAnEntryIsAnError`; 8 of 9 cases failed before the change, all pass after it
+  `aPositionWithoutAnEntryIsAnError`; 7 of 9 cases failed before the change, all pass after it
 - Lesson: after a repair, search for the same catch clause or cast in the sibling classes
   ([Lessons](../LESSONS.md)).
