@@ -139,6 +139,11 @@ public abstract class ConstructedNodeBuilder {
     return sink.addNode(ctx, contentNode);
   }
 
+  /**
+   * The values of the content as one string, with a blank between each pair of them.
+   *
+   * @return null if the content has no value
+   */
   protected String buildTextContent(Sequence source) {
     if (source == null) {
       return null;
@@ -149,12 +154,13 @@ public abstract class ConstructedNodeBuilder {
     StringBuilder buf = new StringBuilder();
     try (Iter it = source.iterate()) {
       Item item = it.next();
-      if (item != null) {
+      if (item == null) {
+        return null;
+      }
+      buf.append(item.atomize().stringValue());
+      while ((item = it.next()) != null) {
+        buf.append(' ');
         buf.append(item.atomize().stringValue());
-        while ((item = it.next()) != null) {
-          buf.append(' ');
-          buf.append(item.atomize().stringValue());
-        }
       }
     }
     return buf.toString();
@@ -289,43 +295,8 @@ public abstract class ConstructedNodeBuilder {
   }
 
   protected String buildPIContent(Sequence s) {
-    StringBuilder buf = new StringBuilder();
-
-    Atomic atomic;
-    if (s != null) {
-      if (s instanceof Item) {
-        atomic = ((Item) s).atomize();
-
-        if (!atomic.type().instanceOf(Type.STR)) {
-          atomic = Cast.cast(null, atomic, Type.STR, true);
-        }
-
-        buf.append(atomic.stringValue());
-      } else {
-        boolean first = true;
-        try (Iter it = s.iterate()) {
-          Item item;
-          while ((item = it.next()) != null) {
-            atomic = item.atomize();
-
-            if (!atomic.type().instanceOf(Type.STR)) {
-              atomic = Cast.cast(null, atomic, Type.STR, true);
-            }
-
-            String str = atomic.stringValue();
-            if (!str.isEmpty()) {
-              if (!first) {
-                buf.append(' ');
-              }
-              first = false;
-              buf.append(str);
-            }
-          }
-        }
-      }
-    }
-
-    return checkPIContent(buf.toString());
+    final String content = buildTextContent(s);
+    return content == null ? "" : checkPIContent(content);
   }
 
   /** The content without leading whitespace, which would be taken for the separator after the target. */

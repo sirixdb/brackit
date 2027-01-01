@@ -61,34 +61,8 @@ public class CommentExpr extends ConstructedNodeBuilder implements Expr {
   public Item evaluateToItem(QueryContext ctx, Tuple tuple) {
     // See XQuery 3.7.3.6 Computed Comment Constructors
     Sequence sequence = expr.evaluate(ctx, tuple);
-    StringBuilder buf = new StringBuilder("");
-
-    if (sequence != null) {
-      if (sequence instanceof Item) {
-        String s = ((Item) sequence).atomize().stringValue();
-        buf.append(s);
-      } else {
-        boolean first = true;
-        Iter it = sequence.iterate();
-        try {
-          Item item;
-          while ((item = it.next()) != null) {
-            String s = item.atomize().stringValue();
-            if (!s.isEmpty()) {
-              if (!first) {
-                buf.append(' ');
-              }
-              first = false;
-              buf.append(s);
-            }
-          }
-        } finally {
-          it.close();
-        }
-      }
-    }
-
-    String content = buf.toString();
+    final String text = buildTextContent(sequence);
+    final String content = text == null ? "" : text;
 
     if (content.contains("--") || content.endsWith("-")) {
       throw new QueryException(ErrorCode.ERR_COMMENT_WOULD_CONTAIN_ILLEGAL_HYPHENS,

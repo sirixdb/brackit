@@ -102,11 +102,14 @@ public class ReplaceValue extends ConstructedNodeBuilder implements Expr {
 
     Sequence source = sourceExpr.evaluate(ctx, tuple);
     String text = buildTextContent(source);
+    if (text == null) {
+      text = "";
+    }
 
     if (node.getKind() == Kind.ELEMENT) {
       ctx.addPendingUpdate(new ReplaceElementContentOp(node, new Una(text)));
     } else {
-      if ((text != null) && (!text.isEmpty())) {
+      if (!text.isEmpty()) {
         if (node.getKind() == Kind.COMMENT) {
           if (text.contains("--") || text.endsWith("-")) {
             throw new QueryException(ErrorCode.ERR_COMMENT_WOULD_CONTAIN_ILLEGAL_HYPHENS,

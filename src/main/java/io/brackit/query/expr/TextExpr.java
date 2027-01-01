@@ -56,31 +56,12 @@ public class TextExpr extends ConstructedNodeBuilder implements Expr {
   public Item evaluateToItem(QueryContext ctx, Tuple tuple) {
     // See XQuery 3.7.3.4 Computed Text Constructors
     Sequence sequence = expr.evaluate(ctx, tuple);
-    StringBuilder buf = new StringBuilder();
+    final String content = buildTextContent(sequence);
 
-    if (sequence != null) {
-      if (sequence instanceof Item) {
-        String s = ((Item) sequence).atomize().stringValue();
-        buf.append(s);
-      } else {
-        boolean first = true;
-        try (Iter it = sequence.iterate()) {
-          Item item;
-          while ((item = it.next()) != null) {
-            String s = item.atomize().stringValue();
-            if (!s.isEmpty()) {
-              if (!first) {
-                buf.append(' ');
-              }
-              first = false;
-              buf.append(s);
-            }
-          }
-        }
-      }
+    if (content == null) {
+      // XQuery 3.1 §3.9.3.4: no text node for an empty sequence
+      return null;
     }
-
-    String content = buf.toString();
 
     if (appendOnly) {
       ((Node<?>) tuple.get(tuple.getSize() - 1)).append(Kind.TEXT, null, new Str(content));
