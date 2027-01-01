@@ -350,7 +350,7 @@ tests = ["io.brackit.query.compiler.optimizer.CorrelatedTableJoinTest", "io.brac
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.TopDownPipeline"
-tests = ["io.brackit.query.compiler.optimizer.WindowClauseTest"]
+tests = ["io.brackit.query.compiler.optimizer.WindowClauseTest", "io.brackit.query.operator.NestedFlworTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.ScopeWalker"

@@ -27,6 +27,7 @@
  */
 package io.brackit.query.compiler.optimizer.walker.topdown;
 
+import java.util.List;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
 import io.brackit.query.BrackitQueryContext;
@@ -76,7 +77,11 @@ public final class GroupByAggregates extends AggFunChecker {
     // Define the substitute aggregate bindings
     // only for those non-grouping variables, which are really
     // referenced after the grouping.
+    List<?> own = (List<?>) node.getProperty(LetBindToLeftJoin.OWN_VARIABLES);
     for (Var var : findScope(node).localBindings()) {
+      if (own != null && !own.contains(var.var)) {
+        continue; // a variable of the enclosing expression
+      }
       AST aggSpec = findAggSpec(node, var);
       if (aggSpec == null) {
         aggSpec = addAggSpec(node, var);

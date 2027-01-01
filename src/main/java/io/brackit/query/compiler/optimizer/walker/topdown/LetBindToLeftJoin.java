@@ -27,6 +27,8 @@
  */
 package io.brackit.query.compiler.optimizer.walker.topdown;
 
+import java.util.List;
+import java.util.ArrayList;
 import io.brackit.query.atomic.Bool;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.util.Cmp;
@@ -37,6 +39,8 @@ import io.brackit.query.compiler.XQ;
  * @author Sebastian Baechle
  */
 public class LetBindToLeftJoin extends AggFunChecker {
+
+  static final String OWN_VARIABLES = "ownVariables";
 
   @Override
   protected AST visit(AST node) {
@@ -66,6 +70,8 @@ public class LetBindToLeftJoin extends AggFunChecker {
 
     // copy the nested pipeline as right input
     AST rightIn = let.getChild(1).getChild(0).copyTree();
+
+    markOwnVariables(rightIn, new ArrayList<>());
 
     // locate end of the nested pipeline
     // and create a copy of the return expression
@@ -109,6 +115,28 @@ public class LetBindToLeftJoin extends AggFunChecker {
     snapshot();
     refreshScopes(insertJoinAfter, true);
     return insertJoinAfter;
+  }
+
+  /**
+   * The pipeline becomes a part of the enclosing one, but its group by clauses join its own variables only (XQuery 3.1
+   * §3.12.7); those of the enclosing expression keep their value. {@link GroupByAggregates} reads the property.
+   */
+  private static void markOwnVariables(AST operator, List<QNm> own) {
+    if (operator.getType() == XQ.Join) {
+      for (int i = 0; i < operator.getChildCount(); i++) {
+        markOwnVariables(operator.getChild(i), own);
+      }
+    } else if (operator.getType() != XQ.End) {
+      if (operator.getType() == XQ.GroupBy && operator.getProperty(OWN_VARIABLES) == null) {
+        operator.setProperty(OWN_VARIABLES, List.copyOf(own));
+      }
+      for (int i = 0; i < operator.getChildCount() - 1; i++) {
+        if (operator.getChild(i).getType() == XQ.TypedVariableBinding) {
+          own.add((QNm) operator.getChild(i).getChild(0).getValue());
+        }
+      }
+      markOwnVariables(operator.getLastChild(), own);
+    }
   }
 
   private AST createJoin(AST leftIn, AST rightIn, AST post, AST out) {

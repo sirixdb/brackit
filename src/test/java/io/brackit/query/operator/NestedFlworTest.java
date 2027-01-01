@@ -29,7 +29,13 @@ public class NestedFlworTest {
       "for $a in (2,1) return for $b in (1,2) let $g := 1 group by $g return fn:count($b) | 2 2",
       "for $a in (5,6) return for $b in (1,1,2) group by $b return $a | 5 5 6 6",
       "for $a in (5,6) return for $c in (1,2) return for $b in (2,1) order by $b return $a*100+$c*10+$b | 511 512 521 522 611 612 621 622",
-      "for $a in (1,2) order by $a descending return for $b in (1,2) return $a*10+$b | 21 22 11 12" })
+      "for $a in (1,2) order by $a descending return for $b in (1,2) return $a*10+$b | 21 22 11 12",
+      "for $a in (5,6) return (for $b in (1,1,2) group by $b return fn:count($a)) | 1 1 1 1",
+      "for $a in (5,6) return (for $b in (1,1,2) group by $b where $a eq 5 return [$a,$b]) | [5,1] [5,2]",
+      "for $a in (5,6) let $x := for $b in (1,1,2) group by $b return $a return fn:count($x) | 2 2",
+      "for $a in (5,6) let $x := for $b in (5,5,2) where $b eq $a group by $b return ($b,$a) return fn:count($x) | 2 0",
+      "for $a in (4,2,1) let $x := for $b in (1,1,1,'a') group by $b return fn:min($b) return $a | 4 2 1",
+      "for $a in (4,2) let $x := for $b in (1,2,1) group by $b return [$a,$b] return ($a,$x) | 4 [4,1] [4,2] 2 [2,1] [2,2]" })
   public void clausesSeeTheTuplesOfTheirExpression(String query, String expected) {
     assertEquals(expected, run(query), query);
   }
