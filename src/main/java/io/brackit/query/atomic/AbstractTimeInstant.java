@@ -45,6 +45,8 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
 
   private static final int MINUTES_PER_DAY = 24 * 60;
 
+  private static final int MICROS_PER_MINUTE = 60_000_000;
+
   /**
    * The timezone of this machine when the class was loaded.
    *
@@ -186,7 +188,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
       final int offset = timezone.getHours() * 60 + timezone.getMinutes();
       minutes += timezone.isNegative() ? offset : -offset;
     }
-    return minutes * 60_000_000 + getMicros();
+    return minutes * MICROS_PER_MINUTE + getMicros();
   }
 
   private int compareFields(TimeInstant a, TimeInstant b) {
@@ -296,59 +298,16 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
                   newTimezone);
   }
 
+  /** F&O 3.1 §9.7: the length of time between the two points in time. */
   protected DTD subtract(AbstractTimeInstant b) {
-    AbstractTimeInstant a = this;
-
-    if (a.getTimezone() != null) {
-      a = a.canonicalize();
-    }
-    if (b.getTimezone() != null) {
-      b = b.canonicalize();
-    }
-
-    // Ensure a >= b so the rest of the routine computes |a - b|; remember the sign.
-    boolean negative = false;
-    if (a.cmp(b) < 0) {
-      AbstractTimeInstant tmp = a;
-      a = b;
-      b = tmp;
-      negative = true;
-    }
-
-    // Date subtraction via Julian Day Numbers — eliminates the field-by-field borrow logic
-    // (and its bugs) for the y/m/d component. Time-of-day is handled with a simple borrow.
-    long dayDiff = julianDayNumber(a.getYear(), a.getMonth(), a.getDay()) - julianDayNumber(b.getYear(),
-                                                                                            b.getMonth(),
-                                                                                            b.getDay());
-
-    int micros = a.getMicros() - b.getMicros();
-    int minutes = a.getMinutes() - b.getMinutes();
-    int hours = a.getHours() - b.getHours();
-
-    if (micros < 0) {
-      micros += 60_000_000;
-      minutes -= 1;
-    }
-    if (minutes < 0) {
-      minutes += 60;
-      hours -= 1;
-    }
-    if (hours < 0) {
-      hours += 24;
-      dayDiff -= 1;
-    }
-    // dayDiff cannot go negative here because a >= b after the swap.
-
-    // DTD's days field is now int (widened from short); Integer.MAX_VALUE days is
-    // ~5.8 million years, more than enough for any realistic dateTime subtraction. We
-    // still defend against overflow on the long → int narrowing.
-    if (dayDiff > Integer.MAX_VALUE) {
-      throw new QueryException(ErrorCode.ERR_OVERFLOW_UNDERFLOW_IN_DURATION,
-                               "xs:dateTime subtraction yields a duration of %d days, exceeding Integer.MAX_VALUE",
-                               dayDiff);
-    }
-
-    return new DTD(negative, (int) dayDiff, (byte) hours, (byte) minutes, micros);
+    final long difference = instant() - b.instant();
+    final long micros = Math.abs(difference);
+    final long minutes = micros / MICROS_PER_MINUTE;
+    return new DTD(difference < 0,
+                   (int) (minutes / MINUTES_PER_DAY),
+                   (byte) (minutes / 60 % 24),
+                   (byte) (minutes % 60),
+                   (int) (micros % MICROS_PER_MINUTE));
   }
 
   /**
@@ -360,7 +319,8 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     int a = (14 - month) / 12;
     long y = year + 4800L - a;
     int m = month + 12 * a - 3;
-    return day + (153L * m + 2) / 5 + 365L * y + y / 4 - y / 100 + y / 400 - 32045L;
+    return day + (153L * m + 2) / 5 + 365L * y + Math.floorDiv(y, 4) - Math.floorDiv(y, 100) + Math.floorDiv(y, 400)
+        - 32045L;
   }
 
   private static int fQuotient(int a, int low, int high) {

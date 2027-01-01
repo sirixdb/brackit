@@ -136,6 +136,37 @@ public class ImplicitTimezoneTest {
     }
   }
 
+  /** F&O 3.1 §9.7.2 to §9.7.4: the difference of the points in time, whatever timezones the values are written with. */
+  @ParameterizedTest
+  @CsvSource({ "xs:time('08:00:00+09:00'), xs:time('17:00:00-06:00'), -P1D",
+      "xs:time('11:12:00Z'), xs:time('04:00:00Z'), PT7H12M",
+      "xs:time('11:00:00-05:00'), xs:time('21:30:00+05:30'), PT0S",
+      "xs:time('24:00:00'), xs:time('23:59:59'), -PT23H59M59S", "xs:time('12:00:00'), xs:time('12:00:00+00:30'), PT30M",
+      "xs:date('2000-10-15-05:00'), xs:date('2000-10-10+02:00'), P5DT7H",
+      "xs:date('2000-10-30'), xs:date('1999-11-28'), P337D", "xs:date('2000-10-30'), xs:date('1999-11-28Z'), P337D",
+      "xs:date('2020-01-01'), xs:date('2020-01-01+01:00'), PT1H",
+      "xs:date('2020-01-01+01:00'), xs:date('2020-01-01'), -PT1H",
+      "xs:dateTime('2000-10-30T06:12:00-05:00'), xs:dateTime('1999-11-28T09:00:00Z'), P337DT2H12M",
+      "xs:dateTime('2020-03-01T00:00:00'), xs:dateTime('2020-02-28T23:59:59.5Z'), P1DT0.5S" })
+  public void differences(String left, String right, String expected) {
+    assertEquals(expected, new Query(left + " - " + right).execute(new BrackitQueryContext()).toString());
+  }
+
+  /** a - b added to b is a, and b - a is the same length with the other sign. */
+  @Test
+  public void aDifferenceLeadsBack() {
+    Random random = new Random(20270102);
+    for (int i = 0; i < 20000; i++) {
+      DateTime a = new DateTime(date(random) + "T" + time(random) + zone(random));
+      DateTime b = new DateTime(date(random) + "T" + time(random) + zone(random));
+      if (a.getYear() > 1 && b.getYear() > 1) {
+        DTD difference = a.subtract(b);
+        assertEquals(a, b.add(difference), a + " - " + b);
+        assertEquals(difference, new DTD("PT0S").subtract(b.subtract(a)), a + " - " + b);
+      }
+    }
+  }
+
   private static boolean hasZone(Atomic value) {
     return ((AbstractTimeInstant) value).getTimezone() != null;
   }
@@ -173,5 +204,20 @@ public class ImplicitTimezoneTest {
     StringWriter out = new StringWriter();
     new Query(query).serialize(new BrackitQueryContext(), new PrintWriter(out, true));
     assertEquals(expected, out.toString(), query);
+  }
+
+  /** The days follow each other in every year that a date can have, also long before our era. */
+  @Test
+  public void everyDayIsOneDayAfterTheOther() {
+    for (int year = -32768; year < 32767; year++) {
+      Date last = new Date((short) year, (byte) 12, (byte) 31, null);
+      Date next = new Date((short) (year + 1), (byte) 1, (byte) 1, null);
+      assertEquals("P1D", next.subtract(last).toString(), last.toString());
+      Date february = new Date((short) year, (byte) 2, (byte) 28, null);
+      Date march = new Date((short) year, (byte) 3, (byte) 1, null);
+      assertEquals(Math.floorMod(year, 4) == 0 && Math.floorMod(year, 100) != 0 || Math.floorMod(year, 400) == 0
+          ? "P2D"
+          : "P1D", march.subtract(february).toString(), march.toString());
+    }
   }
 }
