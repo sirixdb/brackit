@@ -76,7 +76,7 @@ import io.brackit.query.jdm.XMLChar;
  * @author Sebastian Baechle
  */
 public class Cast implements Expr {
-  private static final Pattern LANGUAGE = Pattern.compile("[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*");
+  private static final Pattern LANGUAGE = Pattern.compile("[a-zA-Z]{1,8}+(-[a-zA-Z0-9]{1,8}+)*+");
 
   private final StaticContext sctx;
   private final Expr expr;

@@ -38,8 +38,8 @@ public abstract class AbstractDuration extends AbstractAtomic implements Duratio
   /** Equal durations can have different types, and a zero has no sign; the sign of the others is left out. */
   @Override
   public final int hashCode() {
-    int months = (getYears() << 4) ^ getMonths();
-    int minutes = (getDays() << 11) ^ (getHours() << 6) ^ getMinutes();
+    int months = (getYears() << 4) ^ (getMonths() & 0xff);
+    int minutes = (getDays() << 11) ^ ((getHours() & 0xff) << 6) ^ (getMinutes() & 0xff);
     return mix(mix(months) ^ minutes) ^ getMicros();
   }
 

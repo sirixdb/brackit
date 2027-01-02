@@ -60,7 +60,7 @@ public abstract class AggFunChecker extends ScopeWalker {
   /** Follows the tuples also out of the input of a join, into its other parts. */
   protected static References findReferencesAfter(QNm var, AST operator) {
     List<AST> nodes = new ArrayList<>();
-    int afterGrouping = collect(var, operator.getLastChild(), nodes, NOT_GROUPED);
+    int afterGrouping = collect(var, operator.getChild(operator.getChildCount() - 1), nodes, NOT_GROUPED);
     for (AST op = operator; op.getParent().getType() != XQ.PipeExpr; op = op.getParent()) {
       AST parent = op.getParent();
       if (parent.getType() == XQ.Join) {

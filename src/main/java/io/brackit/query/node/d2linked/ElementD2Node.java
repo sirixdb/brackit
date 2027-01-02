@@ -199,6 +199,7 @@ public final class ElementD2Node extends ParentD2Node implements Scope {
   }
 
   @Override
+  @SuppressWarnings("javabugs:S2259") // The attribute chain contains only named AttributeD2Nodes, never comments.
   public D2Node setAttribute(QNm name, Atomic value) throws DocumentException {
     if (firstAttribute == null) {
       return firstAttribute = new AttributeD2Node(this, name, value);

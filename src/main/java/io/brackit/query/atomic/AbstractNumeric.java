@@ -306,6 +306,7 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
   }
 
   /** The integer part of a quotient (F&O 3.1 §4.2.5). It is exact also where it is larger than a long. */
+  @SuppressWarnings("java:S2111") // Preserve the exact binary quotient, including integer bits beyond long range.
   private static Numeric truncate(double quotient, double divisor) throws QueryException {
     final int i = (int) quotient;
     // a saturated int is not the integer part, and NaN is not equal to anything
@@ -476,6 +477,7 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
   }
 
   /** @param value neither zero nor infinite nor NaN */
+  @SuppressWarnings("java:S2111") // Rounding must use the binary value, not its shortest decimal representation.
   static double roundHalfToEven(double value, int precision) {
     if (precision >= 0 && precision <= 22) {
       // the powers of ten up to 10^22 are exact

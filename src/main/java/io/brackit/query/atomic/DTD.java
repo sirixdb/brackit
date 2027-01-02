@@ -147,6 +147,7 @@ public class DTD extends AbstractDuration {
     return of(signedDays() - other.signedDays(), signedMicrosOfDay() - other.signedMicrosOfDay());
   }
 
+  @SuppressWarnings("java:S2111") // Scale by the exact binary operand before rounding to microseconds.
   public DTD multiply(Dbl dbl) throws QueryException {
     final double v = dbl.doubleValue();
     if (Double.isNaN(v)) {
@@ -159,6 +160,7 @@ public class DTD extends AbstractDuration {
     return isExact(product) ? of(0, Math.round(product)) : of(totalMicros().multiply(new BigDecimal(v)));
   }
 
+  @SuppressWarnings("java:S2111") // Divide by the exact binary operand before rounding to microseconds.
   public DTD divide(Dbl dbl) throws QueryException {
     final double v = dbl.doubleValue();
     if (Double.isNaN(v)) {

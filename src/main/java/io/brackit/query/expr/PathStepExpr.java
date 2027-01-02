@@ -579,7 +579,22 @@ public class PathStepExpr implements Expr {
   }
 
   /** The first items of an array. */
-  record ItemArray(Item[] items, int size) {
+  static final class ItemArray {
+    private final Item[] items;
+    private final int size;
+
+    ItemArray(Item[] items, int size) {
+      this.items = items;
+      this.size = size;
+    }
+
+    Item[] items() {
+      return items;
+    }
+
+    int size() {
+      return size;
+    }
   }
 
   private static final class ItemArrayIter extends PathIter {

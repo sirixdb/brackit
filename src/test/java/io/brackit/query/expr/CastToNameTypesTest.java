@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -44,6 +45,15 @@ import io.brackit.query.QueryException;
  * of the type.
  */
 public class CastToNameTypesTest {
+  @Test
+  void languageSubtagsDoNotExhaustTheStack() {
+    // XML Schema Part 2 §3.3.3 allows any number of one-to-eight-character subtags.
+    String language = "en" + "-abcdefgh".repeat(10000);
+    assertEquals("90002", run("string-length(xs:language('" + language + "'))"));
+    assertEquals("false", run("'" + language + "-' castable as xs:language"));
+    assertEquals("err:FORG0001", run("xs:language('" + language + "9')"));
+  }
+
   private static String run(String query) {
     StringWriter out = new StringWriter();
     try {
