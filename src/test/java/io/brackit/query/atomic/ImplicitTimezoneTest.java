@@ -214,14 +214,13 @@ public class ImplicitTimezoneTest {
   /** The days follow each other in every year that a date can have, also long before our era. */
   /** The hash at the borders of a day, a month and a year, where the timezone changes the day. */
   @ParameterizedTest
-  @CsvSource({ "-0001-12-31T23:00:00-01:00, 0001-01-01T00:00:00Z",
-      "0001-01-01T00:30:00+01:00, -0001-12-31T23:30:00Z",
-      "-0001-02-29T23:30:00-01:00, -0001-03-01T00:30:00Z",
-      "2020-01-01T23:00:00-01:00, 2020-01-02T00:00:00Z", "2020-01-02T00:30:00+01:00, 2020-01-01T23:30:00Z",
-      "2020-01-30T23:30:00-01:00, 2020-01-31T00:30:00Z", "2020-01-31T23:30:00-01:00, 2020-02-01T00:30:00Z",
-      "2020-11-30T23:30:00-01:00, 2020-12-01T00:30:00Z", "2020-12-31T23:30:00-01:00, 2021-01-01T00:30:00Z",
-      "2020-02-01T00:30:00+01:00, 2020-01-31T23:30:00Z", "2020-01-01T00:30:00+01:00, 2019-12-31T23:30:00Z",
-      "2020-01-01T01:00:00+01:00, 2020-01-01T00:00:00Z", "2020-02-29T23:30:00-01:00, 2020-03-01T00:30:00Z" })
+  @CsvSource({ "-0001-12-31T23:00:00-01:00, 0001-01-01T00:00:00Z", "0001-01-01T00:30:00+01:00, -0001-12-31T23:30:00Z",
+      "-0001-02-29T23:30:00-01:00, -0001-03-01T00:30:00Z", "2020-01-01T23:00:00-01:00, 2020-01-02T00:00:00Z",
+      "2020-01-02T00:30:00+01:00, 2020-01-01T23:30:00Z", "2020-01-30T23:30:00-01:00, 2020-01-31T00:30:00Z",
+      "2020-01-31T23:30:00-01:00, 2020-02-01T00:30:00Z", "2020-11-30T23:30:00-01:00, 2020-12-01T00:30:00Z",
+      "2020-12-31T23:30:00-01:00, 2021-01-01T00:30:00Z", "2020-02-01T00:30:00+01:00, 2020-01-31T23:30:00Z",
+      "2020-01-01T00:30:00+01:00, 2019-12-31T23:30:00Z", "2020-01-01T01:00:00+01:00, 2020-01-01T00:00:00Z",
+      "2020-02-29T23:30:00-01:00, 2020-03-01T00:30:00Z" })
   public void equalInstantsHaveOneHash(String one, String other) {
     assertEquals(0, new DateTime(one).atomicCmp(new DateTime(other)));
     assertEquals(new DateTime(one).hashCode(), new DateTime(other).hashCode());
@@ -240,8 +239,7 @@ public class ImplicitTimezoneTest {
   }
 
   @ParameterizedTest
-  @CsvSource(delimiter = '|', value = {
-      "xs:date('-0001-12-31') + xs:dayTimeDuration('P1D') | 0001-01-01",
+  @CsvSource(delimiter = '|', value = { "xs:date('-0001-12-31') + xs:dayTimeDuration('P1D') | 0001-01-01",
       "xs:date('0001-01-01') - xs:dayTimeDuration('P1D') | -0001-12-31",
       "xs:date('-0001-12-31') + xs:yearMonthDuration('P1M') | 0001-01-31",
       "xs:date('0001-01-31') - xs:yearMonthDuration('P1M') | -0001-12-31",
@@ -249,8 +247,7 @@ public class ImplicitTimezoneTest {
       "xs:date('0001-02-28') - xs:yearMonthDuration('P1Y') | -0001-02-28",
       "xs:dateTime('-0001-12-31T24:00:00Z') | 0001-01-01T00:00:00Z",
       "xs:date('-0001-03-01') - xs:dayTimeDuration('P1D') | -0001-02-29",
-      "xs:date('-0004-03-01') - xs:dayTimeDuration('P1D') | -0004-02-28"
-  })
+      "xs:date('-0004-03-01') - xs:dayTimeDuration('P1D') | -0004-02-28" })
   public void calendarHasNoYearZero(String query, String expected) {
     queries(query, expected);
   }
@@ -266,9 +263,9 @@ public class ImplicitTimezoneTest {
       assertEquals("P1D", next.subtract(last).toString(), last.toString());
       Date february = new Date((short) year, (byte) 2, (byte) 28, null);
       Date march = new Date((short) year, (byte) 3, (byte) 1, null);
-      assertEquals(java.time.Year.isLeap(year < 0 ? year + 1 : year)
-          ? "P2D"
-          : "P1D", march.subtract(february).toString(), march.toString());
+      assertEquals(java.time.Year.isLeap(year < 0 ? year + 1 : year) ? "P2D" : "P1D",
+                   march.subtract(february).toString(),
+                   march.toString());
     }
   }
 }

@@ -96,20 +96,28 @@ public class QuerySnapshotTest {
       case 1 -> catching(deleteFirst, deleteSecond);
       case 2 -> new SequenceExpr(new Expr[] { deleteLast, caught });
       case 3 -> new SequenceExpr(new Expr[] { deleteLast, catching(failed, deleteSecond) });
-      case 4 -> catching(new SequenceExpr(new Expr[] { deleteLast,
-          catching(failed, new SequenceExpr(new Expr[] { deleteSecond, error })) }), empty);
-      case 5 -> catching(catching(failed, deleteSecond,
-          new TryCatchExpr.Name("FOAR0001", "http://www.w3.org/2005/xqt-errors")), deleteLast);
+      case 4 -> catching(new SequenceExpr(new Expr[] { deleteLast, catching(failed,
+                                                                            new SequenceExpr(new Expr[] { deleteSecond,
+                                                                                error })) }), empty);
+      case 5 -> catching(catching(failed,
+                                  deleteSecond,
+                                  new TryCatchExpr.Name("FOAR0001", "http://www.w3.org/2005/xqt-errors")), deleteLast);
       default -> throw new IllegalArgumentException();
     };
     MainModule module = new MainModule();
     module.setExpr(body);
     new Query(module).evaluate(ctx);
-    assertEquals(expected, data.values().stream().map(java.lang.Object::toString)
-        .collect(java.util.stream.Collectors.joining(" ")));
+    assertEquals(expected,
+                 data.values()
+                     .stream()
+                     .map(java.lang.Object::toString)
+                     .collect(java.util.stream.Collectors.joining(" ")));
     run("()");
-    assertEquals(expected, data.values().stream().map(java.lang.Object::toString)
-        .collect(java.util.stream.Collectors.joining(" ")));
+    assertEquals(expected,
+                 data.values()
+                     .stream()
+                     .map(java.lang.Object::toString)
+                     .collect(java.util.stream.Collectors.joining(" ")));
   }
 
   private static Expr expression(String query) {
@@ -118,9 +126,16 @@ public class QuerySnapshotTest {
 
   private static TryCatchExpr catching(Expr body, Expr handler, TryCatchExpr.ErrorCatch... names) {
     return new TryCatchExpr(body,
-        new TryCatchExpr.ErrorCatch[][] { names.length == 0 ? new TryCatchExpr.ErrorCatch[] {
-            new TryCatchExpr.Wildcard() } : names }, new Expr[] { handler },
-        false, false, false, false, false, false);
+                            new TryCatchExpr.ErrorCatch[][] { names.length == 0
+                                ? new TryCatchExpr.ErrorCatch[] { new TryCatchExpr.Wildcard() }
+                                : names },
+                            new Expr[] { handler },
+                            false,
+                            false,
+                            false,
+                            false,
+                            false,
+                            false);
   }
 
   @ParameterizedTest

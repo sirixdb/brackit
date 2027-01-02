@@ -77,8 +77,8 @@ public class DurationArithmeticTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = { "PT0S", "P99999D", "-P99999D", "P100000D", "-P100000D", "P100000000D",
-      "-P100000000D", "P2147483647DT23H59M59.999999S", "-P2147483647DT23H59M59.999999S" })
+  @ValueSource(strings = { "PT0S", "P99999D", "-P99999D", "P100000D", "-P100000D", "P100000000D", "-P100000000D",
+      "P2147483647DT23H59M59.999999S", "-P2147483647DT23H59M59.999999S" })
   public void divisionByEitherInfinityIsZero(String duration) {
     for (String divisor : new String[] { "INF", "-INF" }) {
       assertEquals("PT0S", new DTD(duration).divide(new Dbl(divisor)).stringValue());
