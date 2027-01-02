@@ -30,6 +30,7 @@ package io.brackit.query.update.json;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -215,6 +216,48 @@ public class JsonInsertedContentTest {
             : position.isEmpty() ? "[1,2,[1]]" : "[[1],1,2]", print(array));
       }
     }
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {
+      "(delete json $d[0], delete json $s[0]) | [3,4]",
+      "(delete json $s[0], delete json $t[0]) | [1,4]",
+      "(delete json $s[1], delete json $t[0]) | [1,2,4]",
+      "(delete json $s[0], delete json $d[0]) | [3,4]",
+      "(delete json $d[1], delete json $s[0]) | [1,3,4]",
+      "(delete json $d[1], replace json value of $s[0] with 9) | [1,3,4]",
+      "(delete json $s[0], replace json value of $d[1] with 9) | [1,3,4]",
+      "(insert json 9 into $s at position 0, delete json $d[0]) | [9,2,3,4]",
+      "(append json 9 into $s, delete json $d[0]) | [2,3,9,4]",
+      "(append json 9 into $s, append json 8 into $s) | [1,2,3,9,8,4]",
+      "(append json 9 into $d, delete json $s[0]) | [1,3,4,9]",
+      "(insert json 9 into $d at position 2, replace json value of $s[1] with 8) | [1,2,9,8,4]"
+  })
+  public void aliasedPositionsUseOneSnapshot(String update, String expected) {
+    for (boolean nested : new boolean[] { false, true }) {
+      Array array = (Array) data("[1,2,3,4]");
+      Array parent = nested ? array.range(Int32.ZERO, new Int32(3)) : array;
+      QueryContext ctx = new BrackitQueryContext();
+      ctx.bind(D, array);
+      ctx.bind(new QNm("s"), parent.range(Int32.ONE, new Int32(3)));
+      ctx.bind(new QNm("t"), array.range(new Int32(2), new Int32(4)));
+      new Query("declare variable $d external; declare variable $s external; declare variable $t external; " + update)
+          .evaluate(ctx);
+      assertEquals(expected, print(array));
+    }
+  }
+
+  @Test
+  public void aliasedReplacementsConflictBeforeMutation() {
+    Array array = (Array) data("[1,2,3]");
+    QueryContext ctx = new BrackitQueryContext();
+    ctx.bind(D, array);
+    ctx.bind(new QNm("s"), array.range(Int32.ONE, new Int32(3)));
+    QueryException error = assertThrows(QueryException.class,
+        () -> new Query("declare variable $d external; declare variable $s external; "
+            + "(replace json value of $d[1] with 8, replace json value of $s[0] with 9)").evaluate(ctx));
+    assertEquals(io.brackit.query.ErrorCode.JSON_UPDATE_DUPLICATE_REPLACE, error.getCode());
+    assertEquals("[1,2,3]", print(array));
   }
 
   @Test

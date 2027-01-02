@@ -86,7 +86,7 @@ public class ReplaceArrayValueOp implements ArrayPositionOp, ContentOp {
 
   @Override
   public int getPosition() {
-    return index;
+    return TargetArrayIdentity.position(target, index);
   }
 
   @Override

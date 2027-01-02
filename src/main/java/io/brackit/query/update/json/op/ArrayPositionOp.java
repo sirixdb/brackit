@@ -35,6 +35,6 @@ interface ArrayPositionOp extends UpdateOp {
   @Override
   Array getTarget();
 
-  /** The position in the array as it was before all pending updates, or -1 for its end. */
+  /** The position in the backing array as it was before all pending updates. */
   int getPosition();
 }

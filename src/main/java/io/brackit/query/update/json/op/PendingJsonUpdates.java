@@ -39,7 +39,6 @@ import java.util.Set;
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
 import io.brackit.query.atomic.QNm;
-import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.jdm.node.Node;
 import io.brackit.query.update.op.OpType;
@@ -118,11 +117,11 @@ public final class PendingJsonUpdates {
    * @return the updates in an order that can be applied one after the other
    */
   private static List<UpdateOp> resolvePositions(List<UpdateOp> ops) {
-    Map<Array, List<ArrayPositionOp>> byArray = null;
+    Map<java.lang.Object, List<ArrayPositionOp>> byArray = null;
     for (final UpdateOp op : ops) {
-      if (op instanceof ArrayPositionOp positioned && positioned.getPosition() >= 0) {
+      if (op instanceof ArrayPositionOp positioned) {
         byArray = byArray == null ? new HashMap<>() : byArray;
-        byArray.computeIfAbsent(positioned.getTarget(), key -> new ArrayList<>()).add(positioned);
+        byArray.computeIfAbsent(TargetArrayIdentity.of(positioned.getTarget()), key -> new ArrayList<>()).add(positioned);
       }
     }
     if (byArray == null) {
@@ -131,8 +130,8 @@ public final class PendingJsonUpdates {
 
     final List<UpdateOp> result = new ArrayList<>(ops.size());
     for (final UpdateOp op : ops) {
-      if (op instanceof ArrayPositionOp positioned && positioned.getPosition() >= 0) {
-        final List<ArrayPositionOp> updates = byArray.get(positioned.getTarget());
+      if (op instanceof ArrayPositionOp positioned) {
+        final List<ArrayPositionOp> updates = byArray.get(TargetArrayIdentity.of(positioned.getTarget()));
         if (updates.getLast() == op) {
           addFromHighestPosition(updates, result);
         }

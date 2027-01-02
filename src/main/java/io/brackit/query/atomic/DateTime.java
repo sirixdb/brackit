@@ -240,7 +240,7 @@ public class DateTime extends AbstractTimeInstant {
           if (year == Short.MAX_VALUE) {
             throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast '%s' to xs:dateTime", str);
           }
-          year++;
+          year = (short) lexicalYear(astronomicalYear(year) + 1);
           month = 1;
         }
       }

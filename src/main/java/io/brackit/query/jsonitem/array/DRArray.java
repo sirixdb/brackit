@@ -127,6 +127,10 @@ public final class DRArray extends AbstractArray {
     return vals;
   }
 
+  public int startIndex() {
+    return start;
+  }
+
   @Override
   public List<Sequence> values() {
     final var values = new ArrayList<Sequence>();

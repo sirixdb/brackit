@@ -14,3 +14,16 @@
   before the change, all pass after it
 - Lesson: take the examples of the specification as tests for each operator
   ([Lessons](../LESSONS.md)).
+
+## The BCE/CE boundary
+
+XML Schema 1.0 §3.2.7 omits lexical year zero: -0001-12-31 and 0001-01-01 are consecutive days. The calendar
+previously used lexical years as astronomical years, so subtraction counted an extra year and rollover produced
+zero. The exhaustive test repeated the mistake by generating zero and checking leap years on lexical numbers.
+
+Calendar calculations now translate negative lexical years to astronomical years and translate results back,
+including timezone hashes, month and day arithmetic, leap-day validation and 24:00 rollover. The regressions in
+`ImplicitTimezoneTest.calendarHasNoYearZero`, `differences` and `equalInstantsHaveOneHash` use worked boundary
+examples. `everyDayIsOneDayAfterTheOther` excludes zero and uses `java.time.Year` as the Gregorian leap-year oracle
+with the XML Schema year mapping. These reject the extra-year distance, unequal equivalent instants, and invalid
+year-zero results.

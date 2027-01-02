@@ -65,7 +65,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     // a type without month or day counts them from 0, the calendar from 1
     final int firstMonth = Math.min(getMonth(), 1);
     final int firstDay = Math.min(getDay(), 1);
-    int year = getYear();
+    int year = astronomicalYear(getYear());
     int month = getMonth() - firstMonth + 1;
     int day = getDay() - firstDay + 1 + Math.floorDiv(minutes, MINUTES_PER_DAY);
     if (day < 1) {
@@ -74,9 +74,9 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
         month = 12;
         year--;
       }
-      day += maxDayInMonth(year, month);
-    } else if (day > maxDayInMonth(year, month)) {
-      day -= maxDayInMonth(year, month);
+      day += maxDayInMonth(lexicalYear(year), month);
+    } else if (day > maxDayInMonth(lexicalYear(year), month)) {
+      day -= maxDayInMonth(lexicalYear(year), month);
       month++;
       if (month > 12) {
         month = 1;
@@ -84,7 +84,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
       }
     }
     final int minutesOfDay = Math.floorMod(minutes, MINUTES_PER_DAY);
-    return hash(year, month - 1 + firstMonth, day - 1 + firstDay, minutesOfDay / 60, minutesOfDay % 60, getMicros());
+    return hash(getYear() == 0 ? year : lexicalYear(year), month - 1 + firstMonth, day - 1 + firstDay, minutesOfDay / 60, minutesOfDay % 60, getMicros());
   }
 
   private static int hash(int year, int month, int day, int hours, int minutes, int micros) {
@@ -195,6 +195,14 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     return res;
   }
 
+  protected static int astronomicalYear(int year) {
+    return year < 0 ? year + 1 : year;
+  }
+
+  protected static int lexicalYear(int year) {
+    return year <= 0 ? year - 1 : year;
+  }
+
   /** F&O 3.1 §9.1.1: the year has to be one that the type can hold. */
   private static int checkYear(int year) {
     if (year > Short.MAX_VALUE || year < -Short.MAX_VALUE) {
@@ -223,7 +231,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     int temp = getMonth() + durationMonths;
     int newMonth = modulo(temp, 1, 13);
     int carry = fQuotient(temp, 1, 13);
-    int newYear = checkYear(getYear() + durationYears + carry);
+    int newYear = checkYear(lexicalYear(astronomicalYear(getYear()) + durationYears + carry));
 
     temp = getMicros() + durationMicros;
     int newMicros = modulo(temp, 60000000);
@@ -260,7 +268,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
         int prevYear = newYear;
         if (prevMonth < 1) {
           prevMonth = 12;
-          prevYear = checkYear(prevYear - 1);
+          prevYear = checkYear(lexicalYear(astronomicalYear(prevYear) - 1));
         }
         newDays += maxDayInMonth(prevYear, prevMonth);
         newMonth = prevMonth;
@@ -271,7 +279,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
         int nextYear = newYear;
         if (nextMonth > 12) {
           nextMonth = 1;
-          nextYear = checkYear(nextYear + 1);
+          nextYear = checkYear(lexicalYear(astronomicalYear(nextYear) + 1));
         }
         newMonth = nextMonth;
         newYear = nextYear;
@@ -307,7 +315,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
    */
   private static long dayNumber(int year, int month, int day) {
     int a = (14 - month) / 12;
-    long y = year + 4800L - a;
+    long y = astronomicalYear(year) + 4800L - a;
     int m = month + 12 * a - 3;
     return day + (153L * m + 2) / 5 + 365L * y + Math.floorDiv(y, 4) - Math.floorDiv(y, 100) + Math.floorDiv(y, 400);
   }
@@ -338,7 +346,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
 
   protected byte maxDayInMonth(int year, int month) {
     int m = month % 13;
-    int y = year + month / 13;
+    int y = astronomicalYear(year) + month / 13;
 
     if (m == 2) {
       return y % 400 == 0 || y % 100 != 0 && y % 4 == 0 ? (byte) 29 : (byte) 28;

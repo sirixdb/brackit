@@ -138,7 +138,8 @@ public class ImplicitTimezoneTest {
 
   /** F&O 3.1 §9.7.2 to §9.7.4: the difference of the points in time, whatever timezones the values are written with. */
   @ParameterizedTest
-  @CsvSource({ "xs:time('08:00:00+09:00'), xs:time('17:00:00-06:00'), -P1D",
+  @CsvSource({ "xs:date('0001-01-01Z'), xs:date('-0001-12-31Z'), P1D",
+      "xs:time('08:00:00+09:00'), xs:time('17:00:00-06:00'), -P1D",
       "xs:time('11:12:00Z'), xs:time('04:00:00Z'), PT7H12M",
       "xs:time('11:00:00-05:00'), xs:time('21:30:00+05:30'), PT0S",
       "xs:time('24:00:00'), xs:time('23:59:59'), -PT23H59M59S", "xs:time('12:00:00'), xs:time('12:00:00+00:30'), PT30M",
@@ -213,7 +214,10 @@ public class ImplicitTimezoneTest {
   /** The days follow each other in every year that a date can have, also long before our era. */
   /** The hash at the borders of a day, a month and a year, where the timezone changes the day. */
   @ParameterizedTest
-  @CsvSource({ "2020-01-01T23:00:00-01:00, 2020-01-02T00:00:00Z", "2020-01-02T00:30:00+01:00, 2020-01-01T23:30:00Z",
+  @CsvSource({ "-0001-12-31T23:00:00-01:00, 0001-01-01T00:00:00Z",
+      "0001-01-01T00:30:00+01:00, -0001-12-31T23:30:00Z",
+      "-0001-02-29T23:30:00-01:00, -0001-03-01T00:30:00Z",
+      "2020-01-01T23:00:00-01:00, 2020-01-02T00:00:00Z", "2020-01-02T00:30:00+01:00, 2020-01-01T23:30:00Z",
       "2020-01-30T23:30:00-01:00, 2020-01-31T00:30:00Z", "2020-01-31T23:30:00-01:00, 2020-02-01T00:30:00Z",
       "2020-11-30T23:30:00-01:00, 2020-12-01T00:30:00Z", "2020-12-31T23:30:00-01:00, 2021-01-01T00:30:00Z",
       "2020-02-01T00:30:00+01:00, 2020-01-31T23:30:00Z", "2020-01-01T00:30:00+01:00, 2019-12-31T23:30:00Z",
@@ -235,15 +239,34 @@ public class ImplicitTimezoneTest {
     queries("min" + values, less);
   }
 
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {
+      "xs:date('-0001-12-31') + xs:dayTimeDuration('P1D') | 0001-01-01",
+      "xs:date('0001-01-01') - xs:dayTimeDuration('P1D') | -0001-12-31",
+      "xs:date('-0001-12-31') + xs:yearMonthDuration('P1M') | 0001-01-31",
+      "xs:date('0001-01-31') - xs:yearMonthDuration('P1M') | -0001-12-31",
+      "xs:date('-0001-02-29') + xs:yearMonthDuration('P1Y') | 0001-02-28",
+      "xs:date('0001-02-28') - xs:yearMonthDuration('P1Y') | -0001-02-28",
+      "xs:dateTime('-0001-12-31T24:00:00Z') | 0001-01-01T00:00:00Z",
+      "xs:date('-0001-03-01') - xs:dayTimeDuration('P1D') | -0001-02-29",
+      "xs:date('-0004-03-01') - xs:dayTimeDuration('P1D') | -0004-02-28"
+  })
+  public void calendarHasNoYearZero(String query, String expected) {
+    queries(query, expected);
+  }
+
   @Test
   public void everyDayIsOneDayAfterTheOther() {
-    for (int year = -32768; year < 32767; year++) {
+    for (int year = -32767; year < 32767; year++) {
+      if (year == 0) {
+        continue;
+      }
       Date last = new Date((short) year, (byte) 12, (byte) 31, null);
-      Date next = new Date((short) (year + 1), (byte) 1, (byte) 1, null);
+      Date next = new Date((short) (year == -1 ? 1 : year + 1), (byte) 1, (byte) 1, null);
       assertEquals("P1D", next.subtract(last).toString(), last.toString());
       Date february = new Date((short) year, (byte) 2, (byte) 28, null);
       Date march = new Date((short) year, (byte) 3, (byte) 1, null);
-      assertEquals(Math.floorMod(year, 4) == 0 && Math.floorMod(year, 100) != 0 || Math.floorMod(year, 400) == 0
+      assertEquals(java.time.Year.isLeap(year < 0 ? year + 1 : year)
           ? "P2D"
           : "P1D", march.subtract(february).toString(), march.toString());
     }

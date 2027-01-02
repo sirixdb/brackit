@@ -15,3 +15,15 @@
   and `updatesOfOneArrayAgreeWithTheModel` (seed 20270103, 300 random sets of updates); 12 of 15 cases failed
   before the change, all pass after it
 - Lesson: a list of updates needs a test with a model of the original data ([Lessons](../LESSONS.md)).
+
+## Range views
+
+The grouping also has to cover different array values that share storage. A range starting at index 1 and its
+array named the same entry with different identities and positions. Deleting index 0 through both therefore
+shifted the second target. The earlier tests used one target instance and missed aliases.
+
+`JsonInsertedContentTest.aliasedPositionsUseOneSnapshot` checks original-position updates through the array,
+overlapping views, and nested views, including duplicate deletion, replacement suppression, insertion and append.
+`aliasedReplacementsConflictBeforeMutation` checks JNUP0009 and unchanged data on failure. Their oracle is the
+same JSONiq update snapshot rule as above. Backing storage identity and absolute offsets now govern ordering and
+selector identity together; append captures the original end as an insertion position.

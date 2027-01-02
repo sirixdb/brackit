@@ -18,7 +18,7 @@ public class InsertIntoArrayOp implements ArrayPositionOp, ContentOp {
   public InsertIntoArrayOp(final Array target, final Sequence source, final int position) {
     this.target = target;
     this.source = source;
-    this.position = position;
+    this.position = position == -1 ? target.len() : position;
   }
 
   /** The update for content that cannot contain an object or array that one of the updates changes. */
@@ -50,16 +50,12 @@ public class InsertIntoArrayOp implements ArrayPositionOp, ContentOp {
 
   @Override
   public void apply() {
-    if (position == -1) {
-      target.append(source);
-    } else {
-      target.insert(position, source);
-    }
+    target.insert(position, source);
   }
 
   @Override
   public int getPosition() {
-    return position;
+    return TargetArrayIdentity.position(target, position);
   }
 
   @Override
