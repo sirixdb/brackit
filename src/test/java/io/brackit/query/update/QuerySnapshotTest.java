@@ -6,6 +6,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import io.brackit.query.BrackitQueryContext;
+import io.brackit.query.ErrorCode;
+import io.brackit.query.expr.TryCatchExpr;
+import io.brackit.query.expr.SequenceExpr;
 import io.brackit.query.Query;
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
@@ -26,6 +29,8 @@ import io.brackit.query.update.json.op.InsertIntoArrayOp;
 import io.brackit.query.util.ExprUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -73,6 +78,107 @@ public class QuerySnapshotTest {
     run("1 + 1");
     assertEntries(1, 2, 3);
     run("delete json $d[2]");
+    assertEntries(1, 2);
+  }
+
+  @ParameterizedTest
+  @CsvSource({ "0, 1 2 3", "1, 2 3", "2, 1 2", "3, 1", "4, 1 2 3", "5, 1 2" })
+  public void onlySelectedBranchesContributeUpdates(int scenario, String expected) {
+    Expr deleteFirst = expression("delete json $d[0]");
+    Expr deleteSecond = expression("delete json $d[1]");
+    Expr deleteLast = expression("delete json $d[2]");
+    Expr error = expression("error()");
+    Expr empty = expression("()");
+    Expr failed = new SequenceExpr(new Expr[] { deleteFirst, error });
+    Expr caught = catching(failed, empty);
+    Expr body = switch (scenario) {
+      case 0 -> caught;
+      case 1 -> catching(deleteFirst, deleteSecond);
+      case 2 -> new SequenceExpr(new Expr[] { deleteLast, caught });
+      case 3 -> new SequenceExpr(new Expr[] { deleteLast, catching(failed, deleteSecond) });
+      case 4 -> catching(new SequenceExpr(new Expr[] { deleteLast,
+          catching(failed, new SequenceExpr(new Expr[] { deleteSecond, error })) }), empty);
+      case 5 -> catching(catching(failed, deleteSecond,
+          new TryCatchExpr.Name("FOAR0001", "http://www.w3.org/2005/xqt-errors")), deleteLast);
+      default -> throw new IllegalArgumentException();
+    };
+    MainModule module = new MainModule();
+    module.setExpr(body);
+    new Query(module).evaluate(ctx);
+    assertEquals(expected, data.values().stream().map(java.lang.Object::toString)
+        .collect(java.util.stream.Collectors.joining(" ")));
+    run("()");
+    assertEquals(expected, data.values().stream().map(java.lang.Object::toString)
+        .collect(java.util.stream.Collectors.joining(" ")));
+  }
+
+  private static Expr expression(String query) {
+    return new Query("declare variable $d external; " + query).getModule().getBody();
+  }
+
+  private static TryCatchExpr catching(Expr body, Expr handler, TryCatchExpr.ErrorCatch... names) {
+    return new TryCatchExpr(body,
+        new TryCatchExpr.ErrorCatch[][] { names.length == 0 ? new TryCatchExpr.ErrorCatch[] {
+            new TryCatchExpr.Wildcard() } : names }, new Expr[] { handler },
+        false, false, false, false, false, false);
+  }
+
+  @ParameterizedTest
+  @CsvSource({ "false, false", "false, true", "true, false", "true, true" })
+  public void failedExtensionBranchesDiscardOnlyTheirUpdates(boolean lazy, boolean overflow) {
+    ctx.addPendingUpdate(new DeleteArrayIndexOp(data, 2));
+    Expr body = new Expr() {
+      private Sequence fail(QueryContext context) {
+        context.addPendingUpdate(new DeleteArrayIndexOp(data, 0));
+        if (overflow) {
+          throw new StackOverflowError();
+        }
+        throw new QueryException(ErrorCode.ERR_DIVISION_BY_ZERO);
+      }
+
+      @Override
+      public Sequence evaluate(QueryContext context, Tuple tuple) {
+        if (!lazy) {
+          return fail(context);
+        }
+        return new LazySequence() {
+          @Override
+          public Iter iterate() {
+            return new BaseIter() {
+              @Override
+              public Item next() {
+                fail(context);
+                return null;
+              }
+
+              @Override
+              public void close() {
+              }
+            };
+          }
+        };
+      }
+
+      @Override
+      public Item evaluateToItem(QueryContext context, Tuple tuple) {
+        return ExprUtil.asItem(evaluate(context, tuple));
+      }
+
+      @Override
+      public boolean isUpdating() {
+        return true;
+      }
+
+      @Override
+      public boolean isVacuous() {
+        return true;
+      }
+    };
+    MainModule module = new MainModule();
+    module.setExpr(catching(body, expression("()")));
+    new Query(module).evaluate(ctx);
+    assertEntries(1, 2);
+    run("()");
     assertEntries(1, 2);
   }
 

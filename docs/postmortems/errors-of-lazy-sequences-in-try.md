@@ -15,3 +15,22 @@
 - Regression test: `TryCatchTest`; 8 of 14 cases failed before the change, all pass after it
 - Lesson: an expression that catches, releases or restores something has to evaluate its operand completely
   ([Lessons](../LESSONS.md)).
+
+## Pending updates of an abandoned branch
+
+Materializing the try clause also collects its pending updates. Catching its error without dropping those updates
+allowed `(delete json $d[0], error())` to delete an entry even when the handler returned the empty sequence.
+XQuery Update Facility 3.0 §7.5 gives the expression only the pending updates of the selected clause.
+
+`TryCatchExpr.evaluate` now saves the incoming pending-update count and drops additions on both QueryException
+and StackOverflowError before selecting a handler. The same boundary covers eager evaluation, lazy iteration and
+`evaluateToItem`. Successful try clauses retain their updates; earlier updates and selected-handler updates
+remain pending. Nested failures unwind to their own saved counts.
+
+The compiler currently rejects updating try/catch clauses, including the textual example above.
+`QuerySnapshotTest.onlySelectedBranchesContributeUpdates` executes composed public expressions and checks array state for successful tries,
+failed tries, prior updates, handler updates, nested failures and unmatched inner handlers.
+`failedExtensionBranchesDiscardOnlyTheirUpdates` checks eager and lazy extension failures of both exception
+kinds while preserving a caller's pending update. These use the selected-clause rule as the oracle and reject
+both leaked abandoned updates and cleanup that erases earlier updates. Previous try tests asserted result items
+only and therefore missed this state change.

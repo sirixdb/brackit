@@ -20,3 +20,16 @@
   compares 20,000 sums, differences, products and quotients with exact arithmetic.
 - Lesson: a value of several parts is scaled as a whole. Test with operands for which each part has a rest
   ([Lessons](../LESSONS.md)).
+
+## Infinite divisors and the decimal path
+
+The decimal fallback introduced a representation-dependent failure: dividing a duration of at least 100,000 days
+by either infinity tried to construct a decimal from infinity. F&O 3.1 §8.4.7 requires zero for either sign of
+infinity, for every duration magnitude and sign. Division now resolves infinity before choosing its numeric
+representation. Multiplication already rejects infinity before conversion, and year-month division already
+returns zero at that boundary.
+
+The earlier infinity test used one day and therefore exercised only the double path.
+`DurationArithmeticTest.divisionByEitherInfinityIsZero` checks direct arithmetic and query dispatch at the
+precision threshold, the long-to-decimal threshold and the largest duration, with both operand signs. Its oracle
+is the specified PT0S result, rejecting both a raw Java exception and a signed or nonzero result.

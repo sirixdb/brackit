@@ -30,6 +30,7 @@ package io.brackit.query.expr;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
 import io.brackit.query.util.ExprUtil;
+import io.brackit.query.update.UpdateList;
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
 import io.brackit.query.QueryExecution;
@@ -141,12 +142,15 @@ public class TryCatchExpr implements Expr {
 
   @Override
   public Sequence evaluate(QueryContext ctx, Tuple tuple) {
+    final int pendingBefore = UpdateList.countPending(ctx);
     try {
       // an error that a lazy sequence raises later could not be caught any more
       return ExprUtil.materialize(expr.evaluate(ctx, tuple));
     } catch (QueryException e) {
+      UpdateList.dropPending(ctx, pendingBefore);
       return handle(ctx, tuple, e);
     } catch (StackOverflowError e) {
+      UpdateList.dropPending(ctx, pendingBefore);
       return handle(ctx, tuple, QueryExecution.tooDeep(e));
     }
   }

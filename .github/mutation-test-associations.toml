@@ -394,7 +394,7 @@ tests = ["io.brackit.query.expr.PathStepItemsTest", "io.brackit.query.expr.AxesT
 
 [[association]]
 class = "io.brackit.query.expr.TryCatchExpr"
-tests = ["io.brackit.query.DeepNestingTest", "io.brackit.query.expr.TryCatchTest"]
+tests = ["io.brackit.query.DeepNestingTest", "io.brackit.query.expr.TryCatchTest", "io.brackit.query.update.QuerySnapshotTest"]
 
 [[association]]
 class = "io.brackit.query.expr.TypeswitchExpr"

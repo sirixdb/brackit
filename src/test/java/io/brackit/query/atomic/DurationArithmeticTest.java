@@ -37,6 +37,7 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.Query;
@@ -73,6 +74,16 @@ public class DurationArithmeticTest {
       "xs:yearMonthDuration('P1Y') * xs:double('NaN') | err:FOCA0005" })
   public void scaledDurations(String query, String expected) {
     assertEquals(expected, run(query), query);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "PT0S", "P99999D", "-P99999D", "P100000D", "-P100000D", "P100000000D",
+      "-P100000000D", "P2147483647DT23H59M59.999999S", "-P2147483647DT23H59M59.999999S" })
+  public void divisionByEitherInfinityIsZero(String duration) {
+    for (String divisor : new String[] { "INF", "-INF" }) {
+      assertEquals("PT0S", new DTD(duration).divide(new Dbl(divisor)).stringValue());
+      assertEquals("PT0S", run("xs:dayTimeDuration('" + duration + "') div xs:double('" + divisor + "')"));
+    }
   }
 
   @ParameterizedTest

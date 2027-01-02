@@ -167,6 +167,9 @@ public class DTD extends AbstractDuration {
     if (v == 0) {
       throw new QueryException(ErrorCode.ERR_OVERFLOW_UNDERFLOW_IN_DURATION);
     }
+    if (Double.isInfinite(v)) {
+      return of(0, 0);
+    }
     final double quotient = approximateMicros() / v;
     return isExact(quotient)
         ? of(0, Math.round(quotient))
