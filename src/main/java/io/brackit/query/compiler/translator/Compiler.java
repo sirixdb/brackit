@@ -47,11 +47,11 @@ import io.brackit.query.operator.*;
 import io.brackit.query.update.*;
 import io.brackit.query.update.json.*;
 import io.brackit.query.util.Cmp;
-import io.brackit.query.util.Whitespace;
 import io.brackit.query.util.aggregator.Aggregate;
 import io.brackit.query.util.sort.Ordering;
 import io.brackit.query.QueryException;
 import io.brackit.query.compiler.AST;
+import io.brackit.query.compiler.analyzer.UnrelatedContent;
 import io.brackit.query.compiler.Bits;
 import io.brackit.query.compiler.XQ;
 import io.brackit.query.compiler.optimizer.VectorizedScanAnnotation;
@@ -123,36 +123,6 @@ public class Compiler implements Translator {
     return e;
   }
 
-  public Expr inlineFunction(Module module, StaticContext ctx, UDF udf, QNm[] params, AST expr, boolean allowUpdate)
-      throws QueryException {
-    final var bound = this.table.bound();
-    table = new VariableTable(module);
-    for (final Binding binding : bound) {
-      table.bind(binding.getName(), binding.getType());
-    }
-    for (final Binding binding : bound) {
-      table.resolve(binding.getName());
-    }
-    this.ctx = ctx;
-    // bind parameter
-    SequenceType[] types = udf.getSignature().getParams();
-    for (int i = 0; i < params.length; i++) {
-      table.bind(params[i], types[i]);
-    }
-    // ensure fixed parameter positions
-    for (final QNm param : params) {
-      table.resolve(param);
-    }
-    // compile body
-    Expr body = expr(expr, !allowUpdate);
-    // unbind parameters
-    for (int i = 0; i < params.length; i++) {
-      table.unbind();
-    }
-    table.resolvePositions();
-    return body;
-  }
-
   @Override
   public Expr function(Module module, StaticContext ctx, UDF udf, QNm[] params, AST expr, boolean allowUpdate)
       throws QueryException {
@@ -193,7 +163,7 @@ public class Compiler implements Translator {
       case XQ.FlowrExpr -> flowrExpr(node);
       case XQ.QuantifiedExpr -> quantifiedExpr(node);
       case XQ.EnclosedExpr, XQ.ParenthesizedExpr, XQ.SequenceExpr -> sequenceExpr(node);
-      case XQ.Str -> new Str(Whitespace.normalizeXML11(node.getStringValue()));
+      case XQ.Str -> new Str(node.getStringValue());
       case XQ.Null -> new Null();
       case XQ.Int, XQ.Dbl, XQ.Dec, XQ.QNm, XQ.AnyURI, XQ.Bool -> (Atomic) node.getValue();
       case XQ.VariableRef -> variableRefExpr(node);
@@ -266,10 +236,38 @@ public class Compiler implements Translator {
     final var body = node.getChild(node.getChildCount() - 1);
     final var pNames = (QNm[]) node.getProperty("paramNames");
 
-    final var functionBody = inlineFunction(table.module, node.getStaticContext(), udf, pNames, body, udf.isUpdating());
-    udf.setExpr(functionBody);
-
-    return new InlineFunctionExpr(udf);
+    final VariableTable outerTable = table;
+    final StaticContext outerContext = ctx;
+    final Binding[] outer = outerTable.bound();
+    final Binding[] inner = new Binding[outer.length];
+    final List<Expr> captured = new ArrayList<>();
+    table = new VariableTable(outerTable.module);
+    ctx = node.getStaticContext();
+    try {
+      for (int i = 0; i < outer.length; i++) {
+        inner[i] = table.bind(outer[i].getName(), outer[i].getType());
+      }
+      final SequenceType[] types = udf.getSignature().getParams();
+      for (int i = 0; i < pNames.length; i++) {
+        table.bind(pNames[i], types[i]);
+      }
+      // ensure fixed parameter positions
+      for (final QNm param : pNames) {
+        table.resolve(param);
+      }
+      udf.setExpr(expr(body, !udf.isUpdating()));
+      table.resolvePositions();
+      // The function takes the values of the variables that it uses along, and finds them in front of its arguments.
+      for (int i = 0; i < inner.length; i++) {
+        if (inner[i].isReferenced()) {
+          captured.add(outerTable.resolve(outer[i].getName()));
+        }
+      }
+    } finally {
+      table = outerTable;
+      ctx = outerContext;
+    }
+    return new InlineFunctionExpr(udf, captured.toArray(new Expr[0]));
   }
 
   private Expr stringConcatExpr(AST node) {
@@ -330,21 +328,16 @@ public class Compiler implements Translator {
     Expr sourceExpr = expr(node.getChild(0), true);
     Expr targetExpr = expr(node.getChild(1), true);
 
-    final int position;
-    if (node.getChildCount() == 3) {
-      position = ((Int32) node.getChild(2).getValue()).intValue();
-    } else {
-      position = -1;
-    }
+    Expr positionExpr = node.getChildCount() == 3 ? expr(node.getChild(2), true) : null;
 
-    return new InsertJson(sourceExpr, targetExpr, position);
+    return new InsertJson(sourceExpr, targetExpr, positionExpr, node.checkProperty(UnrelatedContent.PROPERTY));
   }
 
   private Expr appendJsonExpr(AST node) {
     Expr sourceExpr = expr(node.getChild(0), true);
     Expr targetExpr = expr(node.getChild(1), true);
 
-    return new AppendJsonArrayValue(sourceExpr, targetExpr);
+    return new AppendJsonArrayValue(sourceExpr, targetExpr, node.checkProperty(UnrelatedContent.PROPERTY));
   }
 
   private Expr replaceJsonExpr(AST node) {
@@ -356,7 +349,7 @@ public class Compiler implements Translator {
       // Standard path-based target: parent.field or array[index]
       Expr targetExpr = expr(targetNode.getChild(0), true);
       Expr fieldOrIndex = expr(targetNode.getChild(1), true);
-      return new ReplaceJsonValue(sourceExpr, targetExpr, fieldOrIndex);
+      return new ReplaceJsonValue(sourceExpr, targetExpr, fieldOrIndex, node.checkProperty(UnrelatedContent.PROPERTY));
     } else {
       // Direct item reference (e.g., sdb:select-item(...))
       // The target is the item itself - pass null for fieldOrIndex to signal direct replacement
@@ -367,6 +360,10 @@ public class Compiler implements Translator {
 
   private Expr renameJsonExpr(AST node) {
     AST derefNode = node.getChild(0);
+    if (derefNode.getType() != XQ.DerefExpr) {
+      throw new QueryException(ErrorCode.JSON_UPDATE_TARGET_NOT_AN_OBJECT_OR_ARRAY,
+                               "The target of rename json has to name a field of an object");
+    }
     Expr targetExpr = expr(derefNode.getChild(0), true);
     Expr oldFieldExpr = expr(derefNode.getChild(1), true);
     Expr newFieldExpr = expr(node.getChild(1), true);
@@ -917,7 +914,25 @@ public class Compiler implements Translator {
     }
 
     StaticContext sctx = node.getStaticContext();
-    return new ElementExpr(sctx, nameExpr, ns, contentExpr, bind, appendOnly);
+    return new ElementExpr(sctx, nameExpr, ns, contentExpr, bind, appendOnly, appendOnly && hasComputedName(node));
+  }
+
+  /**
+   * Whether the element or one that it is appended to has a name that is not known yet. If all names are written in the
+   * query, the default namespace of the parent is the one that the name of the element was resolved with.
+   */
+  private static boolean hasComputedName(AST element) {
+    AST node = element;
+    do {
+      if (node.getChild(0).getType() != XQ.QNm) {
+        return true;
+      }
+      node = node.getParent();
+      if (node != null && node.getType() == XQ.ContentSequence) {
+        node = node.getParent();
+      }
+    } while (node != null && node.getType() == XQ.CompElementConstructor);
+    return false;
   }
 
   protected Expr[] contentSequence(AST node) throws QueryException {
@@ -955,7 +970,9 @@ public class Compiler implements Translator {
     Expr nameExpr = expr(node.getChild(0), true);
     Expr[] contentExpr = node.getChildCount() > 1 ? contentSequence(node.getChild(1)) : new Expr[0];
     StaticContext sctx = node.getStaticContext();
-    return new AttributeExpr(sctx, nameExpr, contentExpr, appendOnly(node));
+    // an attribute of a document is an error that the document constructor reports
+    boolean inDocument = node.getParent() != null && node.getParent().getType() == XQ.CompDocumentConstructor;
+    return new AttributeExpr(sctx, nameExpr, contentExpr, !inDocument && appendOnly(node));
   }
 
   protected Expr commentExpr(AST node) throws QueryException {
@@ -976,7 +993,8 @@ public class Compiler implements Translator {
 
   private boolean appendOnly(AST node) throws QueryException {
     AST parent = node.getParent();
-    if (parent == null) {
+    if (parent == null || parent.getType() == XQ.CompElementConstructor) {
+      // the second one computes a name from the node
       return false;
     }
     if (parent.getType() == XQ.ContentSequence) {
@@ -1106,6 +1124,9 @@ public class Compiler implements Translator {
       Binding sizeBinding = table.bind(Bits.FS_LAST, SequenceType.INTEGER);
       AST step = node.getChild(i);
       Expr e2 = expr(step, true);
+      if (canBeArray(step)) {
+        e2 = new SequenceExpr(e2); // keeps the array, whose iterator returns its entries
+      }
 
       table.unbind();
       table.unbind();
@@ -1117,9 +1138,36 @@ public class Compiler implements Translator {
       boolean lastStep = i + 1 == node.getChildCount();
       boolean skipDDO = step.checkProperty("skipDDO");
       boolean checkInput = step.checkProperty("checkInput");
-      e1 = new PathStepExpr(e1, e2, bindItem, bindPos, bindSize, lastStep, skipDDO, checkInput);
+      Axis axis = step.getType() == XQ.StepExpr ? axis(step.getChild(0).getChild(0)).getAxis() : null;
+      e1 = new PathStepExpr(e1,
+                            e2,
+                            bindItem,
+                            bindPos,
+                            bindSize,
+                            lastStep,
+                            skipDDO,
+                            checkInput,
+                            axis,
+                            step.getChildCount() > 2,
+                            step.checkProperty("keepResult"));
     }
     return e1;
+  }
+
+  /** Whether the result of a path step can be an array; the usual steps return nodes or atomic items. */
+  private boolean canBeArray(AST step) {
+    return switch (step.getType()) {
+      case XQ.StepExpr, XQ.ContextItemExpr, XQ.ParenthesizedExpr -> false;
+      case XQ.FunctionCall -> {
+        final ItemType type = ctx.getFunctions()
+                                 .resolve((QNm) step.getValue(), step.getChildCount())
+                                 .getSignature()
+                                 .getResultType()
+                                 .getItemType();
+        yield !(type instanceof AtomicType || type instanceof NodeType);
+      }
+      default -> true;
+    };
   }
 
   protected Expr stepExpr(AST node) throws QueryException {
@@ -1222,8 +1270,18 @@ public class Compiler implements Translator {
       case XQ.KindTestArray -> new ArrayType();
       case XQ.KindTestNull -> new NullType();
       case XQ.JsonItemTest -> new AnyJsonItemType();
+      case XQ.FunctionTest -> functionTest(node);
       default -> kindTest(node);
     };
+  }
+
+  private ItemType functionTest(AST node) throws QueryException {
+    // annotations may precede the test
+    if (node.getChild(node.getChildCount() - 1).getType() == XQ.AnyFunctionType) {
+      return new AnyFunctionType();
+    }
+    throw new QueryException(ErrorCode.BIT_DYN_RT_NOT_IMPLEMENTED_YET_ERROR,
+                             "Tests for the signature of a function are not implemented yet");
   }
 
   protected ItemType atomicOrUnionType(AST node) throws QueryException {
@@ -1666,7 +1724,7 @@ public class Compiler implements Translator {
     for (int i = 1; i < node.getChildCount(); i++) {
       fields[i - 1] = expr(node.getChild(i), true);
     }
-    return new ProjectionExpr(record, fields);
+    return ProjectionExpr.of(record, fields);
   }
   // END Custom object syntax extension
 }

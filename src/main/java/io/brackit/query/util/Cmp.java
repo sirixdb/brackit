@@ -29,6 +29,7 @@ package io.brackit.query.util;
 
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
+import io.brackit.query.atomic.AbstractNumeric;
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.Bool;
 import io.brackit.query.atomic.Dbl;
@@ -108,9 +109,9 @@ public enum Cmp {
     if (compare == 0) {
       res = this == Cmp.ge || this == Cmp.le;
     } else if (compare < 0) {
-      res = this == Cmp.le || this == Cmp.lt;
+      res = (this == Cmp.le || this == Cmp.lt) && compare != -AbstractNumeric.UNORDERED;
     } else {
-      res = this == Cmp.ge || this == Cmp.gt;
+      res = (this == Cmp.ge || this == Cmp.gt) && compare != AbstractNumeric.UNORDERED;
     }
 
     return res;
@@ -198,7 +199,7 @@ public enum Cmp {
     if (lType.instanceOf(Type.UNA)) {
       if (rType.isNumeric()) {
         lAtomic = Dbl.parse(((Una) lAtomic).str);
-      } else if (rType.instanceOf(Type.UNA) || rType.instanceOf(Type.STR)) {
+      } else if (rType.instanceOf(Type.UNA) || rType.instanceOf(Type.STR) || rType == Type.NULL) {
         // Optimized: Avoid explicit cast
         /*
          * rAtomic = Cast.cast(ctx, rAtomic, Type.STR, false); lAtomic =
@@ -210,7 +211,7 @@ public enum Cmp {
     } else if (rType.instanceOf(Type.UNA)) {
       if (lType.isNumeric()) {
         rAtomic = Dbl.parse(((Una) rAtomic).str);
-      } else if (lType.instanceOf(Type.STR)) {
+      } else if (lType.instanceOf(Type.STR) || lType == Type.NULL) {
         // Optimized: Avoid explicit cast
         /*
          * lAtomic = Cast.cast(ctx, lAtomic, Type.STR, false); rAtomic =

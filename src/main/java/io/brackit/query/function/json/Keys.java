@@ -63,6 +63,9 @@ public class Keys extends AbstractFunction {
   @Override
   public Sequence execute(StaticContext sctx, QueryContext ctx, Sequence[] args) {
     final var sequence = args[0];
+    if (sequence == null) {
+      return null;
+    }
 
     return new LazySequence() {
       @Override

@@ -47,7 +47,9 @@ public sealed interface PredicateNode permits PredicateNode.NumCmp, PredicateNod
    *
    * <p>SEMANTICS CONTRACT (mirrors the interpreter's numeric promotion for an
    * xs:double operand): a document value {@code v} satisfies the leaf iff
-   * {@code Double.compare(v.doubleValue(), value) <op> 0} — integer values
+   * {@code v.doubleValue() <op> value} holds for the primitive Java operator, so
+   * {@code -0.0} is equal to {@code 0.0} and NaN satisfies {@code ne} only (NOT
+   * {@code Double.compare}, which distinguishes the zeros) — integer values
    * promote via {@code (double) v} (including the interpreter-sanctioned
    * precision loss above {@code 2^53}), doubles compare directly, decimals
    * via {@code BigDecimal#doubleValue()}. This is exactly what brackit's
@@ -72,8 +74,8 @@ public sealed interface PredicateNode permits PredicateNode.NumCmp, PredicateNod
    * <li>decimal value {@code v}: {@code v.compareTo(value)} (exact —
    * {@code Dec#cmp});</li>
    * <li>double value {@code v}:
-   * {@code Double.compare(v, value.doubleValue())} ({@code Dbl#cmp}'s
-   * promotion of the decimal operand).</li>
+   * {@code v <op> value.doubleValue()} for the primitive Java operator
+   * ({@code Dbl#cmp}'s promotion of the decimal operand).</li>
    * </ul>
    * Long-representable integral decimals are normalized to {@link NumCmp} at
    * detection; this leaf carries the irreducible cases (9.99, values beyond

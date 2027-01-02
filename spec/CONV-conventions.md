@@ -24,7 +24,7 @@ artifacts; no engine method enforces them.
 - **Code:** [README.md](README.md); [../docs/VERIFICATION.md](../docs/VERIFICATION.md)
 - **Verified by:** No existing test mapped. **Planned:** a chapter contract test that parses the chapters and rejects duplicate, malformed or retired IDs, missing metadata and dangling citations.
 - **Evidence class:** doc-only (unverified automation)
-- **Gap/note:** This chapter is the only one that exists; no automated trace tooling is delivered here.
+- **Gap/note:** No automated trace tooling is delivered here.
 
 Behaviour that a specification of record already decides MUST be cited rather than renumbered: a
 test, issue or pull request names the specification, its section or function, and the error code

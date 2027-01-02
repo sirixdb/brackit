@@ -312,12 +312,10 @@ public class ExprAnalyzer extends AbstractAnalyzer {
     QNm expanded = expand(name, DefaultNS.EMPTY);
     name = bind(expanded);
     binding.getChild(0).setValue(name);
-    // SequenceType stype;
-    // if (binding.getChildCount() >= 2) {
-    // stype = typeDeclaration(binding.getChild(1));
-    // } else {
-    // stype = new SequenceType(AnyItemType.ANY, Cardinality.ZeroOrMany);
-    // }
+    if (binding.getChildCount() >= 2) {
+      // expands the name of the type
+      typeDeclaration(binding.getChild(1));
+    }
     return expanded;
   }
 
@@ -897,9 +895,11 @@ public class ExprAnalyzer extends AbstractAnalyzer {
     }
     if (expr.getType() == XQ.ArrayIndexSlice) {
       expr(expr.getChild(0));
-      exprSingle(expr.getChild(1));
-      if (expr.getChildCount() == 3) {
-        exprSingle(expr.getChild(2));
+      for (int i = 1; i < expr.getChildCount(); i++) {
+        // a bound that is left out has no expression
+        if (expr.getChild(i).getType() != XQ.EmptySequenceType) {
+          exprSingle(expr.getChild(i));
+        }
       }
       return true;
     }
@@ -1230,15 +1230,18 @@ public class ExprAnalyzer extends AbstractAnalyzer {
     }
 
     // finally process non-direct-namespace-attribute content
-    AST p = null;
+    final Set<QNm> attributeNames = new HashSet<>();
     for (int i = 0; i < cseq.getChildCount(); i++) {
       AST c = cseq.getChild(i);
       if (c.getType() == XQ.DirAttributeConstructor) {
         dirAttribute(c);
+        final QNm attributeName = (QNm) c.getChild(0).getValue();
+        if (!attributeNames.add(attributeName)) {
+          throw new QueryException(ErrorCode.ERR_DUPLICATE_ATTRIBUTE, "Duplicate attribute '%s'", attributeName);
+        }
       } else {
         dirElementContent(c);
       }
-      p = c;
     }
 
     // restore static context
@@ -1358,7 +1361,7 @@ public class ExprAnalyzer extends AbstractAnalyzer {
     AST nameExpr = expr.getChild(0);
     if (nameExpr.getType() == XQ.QNm) {
       QNm name = (QNm) nameExpr.getValue();
-      name = expand(name, DefaultNS.ELEMENT_OR_TYPE);
+      name = expand(name, DefaultNS.EMPTY);
       nameExpr.setValue(name);
     } else {
       expr(nameExpr);
@@ -1436,6 +1439,9 @@ public class ExprAnalyzer extends AbstractAnalyzer {
       return false;
     }
 
+    // the parameters are bound in the function only
+    openScope();
+
     int pos = 0;
     AST child;
 
@@ -1467,6 +1473,7 @@ public class ExprAnalyzer extends AbstractAnalyzer {
     child = expr.getChild(pos++);
     SequenceType resultType = sequenceType(child);
     functionBody(expr.getChild(pos));
+    closeScope();
 
     // register function beforehand to support recursion
     Signature signature = new Signature(resultType, pTypes);

@@ -56,4 +56,11 @@ public final class PathParserTest {
     final var path = pathParser.parse();
     assertEquals(new Path<>().descendantObjectField(new QNm("[]")), path);
   }
+
+  @Test
+  public void testAttributesOfXml() {
+    assertEquals(new Path<>().child(new QNm("a")).attribute(new QNm("b")),
+                 new PathParser("/a/@b", PathParser.Type.XML).parse());
+    assertEquals(new Path<>().descendantAttribute(new QNm("b")), new PathParser("//@b", PathParser.Type.XML).parse());
+  }
 }

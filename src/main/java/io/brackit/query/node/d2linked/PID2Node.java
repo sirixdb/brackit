@@ -56,11 +56,9 @@ public final class PID2Node extends D2Node {
       throw new DocumentException("The target name of a processing instruction must not have a namespace");
     }
     String s = target.stringValue();
-    for (int i = 0; i < s.length(); i++) {
-      if ((i == 0) && (!XMLChar.isNameStartChar(s.charAt(i)))) {
-        throw new DocumentException("Illegal target name: '%s'", s);
-      }
-      if ((i > 0) && (!XMLChar.isNameChar(s.charAt(i)))) {
+    for (int i = 0, c; i < s.length(); i += Character.charCount(c)) {
+      c = s.codePointAt(i);
+      if (i == 0 ? !XMLChar.isNameStartChar(c) : !XMLChar.isNameChar(c)) {
         throw new DocumentException("Illegal target name: '%s'", s);
       }
     }
@@ -69,7 +67,7 @@ public final class PID2Node extends D2Node {
 
   private Str checkValue(Atomic v) throws DocumentException {
     String s = v.stringValue();
-    if (s.contains("?>-")) {
+    if (s.contains("?>")) {
       throw new DocumentException("Processing instructions must not contain the character sequence \"?>\"");
     }
     return v.asStr();

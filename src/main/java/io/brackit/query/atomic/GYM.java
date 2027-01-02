@@ -77,7 +77,7 @@ public class GYM extends AbstractTimeInstant {
       // does not restrict the number of digits.
       throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast '%s' to xs:gYearMonth", str);
     }
-    int v = (start != end) ? Integer.parseInt(str.substring(start, end)) : -1; // parse leading value
+    int v = start != end ? parseComponent(str, start, end, "xs:gYearMonth") : -1; // parse leading value
 
     if ((v > Short.MAX_VALUE) || (v == 0)) {
       throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast '%s' to xs:gYearMonth", str);

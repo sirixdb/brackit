@@ -83,21 +83,11 @@ public class PullEvaluation extends Walker {
     lstart.replaceChild(0, count);
     count.addChild(left);
 
-    // add check markers to the join and the post-join part with
+    // the join gets its marker with its left input and the post-join part
     List<QNm> check2 = appendCheck(check, postJoinVar);
-
-    // add check markers to the left input
-    AST tmp = left;
-    while (tmp.getType() != XQ.End) {
-      tmp.setProperty("check", check2);
-      tmp = tmp.getLastChild();
-    }
-
-    tmp = post;
-    while (tmp.getType() != XQ.End) {
-      tmp.setProperty("check", check2);
-      tmp = tmp.getLastChild();
-    }
+    List<QNm> enclosing = IterationChecks.checks(join);
+    IterationChecks.add(left, enclosing, postJoinVar);
+    IterationChecks.add(post, enclosing, postJoinVar);
     join.setProperty("check", check2);
 
     snapshot();

@@ -53,8 +53,9 @@ public class Reverse extends AbstractFunction {
   @Override
   public Sequence execute(StaticContext sctx, QueryContext ctx, Sequence[] args) throws QueryException {
     Sequence s = args[0];
-    if (s == null) {
-      return null;
+    if (s == null || s instanceof Item) {
+      // also an array, whose iterator returns its entries
+      return s;
     }
 
     Item[] items = new Item[s.size().intValue()];

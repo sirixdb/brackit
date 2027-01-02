@@ -140,7 +140,7 @@ public class MinMaxAggregator implements Aggregator {
       } else if (minmaxType.instanceOf(Type.STR)) {
         aggType = AggType.STRING;
       } else if (minmaxType.instanceOf(Type.YMD) || minmaxType.instanceOf(Type.DTD) || minmaxType.instanceOf(Type.DATE)
-          || minmaxType.instanceOf(Type.AURI) || minmaxType.instanceOf(Type.BOOL) || minmaxType.instanceOf(Type.DATE)
+          || minmaxType.instanceOf(Type.AURI) || minmaxType.instanceOf(Type.BOOL) || minmaxType.instanceOf(Type.DATI)
           || minmaxType.instanceOf(Type.TIME)) {
         aggType = AggType.GENERIC;
       } else {

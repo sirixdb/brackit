@@ -35,6 +35,7 @@ import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
+import io.brackit.query.atomic.AbstractNumeric;
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.util.Cmp;
 import io.brackit.query.ErrorCode;
@@ -81,6 +82,8 @@ import io.brackit.query.jdm.Type;
  * @author Sebastian Baechle
  */
 public class MultiTypeJoinTable {
+
+  private static final Type[] DURATIONS = { Type.DUR, Type.YMD, Type.DTD };
 
   private final Cmp cmp;
 
@@ -243,7 +246,15 @@ public class MultiTypeJoinTable {
       table = createTable();
       tables.put(type, table);
     }
-    table.add(atomic, pos, bindings);
+    addKey(table, atomic, pos, bindings);
+  }
+
+  // NaN satisfies no comparison, itself included, but has a place in the order of
+  // the keys. It is therefore kept out of the tables.
+  private static void addKey(AbstractJoinTable table, Atomic key, int pos, Sequence[] bindings) throws QueryException {
+    if (!AbstractNumeric.isNaN(key)) {
+      table.add(key, pos, bindings);
+    }
   }
 
   private void probeItem(FastList<TValue> matches, Item key) throws QueryException {
@@ -378,7 +389,7 @@ public class MultiTypeJoinTable {
       return;
     }
     for (TEntry entry : from.entries()) {
-      to.add(castKey(entry.key.atomic, type), entry.value.pos, entry.value.bindings);
+      addKey(to, castKey(entry.key.atomic, type), entry.value.pos, entry.value.bindings);
     }
   }
 
@@ -504,7 +515,31 @@ public class MultiTypeJoinTable {
     doubles = tables.get(Type.DBL);
     untyped = tables.get(Type.UNA);
     numericPresent = integers != null || decimals != null || floats != null || doubles != null;
+    if (cmp == Cmp.eq) {
+      mergeDurations();
+    }
     sealed = true;
+  }
+
+  // Durations of different types can be equal, so a probe key of any of them has to find the build keys of all. The
+  // other types are not affected, and an untyped probe key still finds the build keys by their own type.
+  private void mergeDurations() throws QueryException {
+    HashJoinTable durations = null;
+    for (Type type : DURATIONS) {
+      AbstractJoinTable table = tables.get(type);
+      if (table != null) {
+        durations = durations == null ? new HashJoinTable() : durations;
+        for (TEntry entry : table.entries()) {
+          durations.add(entry.key.atomic, entry.value.pos, entry.value.bindings);
+        }
+      }
+    }
+    if (durations == null) {
+      return;
+    }
+    for (Type type : DURATIONS) {
+      tables.put(type, durations);
+    }
   }
 
   public final FastList<Sequence[]> probe(Sequence keys) throws QueryException {

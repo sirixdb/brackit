@@ -133,8 +133,16 @@ feature as its replacement. The job summary records the per-class limit per modu
 of a class, omit the limit in a focused rerun using the artifact's `targets.txt`, as in the example
 below.
 
+The caps cost this much. The largest change so far, 138 sources with 287 classes and 4,905 changed
+lines, needs 114 test classes. On a machine with 4 cores it took 27 minutes: 70 seconds for the
+coverage and 26 minutes for 687 mutants. With the former cap of 60 test classes the coverage took 39
+seconds, but 68 sources were `over-limit` or unmapped, so that the run failed whatever its mutants
+showed. CI gives PIT 50 minutes (`--seconds 3000`) in a job of 60; a small change ends after a few
+minutes as before, because neither cap is reached. A change that needs more than `MODULE_TEST_LIMIT`
+test classes still fails: split it, or raise the cap together with a new measurement.
+
 A source that resolves to nothing never changes the scope chosen for the other changed sources; the
-union is capped at `MODULE_TEST_LIMIT` distinct declared test names. Named matches are admitted
+union is capped at `MODULE_TEST_LIMIT` (120) distinct declared test names. Named matches are admitted
 before related matches, then package fallbacks; any source whose full candidate set would exceed the
 cap is marked `over-limit`, including a named match. Selected names receive a trailing `*` to include
 nested classes; other classes sharing that prefix can also match. When any tests are selected, all
@@ -257,7 +265,7 @@ python3 -B -m unittest discover -s .github/scripts/tests -p 'test_pr_mutation*.p
 mvn -B -DskipTests -Dformatter.skip=true test-compile
 python3 .github/scripts/pr_mutation.py select \
   --base "$(git rev-parse origin/master)" --head "$(git rev-parse HEAD)" --output /tmp/pr-mutation
-python3 .github/scripts/pr_mutation.py run --output /tmp/pr-mutation --seconds 1200
+python3 .github/scripts/pr_mutation.py run --output /tmp/pr-mutation --seconds 3000
 # Add --blocking to enforce the clean-run criterion locally (CONV-202, CONV-204).
 ```
 

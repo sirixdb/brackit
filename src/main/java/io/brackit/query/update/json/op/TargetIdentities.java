@@ -27,11 +27,13 @@
  */
 package io.brackit.query.update.json.op;
 
+import io.brackit.query.atomic.Atomic;
+import io.brackit.query.jsonitem.array.DArray;
+import io.brackit.query.jsonitem.array.DRArray;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
-
-import java.util.Objects;
+import io.brackit.query.jdm.json.UpdatableJsonItem;
 
 /**
  * Shared identity objects for JSON update operations.
@@ -41,39 +43,50 @@ import java.util.Objects;
  * <p>
  * Important: These must be shared types (not private inner classes) so that
  * {@code Set.contains()} can match identities across different operation classes.
+ * <p>
+ * In-memory arrays and range views use backing-list identity and absolute snapshot positions.
+ * Other arrays and objects use {@code equals}: a store may hand out a new instance for the same node on each access.
  */
-record TargetIndexIdentity(Array target, int index) {
+record TargetIndexIdentity(java.lang.Object target, int index) {
+  TargetIndexIdentity(Array target, int index) {
+    this(TargetArrayIdentity.of(target), TargetArrayIdentity.position(target, index));
+  }
+}
+
+record TargetArrayIdentity(java.lang.Object values) {
+  static java.lang.Object of(Array target) {
+    if (target instanceof DArray array) {
+      return new TargetArrayIdentity(array.values());
+    }
+    if (target instanceof DRArray slice) {
+      return new TargetArrayIdentity(slice.sharedValues());
+    }
+    return target;
+  }
+
+  static int position(Array target, int index) {
+    return target instanceof DRArray slice ? slice.startIndex() + index : index;
+  }
+
   @Override
-  public boolean equals(java.lang.Object o) {
-    if (this == o) {
-      return true;
-    }
-    if (!(o instanceof TargetIndexIdentity that)) {
-      return false;
-    }
-    return target == that.target && index == that.index;
+  public boolean equals(java.lang.Object other) {
+    return other instanceof TargetArrayIdentity that && values == that.values;
   }
 
   @Override
   public int hashCode() {
-    return System.identityHashCode(target) * 31 + index;
+    return System.identityHashCode(values);
   }
 }
 
 record TargetFieldIdentity(Object target, QNm field) {
+}
+
+/** An item of a store without a path to it. Atomic items are equal by their value, which does not tell them apart. */
+record TargetItemIdentity(UpdatableJsonItem target) {
   @Override
   public boolean equals(java.lang.Object o) {
-    if (this == o) {
-      return true;
-    }
-    if (!(o instanceof TargetFieldIdentity that)) {
-      return false;
-    }
-    return target == that.target && Objects.equals(field, that.field);
-  }
-
-  @Override
-  public int hashCode() {
-    return System.identityHashCode(target) * 31 + Objects.hashCode(field);
+    return o instanceof TargetItemIdentity that && (target == that.target || !(target instanceof Atomic) && target
+                                                                                                                  .equals(that.target));
   }
 }

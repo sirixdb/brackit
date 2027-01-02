@@ -378,11 +378,11 @@ class SelectionTest(unittest.TestCase):
                                      ([], [source], {source: 'over-limit'}))
 
     def test_scope_caps_stay_small_enough_to_collect_baseline_coverage(self):
-        # PIT executes every targetTests class to measure coverage, so the caps are what keeps
-        # the job inside its budget. The corpus tests parse and run whole XMark query sets,
-        # so an unbounded selection is the expensive failure here.
+        # PIT executes every targetTests class to measure coverage, so the caps bound the first
+        # phase of the job. docs/VERIFICATION.md records what it takes at the cap; raise the cap
+        # only together with a new measurement.
         self.assertLess(mutation.PACKAGE_TEST_LIMIT, mutation.MODULE_TEST_LIMIT)
-        self.assertLessEqual(mutation.MODULE_TEST_LIMIT, 100)
+        self.assertLessEqual(mutation.MODULE_TEST_LIMIT, 120)
 
     def test_package_fallback_matches_subpackages_but_not_sibling_prefixes(self):
         source = 'src/main/java/a/Foo.java'
@@ -399,7 +399,9 @@ class SelectionTest(unittest.TestCase):
         self.assertEqual(kinds[source], 'unmapped')
 
     def test_module_limit_drops_weakly_resolved_sources_before_named_ones(self):
-        limit, packages = mutation.PACKAGE_TEST_LIMIT, ('p0', 'p1', 'p2')
+        limit, cap = mutation.PACKAGE_TEST_LIMIT, mutation.MODULE_TEST_LIMIT
+        # As many packages as fit beside the named test, and one more.
+        packages = [f'p{index}' for index in range((cap - 1) // limit + 1)]
         sources = {'a/Foo.java': 'a'}
         tests = ['a/FooTest.java']
         for package in packages:
@@ -413,23 +415,25 @@ class SelectionTest(unittest.TestCase):
         self.assertIn('a.FooTest*', patterns)  # an exact match is never dropped for the cap
         self.assertEqual(kinds['src/main/java/a/Foo.java'], 'named')
         self.assertEqual([kinds[source] for source in selected[1:]],
-                         ['package', 'package', 'over-limit'])
-        self.assertEqual(unmapped, ['src/main/java/p2/Alpha.java'])
+                         ['package'] * (len(packages) - 1) + ['over-limit'])
+        self.assertEqual(unmapped, [f'src/main/java/{packages[-1]}/Alpha.java'])
 
     def test_module_limit_admits_exactly_the_cap_and_rejects_one_more(self):
         limit, cap = mutation.PACKAGE_TEST_LIMIT, mutation.MODULE_TEST_LIMIT
         sources, tests = {'a/Foo.java': 'a'}, ['a/FooTest.java']
-        # 1 named + 25 + 25 = 51, then 'q' lands exactly on the cap and 'r' exceeds it by one.
-        for package, count in (('p0', limit), ('p1', limit), ('q', cap - 1 - 2 * limit), ('r', 1)):
+        # After the named test and full packages 'q' lands exactly on the cap and 'r' exceeds it by one.
+        full, rest = divmod(cap - 1, limit)
+        packages = [(f'p{index}', limit) for index in range(full)] + [('q', rest), ('r', 1)]
+        for package, count in packages:
             sources[f'{package}/Alpha.java'] = package
             tests.extend(f'{package}/Zebra{index:02d}Test.java' for index in range(count))
         selected = ['src/main/java/a/Foo.java'] + [f'src/main/java/{package}/Alpha.java'
-                                                   for package in ('p0', 'p1', 'q', 'r')]
+                                                   for package, _ in packages]
         with module_tree(sources, tests) as root:
             patterns, unmapped, kinds = mutation.test_scope(root, selected)
         self.assertEqual(len(patterns), cap)
         self.assertEqual([kinds[source] for source in selected[1:]],
-                         ['package', 'package', 'package', 'over-limit'])
+                         ['package'] * (full + 1) + ['over-limit'])
         self.assertEqual(unmapped, ['src/main/java/r/Alpha.java'])
 
     def test_mutant_sampling_scales_with_the_diff_and_stays_within_bounds(self):

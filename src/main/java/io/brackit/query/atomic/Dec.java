@@ -59,9 +59,9 @@ public class Dec extends AbstractNumeric implements DecNumeric {
     try {
       final String s = Whitespace.collapseTrimOnly(str);
       // xs:decimal's lexical space has NO exponent (that belongs to xs:double / xs:float), but
-      // BigDecimal accepts "1.0E2" -> 100. Reject exponent notation so the cast fails per spec.
-      if (s.indexOf('e') >= 0 || s.indexOf('E') >= 0) {
-        throw new NumberFormatException("exponent not allowed in the lexical space of xs:decimal");
+      // BigDecimal accepts "1.0E2" -> 100, and the digits of every script. Reject them so the cast fails per spec.
+      if (!NumericLexicalSpace.isDecimal(s)) {
+        throw new NumberFormatException("not in the lexical space of xs:decimal");
       }
       this.v = new BigDecimal(s);
     } catch (Exception e) {
@@ -98,7 +98,7 @@ public class Dec extends AbstractNumeric implements DecNumeric {
 
   @Override
   public boolean booleanValue() throws QueryException {
-    return v.intValue() != 0;
+    return v.signum() != 0;
   }
 
   @Override
@@ -106,9 +106,9 @@ public class Dec extends AbstractNumeric implements DecNumeric {
     if (other instanceof DecNumeric) {
       return v.compareTo(((Numeric) other).decimalValue());
     } else if (other instanceof DblNumeric) {
-      return Double.compare(v.doubleValue(), ((Numeric) other).doubleValue());
+      return compareValues(v.doubleValue(), ((Numeric) other).doubleValue());
     } else if (other instanceof FltNumeric) {
-      return Float.compare(v.floatValue(), ((Numeric) other).floatValue());
+      return compareValues(v.floatValue(), ((Numeric) other).floatValue());
     }
     throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
                              "Cannot compare '%s' with '%s'",
@@ -121,9 +121,9 @@ public class Dec extends AbstractNumeric implements DecNumeric {
     if (other instanceof DecNumeric) {
       return v.compareTo(((Numeric) other).decimalValue());
     } else if (other instanceof DblNumeric) {
-      return Double.compare(v.doubleValue(), ((Numeric) other).doubleValue());
+      return compareTotal(v.doubleValue(), ((Numeric) other).doubleValue());
     } else {
-      return Float.compare(v.floatValue(), ((Numeric) other).floatValue());
+      return compareTotal(v.floatValue(), ((Numeric) other).floatValue());
     }
   }
 
@@ -266,8 +266,6 @@ public class Dec extends AbstractNumeric implements DecNumeric {
 
   @Override
   public Numeric roundHalfToEven(int precision) throws QueryException {
-    BigDecimal bd = v.scaleByPowerOfTen(precision);
-    bd = bd.setScale(0, RoundingMode.HALF_EVEN);
-    return new Dec(bd.scaleByPowerOfTen(-precision));
+    return new Dec(roundHalfToEven(v, precision));
   }
 }

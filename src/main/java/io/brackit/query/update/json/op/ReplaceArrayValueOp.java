@@ -29,24 +29,44 @@ package io.brackit.query.update.json.op;
 
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Array;
-import io.brackit.query.jdm.json.JsonItem;
 import io.brackit.query.update.op.OpType;
-import io.brackit.query.update.op.UpdateOp;
 
 /**
  * @author Johannes Lichtenberger
  */
-public class ReplaceArrayValueOp implements UpdateOp {
+public class ReplaceArrayValueOp implements ArrayPositionOp, ContentOp {
   private final Array target;
 
   private final int index;
 
-  private final Sequence value;
+  private Sequence value;
 
   public ReplaceArrayValueOp(Array target, int index, Sequence value) {
     this.target = target;
     this.index = index;
     this.value = value;
+  }
+
+  /** The update for content that cannot contain an object or array that one of the updates changes. */
+  public static ReplaceArrayValueOp ofUnrelated(Array target, int index, Sequence value) {
+    return new Unrelated(target, index, value);
+  }
+
+  @Override
+  public boolean isUnrelated() {
+    return false;
+  }
+
+  /** A class of its own, because a field would make each update larger. */
+  private static final class Unrelated extends ReplaceArrayValueOp {
+    Unrelated(Array target, int index, Sequence value) {
+      super(target, index, value);
+    }
+
+    @Override
+    public boolean isUnrelated() {
+      return true;
+    }
   }
 
   @Override
@@ -55,13 +75,28 @@ public class ReplaceArrayValueOp implements UpdateOp {
   }
 
   @Override
-  public JsonItem getTarget() {
+  public Array getTarget() {
     return target;
   }
 
   @Override
   public Object getTargetIdentity() {
     return new TargetIndexIdentity(target, index);
+  }
+
+  @Override
+  public int getPosition() {
+    return TargetArrayIdentity.position(target, index);
+  }
+
+  @Override
+  public Sequence getContent() {
+    return value;
+  }
+
+  @Override
+  public void setContent(Sequence content) {
+    value = content;
   }
 
   @Override

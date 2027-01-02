@@ -68,39 +68,45 @@ public class XMLChar {
 
   public static boolean isChar(int c) {
     return c == '\t' || c == '\n' || c == '\r' || '\u0020' <= c && c <= '\uD7FF' || '\uE000' <= c && c <= '\uFFFD'
-        || 0x10000 <= c && c <= 0xEFFFF;
+        || 0x10000 <= c && c <= 0x10FFFF;
   }
 
   public static String toString(int c) {
     return new String(Character.toChars(c));
   }
 
+  /** Whether a value is a lexical QName. */
   public static boolean isQName(String s) {
     int pos = s.indexOf(':');
-    if (pos == -1) {
-      return isNCName(s);
-    } else if (pos > 0 && pos < s.length() - 1) {
-      return isNCName(s, 0, pos) && isNCName(s, pos + 1, s.length());
-    }
-    return false;
+    return pos == -1 ? isNCName(s) : isNCName(s, 0, pos) && isNCName(s, pos + 1, s.length());
   }
 
+  /** Whether a value is a name without a prefix. It may have a full stop, which ends most names that a query writes. */
   public static boolean isNCName(String s) {
     return isNCName(s, 0, s.length());
+  }
+
+  /** Whether a value is an xs:Name, which may have colons at any position. */
+  public static boolean isName(String s) {
+    return !s.isEmpty() && isNameStartChar(s.codePointAt(0)) && isNmtoken(s);
+  }
+
+  /** Whether a value is an xs:NMTOKEN: characters of names in any order. */
+  public static boolean isNmtoken(String s) {
+    return !s.isEmpty() && s.codePoints().allMatch(XMLChar::isNameChar);
   }
 
   public static boolean isNCName(String s, int start, int end) {
     if (end <= start) {
       return false;
     }
-    int i = start;
-    char c = s.charAt(i++);
-    if (c == ':' || c == '.' || !isNameStartChar(c)) {
+    int c = s.codePointAt(start);
+    if (c == ':' || !isNameStartChar(c)) {
       return false;
     }
-    while (i < end) {
-      c = s.charAt(i++);
-      if (c == ':' || c == '.' || !isNameChar(c)) {
+    for (int i = start + Character.charCount(c); i < end; i += Character.charCount(c)) {
+      c = s.codePointAt(i);
+      if (c == ':' || !isNameChar(c)) {
         return false;
       }
     }

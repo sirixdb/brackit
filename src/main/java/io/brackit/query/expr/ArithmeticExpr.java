@@ -123,7 +123,17 @@ public class ArithmeticExpr implements Expr {
             return ((Numeric) left).mod((Numeric) right);
         }
       }
-    } else if (leftType.instanceOf(Type.DTD)) {
+    }
+    return compute(left, leftType, right, rightType);
+  }
+
+  /** The operators on dates, times and durations of XQuery 3.1 appendix B.2. */
+  private Item compute(Item left, Type leftType, Item right, Type rightType) {
+    if (op == ArithmeticOp.MULT && leftType.isNumeric() && isPartOfDuration(rightType) || op == ArithmeticOp.PLUS
+        && isPartOfDuration(leftType) && isInstant(rightType)) {
+      return compute(right, rightType, left, leftType);
+    }
+    if (leftType.instanceOf(Type.DTD)) {
       if (rightType.instanceOf(Type.DTD)) {
         switch (op) {
           case PLUS:
@@ -178,7 +188,7 @@ public class ArithmeticExpr implements Expr {
           case MINUS:
             return ((DateTime) left).subtract((DTD) right);
         }
-      } else if (rightType.instanceOf(Type.DATI)) {
+      } else if (rightType.instanceOf(Type.DATI) && op == ArithmeticOp.MINUS) {
         return ((DateTime) left).subtract((DateTime) right);
       }
     } else if (leftType.instanceOf(Type.DATE)) {
@@ -196,7 +206,7 @@ public class ArithmeticExpr implements Expr {
           case MINUS:
             return ((Date) left).subtract((DTD) right);
         }
-      } else if (rightType.instanceOf(Type.DATE)) {
+      } else if (rightType.instanceOf(Type.DATE) && op == ArithmeticOp.MINUS) {
         return ((Date) left).subtract((Date) right);
       }
     } else if (leftType.instanceOf(Type.TIME)) {
@@ -207,7 +217,7 @@ public class ArithmeticExpr implements Expr {
           case MINUS:
             return ((Time) left).subtract((DTD) right);
         }
-      } else if (rightType.instanceOf(Type.TIME)) {
+      } else if (rightType.instanceOf(Type.TIME) && op == ArithmeticOp.MINUS) {
         return ((Time) left).subtract((Time) right);
       }
     }
@@ -217,6 +227,14 @@ public class ArithmeticExpr implements Expr {
                              leftType,
                              op,
                              rightType);
+  }
+
+  private static boolean isPartOfDuration(Type type) {
+    return type.instanceOf(Type.DTD) || type.instanceOf(Type.YMD);
+  }
+
+  private static boolean isInstant(Type type) {
+    return type.instanceOf(Type.DATI) || type.instanceOf(Type.DATE) || type.instanceOf(Type.TIME);
   }
 
   @Override

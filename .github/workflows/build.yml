@@ -68,7 +68,8 @@ jobs:
       group: mutation-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 50 minutes for PIT (--seconds below) and ten for the checkout, the build and the reports.
+    timeout-minutes: 60
     steps:
       - name: Checkout PR merge revision
         uses: actions/checkout@v4
@@ -96,7 +97,7 @@ jobs:
         # Always enforce internally so incomplete runs remain visible as a failed informational
         # job. The job-level rollout switch determines whether this fails the PR.
         run: >-
-          python3 .github/scripts/pr_mutation.py run --seconds 1200 --blocking
+          python3 .github/scripts/pr_mutation.py run --seconds 3000 --blocking
           --output "$RUNNER_TEMP/pr-mutation"
       - name: Publish mutation summary
         if: always()

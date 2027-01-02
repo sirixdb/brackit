@@ -27,6 +27,8 @@
  */
 package io.brackit.query.compiler.optimizer.walker.topdown;
 
+import io.brackit.query.ErrorCode;
+import io.brackit.query.QueryException;
 import io.brackit.query.compiler.AST;
 import io.brackit.query.compiler.XQ;
 import io.brackit.query.compiler.optimizer.walker.Walker;
@@ -66,7 +68,7 @@ public final class TopDownPipeline extends Walker {
       case XQ.GroupByClause:
         return pipelineClause(node, pos, XQ.GroupBy);
       case XQ.ReturnClause:
-        if (clause.getChild(0).getType() == XQ.FlowrExpr) {
+        if (clause.getChild(0).getType() == XQ.FlowrExpr && !dependsOnItsTuples(clause.getChild(0))) {
           return pipeline(clause.getChild(0), 0);
         } else {
           AST end = new AST(XQ.End);
@@ -75,11 +77,25 @@ public final class TopDownPipeline extends Walker {
         }
       default:
         // Reached for accepted-but-unimplemented clauses (e.g. tumbling/sliding WINDOW, which
-        // the parser and analyzer pass through but no operator implements). A bare
-        // IllegalStateException gave users no clue what failed.
-        throw new IllegalStateException("FLWOR clause is not supported by this processor (no operator implementation): "
-            + XQ.NAMES[clause.getType()]);
+        // the parser and analyzer pass through but no operator implements).
+        throw new QueryException(ErrorCode.BIT_DYN_RT_NOT_IMPLEMENTED_YET_ERROR,
+                                 "FLWOR clause is not supported by this processor (no operator implementation): %s",
+                                 XQ.NAMES[clause.getType()]);
     }
+  }
+
+  /**
+   * Order by, group by and count see all tuples of their own expression. In one pipeline with the outer expression they
+   * would see those of all its iterations.
+   */
+  private static boolean dependsOnItsTuples(AST flwor) {
+    for (int i = 0; i < flwor.getChildCount(); i++) {
+      int type = flwor.getChild(i).getType();
+      if (type == XQ.OrderByClause || type == XQ.GroupByClause || type == XQ.CountClause) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private AST pipelineClause(AST node, int pos, int opType) {

@@ -37,6 +37,7 @@ import io.brackit.query.sequence.LazySequence;
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
+import io.brackit.query.atomic.AbstractNumeric;
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.Int32;
 import io.brackit.query.atomic.IntNumeric;
@@ -73,6 +74,10 @@ public class IndexOf extends AbstractFunction {
 
     final Sequence s = args[0];
     final Atomic a = ((Atomic) args[1]);
+    if (AbstractNumeric.isNaN(a)) {
+      // F&O 3.1 §14.2.2 compares with eq, and NaN is not equal to anything
+      return null;
+    }
 
     return new LazySequence() {
       final Sequence seq = s;

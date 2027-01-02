@@ -1,40 +1,60 @@
 package io.brackit.query.update.json.op;
 
-import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.Sequence;
-import io.brackit.query.jdm.StructuredItem;
-import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.update.op.OpType;
-import io.brackit.query.update.op.UpdateOp;
 
 /**
  * @author Johannes Lichtenberger
  */
-public final class InsertIntoRecordOp implements UpdateOp {
+public final class InsertIntoRecordOp implements ObjectUpdateOp, ContentOp {
 
   private final Object target;
 
-  private final Object source;
+  private Object source;
+
+  private final boolean unrelated;
 
   public InsertIntoRecordOp(final Object target, final Object source) {
+    this(target, source, false);
+  }
+
+  /** @param unrelated true if it is known that the content does not contain any object or array that is changed */
+  public InsertIntoRecordOp(final Object target, final Object source, boolean unrelated) {
     this.target = target;
     this.source = source;
+    this.unrelated = unrelated;
   }
 
   @Override
-  public StructuredItem getTarget() {
+  public boolean isUnrelated() {
+    return unrelated;
+  }
+
+  @Override
+  public Object getTarget() {
     return target;
   }
 
   @Override
   public void apply() {
-    final Array names = source.names();
+    for (int i = 0, length = source.len(); i < length; i++) {
+      target.insert(source.name(i), source.value(i));
+    }
+  }
 
-    names.values().forEach(name -> {
-      final Sequence value = source.get((QNm) name);
-      target.insert((QNm) name, value);
-    });
+  Object getSource() {
+    return source;
+  }
+
+  @Override
+  public Sequence getContent() {
+    return source;
+  }
+
+  @Override
+  public void setContent(Sequence content) {
+    source = (Object) content;
   }
 
   @Override

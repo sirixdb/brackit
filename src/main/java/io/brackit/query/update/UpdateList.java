@@ -27,9 +27,12 @@
  */
 package io.brackit.query.update;
 
+import io.brackit.query.update.json.op.PendingJsonUpdates;
 import io.brackit.query.update.op.OpType;
+import io.brackit.query.update.op.PendingAttributeUpdates;
 import io.brackit.query.update.op.UpdateOp;
 import io.brackit.query.ErrorCode;
+import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
 import io.brackit.query.atomic.Una;
 import io.brackit.query.jdm.Kind;
@@ -64,11 +67,9 @@ public final class UpdateList {
                                                              OpType.REPLACE_VALUE,
                                                              OpType.REPLACE_ELEMENT_CONTENT);
 
-  // Property update operations that should be skipped for deleted nodes
-  // Per XQuery Update Facility 1.0 section 3.2.1:
-  // "If a node is marked for deletion, updates to its properties have no effect."
+  // Updates that change only the node itself, which nobody sees if the node is deleted. Its replacement is seen:
+  // replaceNode comes before delete, which then has no parent to delete the node from (XQuery Update 1.0 §3.1, §3.2.2).
   private static final EnumSet<OpType> propertyUpdateOps = EnumSet.of(OpType.RENAME,
-                                                                      OpType.REPLACE_NODE,
                                                                       OpType.REPLACE_VALUE,
                                                                       OpType.REPLACE_ELEMENT_CONTENT);
 
@@ -80,6 +81,23 @@ public final class UpdateList {
 
   public void append(UpdateOp op) {
     ops.add(op);
+  }
+
+  /** The number of pending updates of a context. */
+  public static int countPending(QueryContext ctx) {
+    final UpdateList updates = ctx.getUpdateList();
+    return updates == null ? 0 : updates.ops.size();
+  }
+
+  /** Drops the pending updates of a context except for the first {@code count} ones. */
+  public static void dropPending(QueryContext ctx, int count) {
+    final UpdateList updates = ctx.getUpdateList();
+    if (updates == null) {
+      return;
+    }
+    while (updates.ops.size() > count) {
+      updates.ops.removeLast();
+    }
   }
 
   public static boolean isTextNormalizationDeferred() {
@@ -101,7 +119,7 @@ public final class UpdateList {
 
     for (int i = 0, size = ops.size(); i < size; i++) {
       final var firstOperator = ops.get(i);
-      if (checkOps.contains(firstOperator.getType())) {
+      if (firstOperator.getTarget() instanceof Node<?> && checkOps.contains(firstOperator.getType())) {
         for (int j = i + 1; j < ops.size(); j++) {
           final var secondOperator = ops.get(j);
 
@@ -113,6 +131,8 @@ public final class UpdateList {
       }
     }
 
+    final List<UpdateOp> ordered = PendingJsonUpdates.inOrder(PendingAttributeUpdates.inOrder(ops));
+
     // Collect all target identities marked for deletion
     final Set<Object> deletedTargetIdentities = new HashSet<>();
     for (final UpdateOp op : ops) {
@@ -120,16 +140,27 @@ public final class UpdateList {
         deletedTargetIdentities.add(op.getTargetIdentity());
       }
     }
+    // a replaced attribute is deleted by an update of its own
+    final Set<Object> replacedTargetIdentities = new HashSet<>();
+    for (final UpdateOp op : ordered) {
+      if (op.getType() == OpType.REPLACE_NODE) {
+        replacedTargetIdentities.add(op.getTargetIdentity());
+      }
+    }
 
     final Map<Node<?>, Node<?>> textBoundaries = new HashMap<>();
 
     // Apply all updates, skipping property updates to deleted targets
-    for (final UpdateOp op : ops) {
+    for (final UpdateOp op : ordered) {
       // Skip property updates to nodes that will be deleted (same target identity)
       if (propertyUpdateOps.contains(op.getType()) && deletedTargetIdentities.contains(op.getTargetIdentity())) {
         if (log.isDebugEnabled()) {
           log.debug(String.format("Skipping property update %s - target is marked for deletion", op));
         }
+        continue;
+      }
+
+      if (op.getType() == OpType.DELETE && replacedTargetIdentities.contains(op.getTargetIdentity())) {
         continue;
       }
 
@@ -217,10 +248,17 @@ public final class UpdateList {
         return;
       text = next;
     }
+    StringBuilder joined = null;
     Node<?> next;
     while ((next = text.getNextSibling()) != null && next.getKind() == Kind.TEXT) {
-      text.setValue(new Una(text.getValue().stringValue() + next.getValue().stringValue()));
+      if (joined == null) {
+        joined = new StringBuilder(text.getValue().stringValue());
+      }
+      joined.append(next.getValue().stringValue());
       text.deleteNextSibling();
+    }
+    if (joined != null) {
+      text.setValue(new Una(joined.toString()));
     }
   }
 
@@ -234,14 +272,6 @@ public final class UpdateList {
         }
         break;
       case REPLACE_NODE:
-        if (op1.getTarget().itemType().isObject() && op2.getTarget().itemType().isObject()) {
-          return;
-        }
-
-        if (op1.getTarget().itemType().isArray() && op2.getTarget().itemType().isArray()) {
-          return;
-        }
-
         if (op1.getTarget().equals(op2.getTarget())) {
           throw new QueryException(ErrorCode.ERR_UPDATE_DUPLICATE_REPLACE_NODE_TARGET,
                                    "Node %s is target of more than one replace node operation.",
@@ -249,14 +279,6 @@ public final class UpdateList {
         }
         break;
       case REPLACE_VALUE:
-        if (op1.getTarget().itemType().isObject() && op2.getTarget().itemType().isObject()) {
-          return;
-        }
-
-        if (op1.getTarget().itemType().isArray() && op2.getTarget().itemType().isArray()) {
-          return;
-        }
-
         if (op1.getTarget().equals(op2.getTarget())) {
           throw new QueryException(ErrorCode.ERR_UPDATE_DUPLICATE_REPLACE_VALUE_TARGET,
                                    "Node %s is target of more than one replace value operation.",

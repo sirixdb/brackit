@@ -27,6 +27,11 @@
  */
 package io.brackit.query.expr;
 
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.IntNumeric;
 import io.brackit.query.atomic.QNm;
@@ -46,13 +51,67 @@ import io.brackit.query.jdm.json.Object;
 /**
  * @author Sebastian Baechle
  */
-public final class ProjectionExpr implements Expr {
+public class ProjectionExpr implements Expr {
 
   private final Expr record;
 
   private final Expr[] fields;
 
-  public ProjectionExpr(Expr record, Expr[] fields) {
+  /** A projection that has to look for fields that are named twice, because their names are not known before. */
+  private static final class WithEachNameOnce extends ProjectionExpr {
+    private WithEachNameOnce(Expr record, Expr[] fields) {
+      super(record, fields);
+    }
+
+    @Override
+    public Item evaluateToItem(QueryContext ctx, Tuple t) {
+      final Object selected = (Object) super.evaluateToItem(ctx, t);
+      if (selected == null) {
+        return null;
+      }
+      // One bit for the hash of each name. Only a name whose bit is taken has to be compared with those before it.
+      long taken = 0;
+      for (int i = 0, length = selected.len(); i < length; i++) {
+        final long bit = 1L << selected.name(i).getLocalName().hashCode();
+        if ((taken & bit) != 0 && isBefore(selected, i)) {
+          return withoutRepeatedNames(selected);
+        }
+        taken |= bit;
+      }
+      return selected;
+    }
+
+    private static boolean isBefore(Object object, int position) {
+      final QNm name = object.name(position);
+      for (int i = 0; i < position; i++) {
+        if (object.name(i).equals(name)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    private static Object withoutRepeatedNames(Object object) {
+      final Map<QNm, Sequence> byName = LinkedHashMap.newLinkedHashMap(object.len());
+      for (int i = 0; i < object.len(); i++) {
+        byName.putIfAbsent(object.name(i), object.value(i));
+      }
+      return new ArrayObject(byName.keySet().toArray(new QNm[0]), byName.values().toArray(new Sequence[0]));
+    }
+  }
+
+  /** The projection to the fields, in which a field that is named twice is one field. */
+  public static ProjectionExpr of(Expr record, Expr[] fields) {
+    final Set<String> names = new HashSet<>();
+    for (final Expr field : fields) {
+      if (!(field instanceof Atomic name) || name instanceof IntNumeric || !names.add(name.stringValue())) {
+        return new WithEachNameOnce(record, fields);
+      }
+    }
+    return new ProjectionExpr(record, fields);
+  }
+
+  private ProjectionExpr(Expr record, Expr[] fields) {
     this.record = record;
     this.fields = fields;
   }
@@ -82,7 +141,7 @@ public final class ProjectionExpr implements Expr {
         names[i] = (QNm) f;
         vals[i] = r.get((QNm) f);
       } else if (f instanceof IntNumeric) {
-        names[i] = r.name(i);
+        names[i] = r.name((IntNumeric) f);
         vals[i] = r.value((IntNumeric) f);
       } else if (f instanceof Atomic) {
         final QNm name = new QNm(((Atomic) f).asStr().toString());

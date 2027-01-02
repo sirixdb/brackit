@@ -37,8 +37,11 @@ import io.brackit.query.jdm.type.AnyItemType;
 import io.brackit.query.jdm.type.Cardinality;
 import io.brackit.query.jdm.type.ItemType;
 import io.brackit.query.jdm.type.SequenceType;
+import io.brackit.query.sequence.ItemSequence;
 
 public class TypeswitchExpr implements Expr {
+  private static final Sequence EMPTY = new ItemSequence();
+
   private final Expr operandExpr;
   private final Expr[] caseExprs;
   private final SequenceType[] caseTypes;
@@ -65,6 +68,9 @@ public class TypeswitchExpr implements Expr {
 
   private Sequence evaluate(QueryContext ctx, Tuple tuple, boolean toItem) {
     Sequence operand = operandExpr.evaluate(ctx, tuple);
+    if (operand == null) {
+      operand = EMPTY;
+    }
 
     for (int i = 0; i < caseExprs.length; i++) {
       ItemType itemType = caseTypes[i].getItemType();

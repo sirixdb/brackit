@@ -29,14 +29,23 @@ package io.brackit.query.atomic;
 
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
+import io.brackit.query.jdm.Type;
 
 /**
  * @author Sebastian Baechle
  */
 public abstract class AbstractDuration extends AbstractAtomic implements Duration {
+  /** Equal durations can have different types, and a zero has no sign; the sign of the others is left out. */
   @Override
-  public int hashCode() {
-    throw new RuntimeException("Not implemented yet");
+  public final int hashCode() {
+    int months = (getYears() << 4) ^ (getMonths() & 0xff);
+    int minutes = (getDays() << 11) ^ ((getHours() & 0xff) << 6) ^ (getMinutes() & 0xff);
+    return mix(mix(months) ^ minutes) ^ getMicros();
+  }
+
+  /** Spreads the bits over the whole number, so that hash tables of any size can use them. */
+  static int mix(int fields) {
+    return fields * 0x9E3779B1;
   }
 
   @Override
@@ -51,14 +60,59 @@ public abstract class AbstractDuration extends AbstractAtomic implements Duratio
   public final boolean eq(Atomic atomic) throws QueryException {
     if (atomic instanceof Duration) {
       Duration other = (Duration) atomic;
-      return isNegative() == other.isNegative() && getYears() == other.getYears() && getMonths() == other.getMonths()
-          && getDays() == other.getDays() && getHours() == other.getHours() && getMinutes() == other.getMinutes()
-          && getMicros() == other.getMicros();
+      return getYears() == other.getYears() && getMonths() == other.getMonths() && getDays() == other.getDays()
+          && getHours() == other.getHours() && getMinutes() == other.getMinutes() && getMicros() == other.getMicros()
+          && (isNegative() == other.isNegative() || isZero());
     }
     throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
                              "Cannot compare '%s with '%s'",
                              type(),
                              atomic.type());
+  }
+
+  @Override
+  public int atomicCmpInternal(Atomic atomic) {
+    AbstractDuration other = (AbstractDuration) atomic;
+    boolean negative = isNegative();
+    if (negative != other.isNegative()) {
+      return isZero() && other.isZero() ? 0 : negative ? -1 : 1;
+    }
+    int res = compareMagnitude(other);
+    return negative ? -res : res;
+  }
+
+  private int compareMagnitude(AbstractDuration other) {
+    if (getYears() != other.getYears()) {
+      return getYears() - other.getYears();
+    }
+    if (getMonths() != other.getMonths()) {
+      return getMonths() - other.getMonths();
+    }
+    if (getDays() != other.getDays()) {
+      return getDays() - other.getDays();
+    }
+    if (getHours() != other.getHours()) {
+      return getHours() - other.getHours();
+    }
+    if (getMinutes() != other.getMinutes()) {
+      return getMinutes() - other.getMinutes();
+    }
+    if (getMicros() != other.getMicros()) {
+      return getMicros() - other.getMicros();
+    }
+    return 0;
+  }
+
+  /** Durations of all three types can be equal (F&amp;O 3.1 §8.2.4), so they have one code. */
+  @Override
+  public final int atomicCode() {
+    return Type.DUR_CODE;
+  }
+
+  /** A duration of length zero has no sign: {@code -PT0S eq PT0S}. */
+  final boolean isZero() {
+    return getYears() == 0 && getMonths() == 0 && getDays() == 0 && getHours() == 0 && getMinutes() == 0 && getMicros()
+        == 0;
   }
 
   protected abstract boolean zeroMonthsWhenZero();
@@ -67,7 +121,7 @@ public abstract class AbstractDuration extends AbstractAtomic implements Duratio
   public final String stringValue() {
     boolean fieldSet = false;
     boolean timeSet = false;
-    StringBuilder out = !isNegative() ? new StringBuilder("P") : new StringBuilder("-P");
+    StringBuilder out = !isNegative() || isZero() ? new StringBuilder("P") : new StringBuilder("-P");
     short years = getYears();
     byte months = getMonths();
     int days = getDays();

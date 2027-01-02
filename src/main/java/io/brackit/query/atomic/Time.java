@@ -137,11 +137,13 @@ public class Time extends AbstractTimeInstant {
 
     // fix it up first before checking for optional timezone
     if (hour == 24) {
-      if (minute != 0) {
+      if (minute != 0 || micros != 0) {
         throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST,
-                                 "Cannot cast '%s' to xs:dateTime: 24 hours is not allowed when minutes is non-zero",
+                                 "Cannot cast '%s' to xs:dateTime: 24 hours is only allowed in 24:00:00",
                                  str);
       }
+      // XML Schema 1.0 Part 2 §3.2.8: there is one midnight, 24:00:00 is another way to write it
+      hour = 0;
     }
 
     if (pos < length) {

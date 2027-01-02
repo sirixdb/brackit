@@ -59,40 +59,35 @@ public class Flt extends AbstractNumeric implements FltNumeric {
   }
 
   public Flt(String str) throws QueryException {
-    float parsed;
-    try {
-      str = Whitespace.collapseTrimOnly(str);
-      parsed = Float.parseFloat(str);
-    } catch (NumberFormatException e) {
-      if (str.equals("INF")) {
-        parsed = Float.POSITIVE_INFINITY;
-      } else if (str.equals("-INF")) {
-        parsed = Float.NEGATIVE_INFINITY;
-      } else if (str.equals("NaN")) {
-        parsed = Float.NaN;
-      }
-      throw new QueryException(e, ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:float", str);
-    }
-    this.v = parsed;
+    this.v = parseValue(str);
   }
 
   public static Flt parse(String str) throws QueryException {
+    return new Flt(parseValue(str));
+  }
+
+  private static float parseValue(String str) {
     try {
-      str = Whitespace.collapseTrimOnly(str);
-      float flt = Float.parseFloat(str);
-      return new Flt(flt);
+      if (NumericLexicalSpace.isPlain(str)) {
+        return Float.parseFloat(str);
+      }
+      final String value = Whitespace.collapseTrimOnly(str);
+      switch (value) {
+        case "INF":
+          return Float.POSITIVE_INFINITY;
+        case "-INF":
+          return Float.NEGATIVE_INFINITY;
+        case "NaN":
+          return Float.NaN;
+        default:
+          if (NumericLexicalSpace.isDouble(value)) {
+            return Float.parseFloat(value);
+          }
+      }
     } catch (NumberFormatException e) {
-      if (str.equals("INF")) {
-        return Flt.PINF;
-      }
-      if (str.equals("-INF")) {
-        return Flt.NINF;
-      }
-      if (str.equals("NaN")) {
-        return Flt.NaN;
-      }
       throw new QueryException(e, ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:float", str);
     }
+    throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:float", str);
   }
 
   public Flt(Float v) {
@@ -125,16 +120,16 @@ public class Flt extends AbstractNumeric implements FltNumeric {
 
   @Override
   public boolean booleanValue() throws QueryException {
-    return v != 0 && !Float.isNaN(v) && !Float.isInfinite(v);
+    return v != 0 && !Float.isNaN(v);
   }
 
   @Override
   public int cmp(Atomic other) throws QueryException {
     if (other instanceof Numeric) {
       if (!(other instanceof DblNumeric)) {
-        return Float.compare(v, ((Numeric) other).floatValue());
+        return compareValues(v, ((Numeric) other).floatValue());
       }
-      return Double.compare(v, ((Numeric) other).doubleValue());
+      return compareValues(v, ((Numeric) other).doubleValue());
     }
     throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
                              "Cannot compare '%s' with '%s'",
@@ -145,9 +140,9 @@ public class Flt extends AbstractNumeric implements FltNumeric {
   @Override
   public int atomicCmpInternal(Atomic other) {
     if (!(other instanceof DblNumeric)) {
-      return Float.compare(v, ((Numeric) other).floatValue());
+      return compareTotal(v, ((Numeric) other).floatValue());
     }
-    return Double.compare(v, ((Numeric) other).doubleValue());
+    return compareTotal(v, ((Numeric) other).doubleValue());
   }
 
   @Override
@@ -158,7 +153,7 @@ public class Flt extends AbstractNumeric implements FltNumeric {
       return v > 0 ? "INF" : "-INF";
     if (v == 0)
       return 1 / v == 1 / 0.0f ? "0" : "-0";
-    return killTrailingZeros(v > 0 && v >= 1e-6 && v < 1e6 || -v >= 1e-6 && -v < 1e6 ? DF.format(v) : SF.format(v));
+    return toLexical(v, Float.toString(v));
   }
 
   // new BigDecimal(float) is INTENTIONAL: exact binary value, not the shortest decimal approximation.
@@ -281,22 +276,6 @@ public class Flt extends AbstractNumeric implements FltNumeric {
     if (Float.isInfinite(v) || v == 0 || Float.isNaN(v)) {
       return this;
     }
-
-    double factor = Math.pow(10, precision);
-    double scaled = v * factor;
-
-    if (Float.isInfinite((float) scaled)) {
-      BigDecimal bd = new BigDecimal(v);
-      bd = bd.scaleByPowerOfTen(precision);
-      // Previously we used BigDecimal setScale(int, int) version. However, since that
-      // is deprecated
-      // the recommended approach is to use BigDecimal.setScale(int, RoundingMode)
-      bd = bd.setScale(0, RoundingMode.HALF_EVEN);
-      bd = bd.scaleByPowerOfTen(-precision);
-      return new Flt(bd.floatValue());
-    }
-
-    scaled = Math.rint(scaled);
-    return new Flt((float) (scaled / factor));
+    return new Flt((float) roundHalfToEven(v, precision));
   }
 }

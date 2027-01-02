@@ -27,8 +27,6 @@
  */
 package io.brackit.query.atomic;
 
-import java.util.TimeZone;
-
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
 import io.brackit.query.jdm.Type;
@@ -43,22 +41,60 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
 
   public static final DTD MAX_TIMEZONE = new DTD(false, (byte) 14, (byte) 0, (byte) 0, (byte) 0);
 
-  public static DTD LOCAL_TIMEZONE;
+  private static final int MINUTES_PER_DAY = 24 * 60;
 
-  static {
-    int offset = TimeZone.getDefault().getOffset(System.currentTimeMillis());
-    int magnitude = Math.abs(offset);
-    int hours = fQuotient(magnitude, 3600000);
-    int remainder = modulo(magnitude, 3600000);
-    int minutes = fQuotient(remainder, 60000);
-    remainder = modulo(remainder, 60000);
-    int micros = remainder * 1000;
-    LOCAL_TIMEZONE = new DTD(offset < 0, 0, (byte) hours, (byte) minutes, micros);
+  private static final int MICROS_PER_MINUTE = 60_000_000;
+
+  /** Equal points in time have one hash, whatever timezone they are written with. */
+  @Override
+  public final int hashCode() {
+    final DTD timezone = getTimezone();
+    if (timezone == null || timezone == UTC_TIMEZONE) {
+      return hash(getYear(), getMonth(), getDay(), getHours(), getMinutes(), getMicros());
+    }
+    final int offset = timezone.getHours() * 60 + timezone.getMinutes();
+    final int minutes = getHours() * 60 + getMinutes() + (timezone.isNegative() ? offset : -offset);
+    if (Integer.compareUnsigned(minutes, MINUTES_PER_DAY) < 0) {
+      return hash(getYear(), getMonth(), getDay(), minutes / 60, minutes % 60, getMicros());
+    }
+    return hashOfOtherDay(minutes);
   }
 
-  @Override
-  public int hashCode() {
-    throw new RuntimeException("Not implemented yet");
+  /** The hash of a point in time that is on another day in UTC, the given minutes after the start of the day here. */
+  private int hashOfOtherDay(int minutes) {
+    // a type without month or day counts them from 0, the calendar from 1
+    final int firstMonth = Math.min(getMonth(), 1);
+    final int firstDay = Math.min(getDay(), 1);
+    int year = astronomicalYear(getYear());
+    int month = getMonth() - firstMonth + 1;
+    int day = getDay() - firstDay + 1 + Math.floorDiv(minutes, MINUTES_PER_DAY);
+    if (day < 1) {
+      month--;
+      if (month < 1) {
+        month = 12;
+        year--;
+      }
+      day += maxDayInMonth(lexicalYear(year), month);
+    } else if (day > maxDayInMonth(lexicalYear(year), month)) {
+      day -= maxDayInMonth(lexicalYear(year), month);
+      month++;
+      if (month > 12) {
+        month = 1;
+        year++;
+      }
+    }
+    final int minutesOfDay = Math.floorMod(minutes, MINUTES_PER_DAY);
+    return hash(getYear() == 0 ? year : lexicalYear(year),
+                month - 1 + firstMonth,
+                day - 1 + firstDay,
+                minutesOfDay / 60,
+                minutesOfDay % 60,
+                getMicros());
+  }
+
+  private static int hash(int year, int month, int day, int hours, int minutes, int micros) {
+    final int days = (year << 9) ^ (month << 5) ^ day;
+    return AbstractDuration.mix((days << 11) ^ (hours << 6) ^ minutes) ^ micros;
   }
 
   protected DTD parseTimezone(String str, char[] charArray, int pos, int length) throws QueryException {
@@ -78,7 +114,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
         pos++;
       int end = pos;
       int v = end - start == 2 ? Integer.parseInt(str.substring(start, end)) : -1;
-      if (v < 0 || v > 24) {
+      if (v < 0 || v > 14) {
         throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST,
                                  "Cannot cast '%s' to xs:dateTime: illegal hour",
                                  str);
@@ -96,7 +132,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
         pos++;
       end = pos;
       v = end - start == 2 ? Integer.parseInt(str.substring(start, end)) : -1;
-      if (v < 0 || v > 59) {
+      if (v < 0 || v > 59 || (hour == 14 && v != 0)) {
         throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Illegal minute in timezone: %s", str);
       }
       minute = (byte) v;
@@ -115,73 +151,28 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     return new DTD(negative, 0, hour, minute, 0);
   }
 
+  /** F&O 3.1 §9.4: the order of the points in time. A value without a timezone is one in the implicit timezone, UTC. */
   protected int cmp(AbstractTimeInstant other) {
-    boolean aHasTZ = false;
-    boolean bHasTZ = false;
-    AbstractTimeInstant a = this;
-    AbstractTimeInstant b = other;
+    // Overwhelmingly both have the same timezone or none. The same offset on both sides cannot change their order.
+    if (sameOffset(getTimezone(), other.getTimezone())) {
+      return compareFields(this, other);
+    }
+    return Long.compare(instant(), other.instant());
+  }
 
-    // EQUAL offsets (overwhelmingly: both UTC) need no normalization — subtracting the same
-    // duration from both sides cannot change their order, and the mixed-normalization hazard
-    // canonicalize() guards against requires DIFFERING offsets. Skips two DateTime+add
-    // allocations per comparison on the sort/comparator hot path.
-    final DTD thisTz = a.getTimezone();
-    final DTD otherTz = b.getTimezone();
-    if (thisTz != null && otherTz != null && sameOffset(thisTz, otherTz)) {
-      return compareFields(a, b);
+  /**
+   * The point in time in microseconds of UTC. A type without year, month or day has the same reference value for all
+   * of its instances, so that two of them compare as the specification says.
+   */
+  private long instant() {
+    final long days = dayNumber(getYear(), Math.max(getMonth(), 1), Math.max(getDay(), 1));
+    long minutes = (days * 24 + getHours()) * 60 + getMinutes();
+    final DTD timezone = getTimezone();
+    if (timezone != null) {
+      final int offset = timezone.getHours() * 60 + timezone.getMinutes();
+      minutes += timezone.isNegative() ? offset : -offset;
     }
-
-    // A value with ANY timezone — including UTC (Z / +00:00) — IS timezoned. The old guard treated
-    // a 00:00 offset as "no timezone", so a UTC value compared against a non-UTC value wrongly took
-    // the implicit-timezone ±14h undecidable path (e.g. "…01:00Z" eq "…03:00+02:00" -> false).
-    if (a.getTimezone() != null) {
-      a = new DateTime(a.getYear(),
-                       a.getMonth(),
-                       a.getDay(),
-                       a.getHours(),
-                       a.getMinutes(),
-                       a.getMicros(),
-                       a.getTimezone()).canonicalize();
-      aHasTZ = true;
-    }
-    if (b.getTimezone() != null) {
-      b = new DateTime(b.getYear(),
-                       b.getMonth(),
-                       b.getDay(),
-                       b.getHours(),
-                       b.getMinutes(),
-                       b.getMicros(),
-                       b.getTimezone()).canonicalize();
-      bHasTZ = true;
-    }
-
-    if (!(aHasTZ ^ bHasTZ)) {
-      return compareFields(a, b);
-    } else if (aHasTZ) {
-      AbstractTimeInstant b2 = b.add(false, MAX_TIMEZONE, UTC_TIMEZONE);
-      int res = compareFields(a, b2);
-      if (res < 0) {
-        return res;
-      }
-      AbstractTimeInstant b3 = b.add(true, MIN_TIMEZONE, UTC_TIMEZONE);
-      res = compareFields(a, b3);
-      if (res > 0) {
-        return res;
-      }
-      return 0; // undecidable
-    } else {
-      AbstractTimeInstant a2 = a.add(true, MIN_TIMEZONE, UTC_TIMEZONE);
-      int res = compareFields(a2, b);
-      if (res < 0) {
-        return res;
-      }
-      AbstractTimeInstant a3 = a.add(false, MAX_TIMEZONE, UTC_TIMEZONE);
-      res = compareFields(a3, b);
-      if (res > 0) {
-        return res;
-      }
-      return 0; // undecidable
-    }
+    return minutes * MICROS_PER_MINUTE + getMicros();
   }
 
   private int compareFields(TimeInstant a, TimeInstant b) {
@@ -209,8 +200,24 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     return res;
   }
 
+  protected static int astronomicalYear(int year) {
+    return year < 0 ? year + 1 : year;
+  }
+
+  protected static int lexicalYear(int year) {
+    return year <= 0 ? year - 1 : year;
+  }
+
+  /** F&O 3.1 §9.1.1: the year has to be one that the type can hold. */
+  private static int checkYear(int year) {
+    if (year > Short.MAX_VALUE || year < -Short.MAX_VALUE) {
+      throw new QueryException(ErrorCode.ERR_OVERFLOW_UNDERFLOW_IN_DATETIME, "The year %s is out of range", year);
+    }
+    return year;
+  }
+
   protected AbstractTimeInstant add(boolean negate, Duration duration, DTD newTimezone) {
-    short durationYears = duration.getYears();
+    int durationYears = duration.getYears();
     byte durationMonths = duration.getMonths();
     int durationDays = duration.getDays();
     byte durationHours = duration.getHours();
@@ -229,7 +236,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     int temp = getMonth() + durationMonths;
     int newMonth = modulo(temp, 1, 13);
     int carry = fQuotient(temp, 1, 13);
-    int newYear = getYear() + durationYears + carry;
+    int newYear = checkYear(lexicalYear(astronomicalYear(getYear()) + durationYears + carry));
 
     temp = getMicros() + durationMicros;
     int newMicros = modulo(temp, 60000000);
@@ -243,8 +250,12 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     int newHours = modulo(temp, 24);
     carry = fQuotient(temp, 24);
 
+    if (getDay() == 0) { // a time of day, which stays one after any number of days
+      return create((short) 0, (byte) 0, (byte) 0, (byte) newHours, (byte) newMinutes, newMicros, newTimezone);
+    }
+
     byte maxDayInMonth = maxDayInMonth(newYear, newMonth);
-    int newDays = (getDay() > maxDayInMonth ? maxDayInMonth : getDay() < 1 ? 1 : getDay()) + durationDays + carry;
+    long newDays = Math.min(getDay(), maxDayInMonth) + (long) durationDays + carry;
 
     // Day-of-month is 1..maxDayInMonth (NOT 0..maxDayInMonth-1). Two pre-fix bugs:
     //
@@ -262,7 +273,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
         int prevYear = newYear;
         if (prevMonth < 1) {
           prevMonth = 12;
-          prevYear -= 1;
+          prevYear = checkYear(lexicalYear(astronomicalYear(prevYear) - 1));
         }
         newDays += maxDayInMonth(prevYear, prevMonth);
         newMonth = prevMonth;
@@ -273,7 +284,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
         int nextYear = newYear;
         if (nextMonth > 12) {
           nextMonth = 1;
-          nextYear += 1;
+          nextYear = checkYear(lexicalYear(astronomicalYear(nextYear) + 1));
         }
         newMonth = nextMonth;
         newYear = nextYear;
@@ -291,71 +302,27 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
                   newTimezone);
   }
 
+  /** F&O 3.1 §9.7: the length of time between the two points in time. */
   protected DTD subtract(AbstractTimeInstant b) {
-    AbstractTimeInstant a = this;
-
-    if (a.getTimezone() != null) {
-      a = a.canonicalize();
-    }
-    if (b.getTimezone() != null) {
-      b = b.canonicalize();
-    }
-
-    // Ensure a >= b so the rest of the routine computes |a - b|; remember the sign.
-    boolean negative = false;
-    if (a.cmp(b) < 0) {
-      AbstractTimeInstant tmp = a;
-      a = b;
-      b = tmp;
-      negative = true;
-    }
-
-    // Date subtraction via Julian Day Numbers — eliminates the field-by-field borrow logic
-    // (and its bugs) for the y/m/d component. Time-of-day is handled with a simple borrow.
-    long dayDiff = julianDayNumber(a.getYear(), a.getMonth(), a.getDay()) - julianDayNumber(b.getYear(),
-                                                                                            b.getMonth(),
-                                                                                            b.getDay());
-
-    int micros = a.getMicros() - b.getMicros();
-    int minutes = a.getMinutes() - b.getMinutes();
-    int hours = a.getHours() - b.getHours();
-
-    if (micros < 0) {
-      micros += 60_000_000;
-      minutes -= 1;
-    }
-    if (minutes < 0) {
-      minutes += 60;
-      hours -= 1;
-    }
-    if (hours < 0) {
-      hours += 24;
-      dayDiff -= 1;
-    }
-    // dayDiff cannot go negative here because a >= b after the swap.
-
-    // DTD's days field is now int (widened from short); Integer.MAX_VALUE days is
-    // ~5.8 million years, more than enough for any realistic dateTime subtraction. We
-    // still defend against overflow on the long → int narrowing.
-    if (dayDiff > Integer.MAX_VALUE) {
-      throw new QueryException(ErrorCode.ERR_OVERFLOW_UNDERFLOW_IN_DURATION,
-                               "xs:dateTime subtraction yields a duration of %d days, exceeding Integer.MAX_VALUE",
-                               dayDiff);
-    }
-
-    return new DTD(negative, (int) dayDiff, (byte) hours, (byte) minutes, micros);
+    final long difference = instant() - b.instant();
+    final long micros = Math.abs(difference);
+    final long minutes = micros / MICROS_PER_MINUTE;
+    return new DTD(difference < 0,
+                   (int) (minutes / MINUTES_PER_DAY),
+                   (byte) (minutes / 60 % 24),
+                   (byte) (minutes % 60),
+                   (int) (micros % MICROS_PER_MINUTE));
   }
 
   /**
-   * Convert a proleptic Gregorian (year, month, day) to a Julian Day Number.
-   * Uses the Fliegel–Van Flandern algorithm. Valid for any date in the proleptic
-   * Gregorian calendar.
+   * Number the days of the proleptic Gregorian calendar with the Fliegel–Van Flandern
+   * algorithm. Only the distance between two days has a meaning.
    */
-  private static long julianDayNumber(int year, int month, int day) {
+  private static long dayNumber(int year, int month, int day) {
     int a = (14 - month) / 12;
-    long y = year + 4800L - a;
+    long y = astronomicalYear(year) + 4800L - a;
     int m = month + 12 * a - 3;
-    return day + (153L * m + 2) / 5 + 365L * y + y / 4 - y / 100 + y / 400 - 32045L;
+    return day + (153L * m + 2) / 5 + 365L * y + Math.floorDiv(y, 4) - Math.floorDiv(y, 100) + Math.floorDiv(y, 400);
   }
 
   private static int fQuotient(int a, int low, int high) {
@@ -376,34 +343,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
 
   @Override
   public final int atomicCmpInternal(Atomic atomic) {
-    AbstractTimeInstant other = (AbstractTimeInstant) atomic;
-    int res = cmp(other);
-
-    if (res != 0) {
-      return res;
-    }
-
-    if (getYear() != other.getYear()) {
-      return getYear() - other.getYear();
-    }
-    if (getMonth() != other.getMonth()) {
-      return getMonth() - other.getMonth();
-    }
-    if (getDay() != other.getDay()) {
-      return getDay() - other.getDay();
-    }
-    if (getHours() != other.getHours()) {
-      return getHours() - other.getHours();
-    }
-    if (getMinutes() != other.getMinutes()) {
-      return getMinutes() - other.getMinutes();
-    }
-    if (getMicros() != other.getMicros()) {
-      return getMicros() - other.getMicros();
-    }
-    DTD tz = getTimezone();
-    DTD otz = other.getTimezone();
-    return tz == null ? otz == null ? 0 : -1 : otz == null ? 1 : tz.atomicCmpInternal(otz);
+    return cmp((AbstractTimeInstant) atomic);
   }
 
   protected abstract AbstractTimeInstant create(short year, byte month, byte day, byte hours, byte minutes, int micros,
@@ -411,7 +351,7 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
 
   protected byte maxDayInMonth(int year, int month) {
     int m = month % 13;
-    int y = year + month / 13;
+    int y = astronomicalYear(year) + month / 13;
 
     if (m == 2) {
       return y % 400 == 0 || y % 100 != 0 && y % 4 == 0 ? (byte) 29 : (byte) 28;
@@ -460,10 +400,11 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
     return new String(out);
   }
 
+  /** A timezone has hours and minutes only. */
   private static boolean sameOffset(final DTD a, final DTD b) {
-    return a.isNegative() == b.isNegative() && a.getDays() == b.getDays() && a.getHours() == b.getHours() && a
-                                                                                                              .getMinutes()
-        == b.getMinutes() && a.getMicros() == b.getMicros();
+    return a == b || a != null && b != null && a.isNegative() == b.isNegative() && a.getHours() == b.getHours() && a
+                                                                                                                    .getMinutes()
+        == b.getMinutes();
   }
 
   protected String timezoneString() {

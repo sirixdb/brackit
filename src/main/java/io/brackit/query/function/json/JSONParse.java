@@ -31,9 +31,9 @@ import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.Signature;
+import io.brackit.query.jdm.type.AnyItemType;
 import io.brackit.query.jdm.type.AtomicType;
 import io.brackit.query.jdm.type.Cardinality;
-import io.brackit.query.jdm.type.DocumentType;
 import io.brackit.query.jdm.type.SequenceType;
 import io.brackit.query.module.StaticContext;
 import io.brackit.query.QueryContext;
@@ -49,7 +49,7 @@ public class JSONParse extends AbstractFunction {
 
   public JSONParse() {
     super(PARSE,
-          new Signature(new SequenceType(DocumentType.DOC, Cardinality.One),
+          new Signature(new SequenceType(AnyItemType.ANY, Cardinality.ZeroOrOne),
                         new SequenceType(AtomicType.STR, Cardinality.ZeroOrOne)),
           true);
   }

@@ -27,6 +27,8 @@
  */
 package io.brackit.query.function.fn;
 
+import io.brackit.query.atomic.Int32;
+import io.brackit.query.atomic.IntNumeric;
 import io.brackit.query.atomic.Numeric;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.Sequence;
@@ -46,7 +48,16 @@ public class RoundHalfEven extends AbstractFunction {
 
   @Override
   public Sequence execute(StaticContext sctx, QueryContext ctx, Sequence[] args) throws QueryException {
-    int precision = ((args.length == 1) || (args[1] == null)) ? 0 : ((Numeric) args[1]).intValue();
+    int precision = ((args.length == 1) || (args[1] == null)) ? 0 : precision((IntNumeric) args[1]);
     return (args[0] == null) ? null : ((Numeric) args[0]).roundHalfToEven(precision);
+  }
+
+  /** No number has as many digits as an int can count, so that a larger precision means the same as the largest int. */
+  private static int precision(IntNumeric precision) {
+    final int i = precision.intValue();
+    if (precision instanceof Int32 || precision.cmp(new Int32(i)) == 0) {
+      return i;
+    }
+    return precision.cmp(Int32.ZERO) < 0 ? Integer.MIN_VALUE : Integer.MAX_VALUE;
   }
 }

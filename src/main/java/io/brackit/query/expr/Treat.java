@@ -27,17 +27,13 @@
  */
 package io.brackit.query.expr;
 
-import io.brackit.query.atomic.IntNumeric;
 import io.brackit.query.ErrorCode;
+import io.brackit.query.atomic.QNm;
 import io.brackit.query.QueryContext;
-import io.brackit.query.QueryException;
 import io.brackit.query.Tuple;
-import io.brackit.query.sequence.AbstractSequence;
-import io.brackit.query.sequence.BaseIter;
 import io.brackit.query.sequence.TypedSequence;
 import io.brackit.query.jdm.Expr;
 import io.brackit.query.jdm.Item;
-import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.type.SequenceType;
 
@@ -45,6 +41,9 @@ import io.brackit.query.jdm.type.SequenceType;
  * @author Sebastian Baechle
  */
 public class Treat implements Expr {
+  /** The type of the value is another one. An error that the operand raises keeps its own code. */
+  private static final QNm MISMATCH = ErrorCode.ERR_DYNAMIC_TYPE_DOES_NOT_MATCH_TREAT_TYPE;
+
   private final Expr expr;
 
   private final SequenceType expected;
@@ -56,96 +55,15 @@ public class Treat implements Expr {
 
   @Override
   public Sequence evaluate(QueryContext ctx, Tuple tuple) {
-    try {
-      Sequence sequence = expr.evaluate(ctx, tuple);
-      final Sequence typedSequence = TypedSequence.toTypedSequence(expected, sequence);
-      if (typedSequence == null || typedSequence instanceof Item) {
-        return typedSequence;
-      }
-      return new AbstractSequence() {
-        final Sequence s = typedSequence;
-
-        @Override
-        public IntNumeric size() {
-          try {
-            return s.size();
-          } catch (QueryException e) {
-            if (e.getCode() == ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE) {
-              throw new QueryException(e, ErrorCode.ERR_DYNAMIC_TYPE_DOES_NOT_MATCH_TREAT_TYPE);
-            }
-            throw e;
-          }
-        }
-
-        @Override
-        public Iter iterate() {
-          return new BaseIter() {
-            Iter it = s.iterate();
-
-            @Override
-            public Item next() {
-              try {
-                return it.next();
-              } catch (QueryException e) {
-                if (e.getCode() == ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE) {
-                  throw new QueryException(e, ErrorCode.ERR_DYNAMIC_TYPE_DOES_NOT_MATCH_TREAT_TYPE);
-                }
-                throw e;
-              }
-            }
-
-            @Override
-            public void close() {
-              it.close();
-            }
-          };
-        }
-
-        @Override
-        public boolean booleanValue() {
-          try {
-            return s.booleanValue();
-          } catch (QueryException e) {
-            if (e.getCode() == ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE) {
-              throw new QueryException(e, ErrorCode.ERR_DYNAMIC_TYPE_DOES_NOT_MATCH_TREAT_TYPE);
-            }
-            throw e;
-          }
-        }
-
-        @Override
-        public Item get(IntNumeric pos) {
-          try {
-            return s.get(pos);
-          } catch (QueryException e) {
-            if (e.getCode() == ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE) {
-              throw new QueryException(e, ErrorCode.ERR_DYNAMIC_TYPE_DOES_NOT_MATCH_TREAT_TYPE);
-            }
-            throw e;
-          }
-        }
-      };
-    } catch (QueryException e) {
-      if (e.getCode() == ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE) {
-        throw new QueryException(e, ErrorCode.ERR_DYNAMIC_TYPE_DOES_NOT_MATCH_TREAT_TYPE);
-      }
-      throw e;
-    }
+    return TypedSequence.toTypedSequence(expected, expr.evaluate(ctx, tuple), MISMATCH);
   }
 
   @Override
   public Item evaluateToItem(QueryContext ctx, Tuple tuple) {
-    try {
-      if (expected.getCardinality().atMostOne()) {
-        return TypedSequence.toTypedItem(expected, expr.evaluate(ctx, tuple));
-      }
-      return TypedSequence.toTypedItem(expected, expr.evaluateToItem(ctx, tuple));
-    } catch (QueryException e) {
-      if (e.getCode() == ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE) {
-        throw new QueryException(e, ErrorCode.ERR_DYNAMIC_TYPE_DOES_NOT_MATCH_TREAT_TYPE);
-      }
-      throw e;
+    if (expected.getCardinality().atMostOne()) {
+      return TypedSequence.toTypedItem(expected, expr.evaluate(ctx, tuple), MISMATCH);
     }
+    return TypedSequence.toTypedItem(expected, expr.evaluateToItem(ctx, tuple), MISMATCH);
   }
 
   @Override

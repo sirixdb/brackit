@@ -181,7 +181,7 @@ public final class ArrayObject extends AbstractObject {
   public Sequence value(IntNumeric i) {
     try {
       return vals.get(i.intValue());
-    } catch (ArrayIndexOutOfBoundsException e) {
+    } catch (IndexOutOfBoundsException e) {
       throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "Invalid field index: %s", i);
     }
   }
@@ -190,7 +190,7 @@ public final class ArrayObject extends AbstractObject {
   public Sequence value(int i) {
     try {
       return vals.get(i);
-    } catch (ArrayIndexOutOfBoundsException e) {
+    } catch (IndexOutOfBoundsException e) {
       throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "Invalid field index: %s", i);
     }
   }
@@ -209,7 +209,7 @@ public final class ArrayObject extends AbstractObject {
   public QNm name(IntNumeric i) {
     try {
       return fields.get(i.intValue());
-    } catch (ArrayIndexOutOfBoundsException e) {
+    } catch (IndexOutOfBoundsException e) {
       throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "Invalid field index: %s", i);
     }
   }
@@ -218,7 +218,7 @@ public final class ArrayObject extends AbstractObject {
   public QNm name(int i) {
     try {
       return fields.get(i);
-    } catch (ArrayIndexOutOfBoundsException e) {
+    } catch (IndexOutOfBoundsException e) {
       throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "Invalid field index: %s", i);
     }
   }

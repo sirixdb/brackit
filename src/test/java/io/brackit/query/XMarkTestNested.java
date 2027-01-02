@@ -31,6 +31,7 @@ import java.io.FileNotFoundException;
 
 import io.brackit.query.util.Cfg;
 import io.brackit.query.compiler.optimizer.DefaultOptimizer;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 
 /**
@@ -46,5 +47,14 @@ public class XMarkTestNested extends XMarkTest {
     DefaultOptimizer.UNNEST = false;
     Cfg.set(DefaultOptimizer.JOIN_DETECTION_CFG, false);
     DefaultOptimizer.JOIN_DETECTION = false;
+  }
+
+  /** The switches are static; the tests of other classes need the default. */
+  @AfterAll
+  public static void restoreOptimizer() {
+    Cfg.set(DefaultOptimizer.UNNEST_CFG, true);
+    DefaultOptimizer.UNNEST = true;
+    Cfg.set(DefaultOptimizer.JOIN_DETECTION_CFG, true);
+    DefaultOptimizer.JOIN_DETECTION = true;
   }
 }

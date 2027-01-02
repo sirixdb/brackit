@@ -58,6 +58,9 @@ public class Namespaces {
 
   public static final String ERR_NSURI = "http://www.w3.org/2005/xqt-errors";
 
+  /** Errors of the JSONiq extension to XQuery, chapter "Error codes". */
+  public static final String JERR_NSURI = "http://jsoniq.org/errors";
+
   public static final String LOCAL_PREFIX = "local";
 
   public static final String FN_PREFIX = "fn";
@@ -71,6 +74,8 @@ public class Namespaces {
   public static final String XMLNS_PREFIX = "xmlns";
 
   public static final String ERR_PREFIX = "err";
+
+  public static final String JERR_PREFIX = "jerr";
 
   /* BEGIN try-catch */
   public static final QNm ERR_CODE = new QNm(Namespaces.ERR_NSURI, Namespaces.ERR_PREFIX, "code");
@@ -98,6 +103,7 @@ public class Namespaces {
     predefine(FN_PREFIX, FN_NSURI);
     predefine(LOCAL_PREFIX, LOCAL_NSURI);
     predefine(ERR_PREFIX, ERR_NSURI);
+    predefine(JERR_PREFIX, JERR_NSURI);
     predefine(Bits.BIT_PREFIX, Bits.BIT_NSURI);
     predefine(IOFun.IO_PREFIX, IOFun.IO_NSURI);
     predefine(JSONFun.JSON_PREFIX, JSONFun.JSON_NSURI);

@@ -84,7 +84,7 @@ public class BrackitQueryContext implements QueryContext {
 
   private Time time;
 
-  private final DTD implicitTimezone = AbstractTimeInstant.LOCAL_TIMEZONE;
+  private final DTD implicitTimezone = AbstractTimeInstant.UTC_TIMEZONE;
 
   public BrackitQueryContext() {
     this.nodeFactory = FACTORY;

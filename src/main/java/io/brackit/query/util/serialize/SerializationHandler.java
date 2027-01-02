@@ -38,7 +38,6 @@ import io.brackit.query.QueryException;
 import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.Item;
 import io.brackit.query.jdm.Iter;
-import io.brackit.query.jdm.Kind;
 import io.brackit.query.jdm.node.Node;
 import io.brackit.query.jdm.Record;
 import io.brackit.query.jdm.Sequence;
@@ -93,18 +92,7 @@ public class SerializationHandler {
   }
 
   public void node(Node<?> node) throws QueryException {
-    Kind kind = node.getKind();
-
-    if (kind == Kind.ATTRIBUTE) {
-      throw new QueryException(ErrorCode.ERR_SERIALIZE_ATTRIBUTE_OR_NAMESPACE_NODE);
-    }
-    if (kind == Kind.DOCUMENT) {
-      node = node.getFirstChild();
-      while (node.getKind() != Kind.ELEMENT) {
-        node = node.getNextSibling();
-      }
-    }
-    printer.print(node);
+    StringSerializer.printNode(node, printer);
     first = true;
   }
 
@@ -117,22 +105,8 @@ public class SerializationHandler {
   }
 
   public void item(Item item) throws QueryException {
-    if (item instanceof Node<?>) {
-      Node<?> node = (Node<?>) item;
-      Kind kind = node.getKind();
-
-      if (kind == Kind.ATTRIBUTE) {
-        throw new QueryException(ErrorCode.ERR_SERIALIZE_ATTRIBUTE_OR_NAMESPACE_NODE);
-      }
-      if (kind == Kind.DOCUMENT) {
-        node = node.getFirstChild();
-        while (node.getKind() != Kind.ELEMENT) {
-          node = node.getNextSibling();
-        }
-      }
-
-      printer.print(node);
-      first = true;
+    if (item instanceof Node<?> node) {
+      node(node);
     } else if (item instanceof Atomic) {
       if (!first) {
         out.write(" ");
@@ -154,7 +128,7 @@ public class SerializationHandler {
     } else if (s instanceof Item) {
       if (s instanceof Atomic) {
         if (s instanceof Numeric) {
-          out.write(s.toString());
+          out.write(StringSerializer.jsonNumber((Numeric) s));
         } else if (s instanceof Bool) {
           out.write(((Bool) s).booleanValue() ? "true" : "false");
         } else {

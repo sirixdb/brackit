@@ -33,7 +33,6 @@ import java.util.List;
 
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
-import io.brackit.query.function.json.JSONFun;
 import io.brackit.query.jdm.Type;
 import io.brackit.query.module.Functions;
 import io.brackit.query.atomic.AnyURI;
@@ -46,6 +45,7 @@ import io.brackit.query.atomic.Str;
 import io.brackit.query.compiler.AST;
 import io.brackit.query.compiler.Bits;
 import io.brackit.query.compiler.XQ;
+import io.brackit.query.util.Whitespace;
 
 /**
  * Straight-forward, recursive descent parser.
@@ -96,8 +96,13 @@ public class JsoniqParser extends Tokenizer {
    *
    * @param query the query
    */
+  /**
+   * XQuery 3.1 A.2.3.1: the line endings of a query are normalized once, before it is parsed. A character reference
+   * such as {@code &#13;} is not a line ending and keeps its character. Of the two rules that the specification
+   * permits this is the one of XML 1.0, which leaves U+0085 and U+2028 as they are.
+   */
   public JsoniqParser(String query) {
-    super(query);
+    super(Whitespace.normalizeXML10(query));
   }
 
   /**
@@ -118,7 +123,12 @@ public class JsoniqParser extends Tokenizer {
     } catch (InvalidURIException e) {
       throw new QueryException(e, ErrorCode.ERR_INVALID_URI_LITERAL, e.getMessage());
     } catch (Exception e) {
-      throw new QueryException(e, ErrorCode.ERR_PARSING_ERROR, e.getMessage());
+      // a missing operand comes up as a null that cannot be added to the tree
+      throw new QueryException(e,
+                               ErrorCode.ERR_PARSING_ERROR,
+                               e instanceof TokenizerException
+                                   ? e.getMessage()
+                                   : "Expected an expression, a name or a type: " + paraphrase());
     }
   }
 
@@ -884,11 +894,6 @@ public class JsoniqParser extends Tokenizer {
   // End Custom scripting syntax
 
   private AST exprSingle() throws TokenizerException {
-    final AST jsonLiteralExpr = jsonLiteralExpr();
-    if (jsonLiteralExpr != null) {
-      return jsonLiteralExpr;
-    }
-
     AST expr = flowrExpr();
     expr = expr != null ? expr : quantifiedExpr();
     expr = expr != null ? expr : switchExpr();
@@ -916,21 +921,38 @@ public class JsoniqParser extends Tokenizer {
     return expr;
   }
 
+  /**
+   * The literals true, false and null of JSONiq, which are operands like every other literal. The words alone are
+   * the names of steps if the option is off; with an empty argument list they are always the literals.
+   */
   private AST jsonLiteralExpr() {
-    if (jsoniqBooleanAndNullLiterals) {
-      // for JSON-like semantics the tokens 'true' and 'false' are matched as boolean constants and not as
-      // path expressions, the token 'null' is interpreted as js:null
-      if (attemptSymSkipWS("true")) {
-        attemptSymSkipWS("()");
-        return new AST(XQ.Bool, Bool.TRUE);
-      } else if (attemptSymSkipWS("false")) {
-        attemptSymSkipWS("()");
-        return new AST(XQ.Bool, Bool.FALSE);
-      } else if (attemptSymSkipWS("null")) {
-        return new AST(XQ.Null);
-      }
+    final Token la = laNCNameSkipWS();
+    if (la == null) {
+      return null;
     }
-    return null;
+    final AST literal = switch (la.string()) {
+      case "true" -> new AST(XQ.Bool, Bool.TRUE);
+      case "false" -> new AST(XQ.Bool, Bool.FALSE);
+      case "null" -> new AST(XQ.Null);
+      default -> null;
+    };
+    if (literal == null) {
+      return null;
+    }
+    final Token open = laSkipWS(la, "(");
+    if (open == null) {
+      if (!jsoniqBooleanAndNullLiterals) {
+        return null;
+      }
+      consume(la);
+      return literal;
+    }
+    final Token close = laSkipWS(open, ")");
+    if (close == null) {
+      return null;
+    }
+    consume(close);
+    return literal;
   }
 
   // Begin JSONiq Update Facility
@@ -1341,12 +1363,12 @@ public class JsoniqParser extends Tokenizer {
     if (la == null) {
       return null;
     }
-    if (laSymSkipWS(la, "sliding") != null) {
+    if (laSymSkipWS(la, "tumbling") != null) {
       consume(la);
       AST clause = tumblingWindowClause();
       return new AST[] { clause };
     }
-    if (laSymSkipWS(la, "tumbling") != null) {
+    if (laSymSkipWS(la, "sliding") != null) {
       consume(la);
       AST clause = slidingWindowClause();
       return new AST[] { clause };
@@ -1355,7 +1377,7 @@ public class JsoniqParser extends Tokenizer {
   }
 
   private AST tumblingWindowClause() throws TokenizerException {
-    Token la = laSymSkipWS("sliding");
+    Token la = laSymSkipWS("tumbling");
     if (la == null) {
       return null;
     }
@@ -1434,7 +1456,7 @@ public class JsoniqParser extends Tokenizer {
   }
 
   private AST slidingWindowClause() throws TokenizerException {
-    Token la = laSymSkipWS("tumbling");
+    Token la = laSymSkipWS("sliding");
     if (la == null) {
       return null;
     }
@@ -2425,7 +2447,9 @@ public class JsoniqParser extends Tokenizer {
       AST treat = fnRootTreatAsDocument();
       path = new AST[] { treat, step };
     } else {
-      step = stepExpr();
+      // only the first step can be a literal, a/true selects the child named true
+      AST literal = jsonLiteralExpr();
+      step = literal != null ? postFixExpr(literal) : stepExpr();
       if (step == null) {
         return null;
       }
@@ -2684,9 +2708,7 @@ public class JsoniqParser extends Tokenizer {
     }
     AST axisSpec = new AST(XQ.AxisSpec);
     axisSpec.addChild(new AST(XQ.PARENT));
-    AST nameTest = new AST(XQ.NameTest);
-    nameTest.addChild(new AST(XQ.Wildcard));
-    return new AST[] { axisSpec, nameTest };
+    return new AST[] { axisSpec, new AST(XQ.KindTestAnyKind) }; // XPath 3.1 §3.3.5: parent::node()
   }
 
   private AST nodeTest() throws TokenizerException {
@@ -3054,10 +3076,10 @@ public class JsoniqParser extends Tokenizer {
 
   private AST postFixExpr() throws TokenizerException {
     AST expr = primaryExpr();
-    if (expr == null) {
-      return null;
-    }
+    return expr == null ? null : postFixExpr(expr);
+  }
 
+  private AST postFixExpr(AST expr) throws TokenizerException {
     while (true) {
       // BEGIN Custom object deref extension
       AST deref = derefStep();
@@ -3320,7 +3342,7 @@ public class JsoniqParser extends Tokenizer {
       }
     }
     // name is expanded after (possible) declaration of in-scope namespaces
-    AST stag = qnameLiteral(false, false);
+    AST stag = markupName(false);
     assert stag != null;
     QNm name = (QNm) stag.getValue();
     AST elem = new AST(XQ.DirElementConstructor);
@@ -3346,7 +3368,7 @@ public class JsoniqParser extends Tokenizer {
       }
       consume("</");
       skipS();
-      EQNameToken la = laQName();
+      EQNameToken la = laQNameInMarkup();
       // match nesting based on literal qname string
       if (la == null || !la.string().equals(name.toString())) {
         throw new IllegalNestingException(name.toString());
@@ -3363,7 +3385,7 @@ public class JsoniqParser extends Tokenizer {
   private AST dirAttribute(boolean expand) throws TokenizerException {
     skipS();
     // name is expanded later in parent element constructor
-    AST attName = qnameLiteral(true, false);
+    AST attName = markupName(true);
     if (attName == null) {
       return null;
     }
@@ -3507,6 +3529,9 @@ public class JsoniqParser extends Tokenizer {
       }
     }
     Token target = laPITarget(false);
+    if (target == null) {
+      throw new TokenizerException("Expected PITarget: %s", paraphrase());
+    }
     consume(target);
     AST piCon = new AST(XQ.DirPIConstructor);
     piCon.addChild(new AST(XQ.Str, target.string()));
@@ -3836,6 +3861,11 @@ public class JsoniqParser extends Tokenizer {
     return decl;
   }
 
+  @Override
+  protected boolean hasReferencesInDoubleQuotes() {
+    return true;
+  }
+
   private AST stringLiteral(boolean cond, boolean skipWS) throws TokenizerException {
     Token la = skipWS ? laStringSkipWS(cond) : laString(cond);
     if (la == null) {
@@ -3907,8 +3937,9 @@ public class JsoniqParser extends Tokenizer {
     return new AST(XQ.QNm, la.qname());
   }
 
-  private AST qnameLiteral(boolean cond, boolean skipWS) throws TokenizerException {
-    EQNameToken la = skipWS ? laQNameSkipWS() : laQName();
+  /** A name in a direct constructor. */
+  private AST markupName(boolean cond) throws TokenizerException {
+    EQNameToken la = laQNameInMarkup();
     if (la == null) {
       if (cond) {
         return null;
@@ -4085,15 +4116,7 @@ public class JsoniqParser extends Tokenizer {
     if (emptyArray == null) {
       do {
         AST f = new AST(attemptSkipS("=") ? XQ.FlattenedField : XQ.SequenceField);
-        if (attemptSymSkipWS("true()")) {
-          f.addChild(new AST(XQ.Bool, Bool.TRUE));
-        } else if (attemptSymSkipWS("false()")) {
-          f.addChild(new AST(XQ.Bool, Bool.FALSE));
-        } else if (attemptSymSkipWS("jn:null()") || attemptSymSkipWS("null()")) {
-          f.addChild(new AST(XQ.FunctionCall, new QNm(JSONFun.JSON_NSURI, JSONFun.JSON_PREFIX, "null")));
-        } else {
-          f.addChild(exprSingle());
-        }
+        f.addChild(exprSingle());
         array.addChild(f);
       } while (attemptSkipWS(","));
     }

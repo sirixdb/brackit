@@ -29,6 +29,7 @@ package io.brackit.query.sequence;
 
 import io.brackit.query.atomic.Counter;
 import io.brackit.query.atomic.Int32;
+import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.Item;
 import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Sequence;
@@ -64,9 +65,7 @@ public class TypedSequence extends AbstractSequence {
       Item item = s.next();
       if (item == null) {
         if ((pos.cmp(Int32.ZERO) == 0) && (card.moreThanZero())) {
-          throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
-                                   "Invalid empty typed sequence (expected %s)",
-                                   card);
+          throw new QueryException(code, "Invalid empty typed sequence (expected %s)", card);
         }
         finished = true;
         return null;
@@ -74,25 +73,17 @@ public class TypedSequence extends AbstractSequence {
 
       pos.inc();
       if ((card == Cardinality.Zero) || ((pos.cmp(TWO) == 0) && (card.atMostOne()))) {
-        throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
-                                 "Invalid cardinality of typed sequence (expected %s): >= %s",
-                                 card,
-                                 pos);
+        throw new QueryException(code, "Invalid cardinality of typed sequence (expected %s): >= %s", card, pos);
       }
 
       if (!iType.matches(item)) {
-        throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
-                                 "Item of invalid type in typed sequence (expected %s): %s",
-                                 iType,
-                                 item);
+        throw new QueryException(code, "Item of invalid type in typed sequence (expected %s): %s", iType, item);
       }
 
       // A singleton constraint must be checked before a consumer can stop at the first item.
       if (card.atMostOne()) {
         if (s.next() != null) {
-          throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
-                                   "Invalid cardinality of typed sequence (expected %s): >= 2",
-                                   card);
+          throw new QueryException(code, "Invalid cardinality of typed sequence (expected %s): >= 2", card);
         }
         finished = true;
       }
@@ -109,10 +100,22 @@ public class TypedSequence extends AbstractSequence {
 
   final SequenceType type;
   final Sequence arg;
+  /** The code of the error if an item does not have the type. */
+  private final QNm code;
 
   public TypedSequence(SequenceType type, Sequence arg) {
+    this(type, arg, ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE);
+  }
+
+  private TypedSequence(SequenceType type, Sequence arg, QNm code) {
     this.type = type;
     this.arg = arg;
+    this.code = code;
+  }
+
+  /** The sequence without the check of its type if each sequence has this type, or this sequence. */
+  public Sequence unconstrained() {
+    return type.getItemType().isAnyItem() && type.getCardinality() == Cardinality.ZeroOrMany ? arg : this;
   }
 
   @Override
@@ -121,9 +124,14 @@ public class TypedSequence extends AbstractSequence {
   }
 
   public static Sequence toTypedSequence(SequenceType sType, Sequence s) {
+    return toTypedSequence(sType, s, ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE);
+  }
+
+  /** @param code the code of the error if the value does not have the type */
+  public static Sequence toTypedSequence(SequenceType sType, Sequence s, QNm code) {
     if (s == null) {
       if (sType.getCardinality().moreThanZero()) {
-        throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE, "Invalid empty-sequence()");
+        throw new QueryException(code, "Invalid empty-sequence()");
       }
       return null;
     } else if (s instanceof Item) {
@@ -135,13 +143,11 @@ public class TypedSequence extends AbstractSequence {
       // (Use == Zero, NOT !moreThanZero(): moreThanZero() means "at least one REQUIRED", so it
       // is false for the ? and * cardinalities, which a single item DOES satisfy.)
       if (sType.getCardinality() == io.brackit.query.jdm.type.Cardinality.Zero) {
-        throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
-                                 "Single item where empty sequence expected: %s",
-                                 s);
+        throw new QueryException(code, "Single item where empty sequence expected: %s", s);
       }
 
       if (!itemType.matches((Item) s)) {
-        throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
+        throw new QueryException(code,
                                  "Item of invalid type %s in typed sequence (expected %s): %s",
                                  ((Item) s).itemType(),
                                  itemType,
@@ -155,14 +161,19 @@ public class TypedSequence extends AbstractSequence {
       if (sType.getItemType().isAnyItem() && sType.getCardinality() == Cardinality.ZeroOrMany && s.isRepeatable()) {
         return RepeatableSequence.normalize(s);
       }
-      return new TypedSequence(sType, s);
+      return new TypedSequence(sType, s, code);
     }
   }
 
   public static Item toTypedItem(SequenceType sType, Item item) {
+    return toTypedItem(sType, item, ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE);
+  }
+
+  /** @param code the code of the error if the value does not have the type */
+  public static Item toTypedItem(SequenceType sType, Item item, QNm code) {
     if (item == null) {
       if (sType.getCardinality().moreThanZero()) {
-        throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE, "Invalid empty-sequence()");
+        throw new QueryException(code, "Invalid empty-sequence()");
       }
       return null;
     } else {
@@ -171,13 +182,11 @@ public class TypedSequence extends AbstractSequence {
 
       // A single item can NEVER satisfy the Zero cardinality — see toTypedSequence.
       if (sType.getCardinality() == io.brackit.query.jdm.type.Cardinality.Zero) {
-        throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
-                                 "Single item where empty sequence expected: %s",
-                                 item);
+        throw new QueryException(code, "Single item where empty sequence expected: %s", item);
       }
 
       if (!itemType.matches(item)) {
-        throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
+        throw new QueryException(code,
                                  "Item of invalid type %s in typed sequence (expected %s): %s",
                                  item.itemType(),
                                  itemType,
@@ -189,23 +198,25 @@ public class TypedSequence extends AbstractSequence {
   }
 
   public static Item toTypedItem(SequenceType sType, Sequence s) {
+    return toTypedItem(sType, s, ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE);
+  }
+
+  /** @param code the code of the error if the value does not have the type */
+  public static Item toTypedItem(SequenceType sType, Sequence s, QNm code) {
     if (s == null) {
       if (sType.getCardinality().moreThanZero()) {
-        throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE, "Invalid empty-sequence()");
+        throw new QueryException(code, "Invalid empty-sequence()");
       }
       return null;
     } else if (s instanceof Item item) {
-      return toTypedItem(sType, item);
+      return toTypedItem(sType, item, code);
     } else {
       try (Iter it = s.iterate()) {
         Item item = it.next();
         if (it.next() != null) {
-          throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
-                                   "Cannot convert %s typed sequence %s to single item",
-                                   sType,
-                                   s);
+          throw new QueryException(code, "Cannot convert %s typed sequence %s to single item", sType, s);
         }
-        return toTypedItem(sType, item);
+        return toTypedItem(sType, item, code);
       }
     }
   }

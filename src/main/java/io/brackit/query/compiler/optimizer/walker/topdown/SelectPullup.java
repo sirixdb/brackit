@@ -83,8 +83,8 @@ public final class SelectPullup extends ScopeWalker {
       if (tmp.getType() == GroupBy) {
         // TODO OK if all references are grouping keys
         break;
-      } else if (tmp.getType() == Count) {
-        break;
+      } else if (parent.getType() == Count) {
+        break; // it numbers the tuples before the selection
       } else if (parent == stopAt) {
         break;
       }

@@ -133,8 +133,8 @@ public class Grouping {
 
   /**
    * Atomize and canonicalize one grouping key. Grouping equality treats -0.0 and +0.0 as ONE key
-   * (fn:deep-equal semantics), but both atomicCmp (Double.compare) and the key hash
-   * (doubleToLongBits) distinguish them — canonicalize so the pair lands in a single group.
+   * (fn:deep-equal semantics). Numeric types outside this engine may still distinguish them in
+   * their order or hash code — canonicalize so the pair lands in a single group.
    * Dispatch on the DblNumeric/FltNumeric INTERFACES: document-sourced doubles are wrapper
    * atomics, not the concrete Dbl/Flt classes.
    */

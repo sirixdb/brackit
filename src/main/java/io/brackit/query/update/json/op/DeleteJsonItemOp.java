@@ -57,6 +57,11 @@ public class DeleteJsonItemOp implements UpdateOp {
   }
 
   @Override
+  public Object getTargetIdentity() {
+    return new TargetItemIdentity(target);
+  }
+
+  @Override
   public OpType getType() {
     return OpType.DELETE;
   }

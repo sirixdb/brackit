@@ -142,14 +142,18 @@ public class JoinRewriter extends ScopeWalker {
     // b) the node defining the beginning of S2
     AST anc = select.getParent();
     while (true) {
-      if ((anc.getType() == XQ.Start) || (anc.getType() == XQ.Count) || (anc.getType() == XQ.GroupBy) || (anc.getType()
-          == XQ.OrderBy)) {
+      if (anc.getType() == XQ.Start || dependsOnAllTuples(anc)) {
         return select;
       } else if (anc == s2Begin.node) {
         return convertToJoin(s2Begin.node, select, s1Expr, s2Expr, cmp, isGCmp);
       }
       anc = anc.getParent();
     }
+  }
+
+  /** True for operators that see all tuples of the pipeline, so that no other may be moved across them. */
+  private static boolean dependsOnAllTuples(AST operator) {
+    return operator.getType() == XQ.Count || operator.getType() == XQ.GroupBy || operator.getType() == XQ.OrderBy;
   }
 
   private AST convertToJoin(AST rightInRoot, AST select, AST s1Expr, AST s2Expr, Cmp cmp, boolean isGCmp) {
@@ -242,7 +246,7 @@ public class JoinRewriter extends ScopeWalker {
      * input is inside current pipeline!!!
      */
     AST leftInRoot = join.getParent();
-    while ((leftInRoot.getType() != XQ.Start) && (leftInRoot != target)) {
+    while (leftInRoot.getType() != XQ.Start && leftInRoot != target && !dependsOnAllTuples(leftInRoot)) {
       leftInRoot = leftInRoot.getParent();
     }
 

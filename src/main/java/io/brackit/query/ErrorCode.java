@@ -156,11 +156,16 @@ public class ErrorCode {
                                                                                            "XQST0016");
 
   /**
-   * err:XQST0040
+   * err:XQST0022
    */
   public static final QNm ERR_ENCLOSED_EXPR_IN_NS_ATTRIBUTE = new QNm(Namespaces.ERR_NSURI,
                                                                       Namespaces.ERR_PREFIX,
-                                                                      "XQST0040");
+                                                                      "XQST0022");
+
+  /**
+   * err:XQST0040 - a direct element constructor with two attributes of one name
+   */
+  public static final QNm ERR_DUPLICATE_ATTRIBUTE = new QNm(Namespaces.ERR_NSURI, Namespaces.ERR_PREFIX, "XQST0040");
 
   /**
    * err:XQST0032
@@ -391,9 +396,9 @@ public class ErrorCode {
   public static final QNm ERR_INVALID_LEXICAL_VALUE = new QNm(Namespaces.ERR_NSURI, Namespaces.ERR_PREFIX, "FOCA0002");
 
   /**
-   * err:FOCA0004
+   * err:FOCA0005
    */
-  public static final QNm ERR_PARAMETER_NAN = new QNm(Namespaces.ERR_NSURI, Namespaces.ERR_PREFIX, "FOCA0004");
+  public static final QNm ERR_PARAMETER_NAN = new QNm(Namespaces.ERR_NSURI, Namespaces.ERR_PREFIX, "FOCA0005");
 
   /**
    * err:FOAR0002
@@ -552,6 +557,13 @@ public class ErrorCode {
                                                                 "FOTY0012");
 
   /**
+   * err:SERE0020 - a number that JSON cannot represent
+   */
+  public static final QNm ERR_SERIALIZE_NUMBER_NOT_IN_JSON = new QNm(Namespaces.ERR_NSURI,
+                                                                     Namespaces.ERR_PREFIX,
+                                                                     "SERE0020");
+
+  /**
    * err:SENR0001
    */
   public static final QNm ERR_SERIALIZE_ATTRIBUTE_OR_NAMESPACE_NODE = new QNm(Namespaces.ERR_NSURI,
@@ -605,6 +617,41 @@ public class ErrorCode {
   public static final QNm ERR_UPDATE_DUPLICATE_REPLACE_VALUE_TARGET = new QNm(Namespaces.ERR_NSURI,
                                                                               Namespaces.ERR_PREFIX,
                                                                               "XUDY0017");
+
+  /**
+   * err:XUTY0004 - an attribute after a node that is no attribute, in the nodes to insert
+   */
+  public static final QNm ERR_UPDATE_ATTRIBUTE_FOLLOWING_NON_ATTRIBUTE = new QNm(Namespaces.ERR_NSURI,
+                                                                                 Namespaces.ERR_PREFIX,
+                                                                                 "XUTY0004");
+
+  /**
+   * err:XQDY0025 - a constructed element with two attributes of one name
+   */
+  public static final QNm ERR_DUPLICATE_CONSTRUCTED_ATTRIBUTE = new QNm(Namespaces.ERR_NSURI,
+                                                                        Namespaces.ERR_PREFIX,
+                                                                        "XQDY0025");
+
+  /**
+   * err:XUDY0021 - the updates would give an invalid document, as an element with two attributes of one name
+   */
+  public static final QNm ERR_UPDATE_RESULT_IS_INVALID = new QNm(Namespaces.ERR_NSURI,
+                                                                 Namespaces.ERR_PREFIX,
+                                                                 "XUDY0021");
+
+  /**
+   * err:XUDY0023 - an update would bind a prefix to another namespace than the one in scope
+   */
+  public static final QNm ERR_UPDATE_NAMESPACE_CONFLICT = new QNm(Namespaces.ERR_NSURI,
+                                                                  Namespaces.ERR_PREFIX,
+                                                                  "XUDY0023");
+
+  /**
+   * err:XUDY0024 - two updates would bind a prefix of one element to different namespaces
+   */
+  public static final QNm ERR_UPDATE_CONFLICTING_NEW_NAMESPACES = new QNm(Namespaces.ERR_NSURI,
+                                                                          Namespaces.ERR_PREFIX,
+                                                                          "XUDY0024");
 
   /**
    * err:XUDY0027
@@ -709,7 +756,7 @@ public class ErrorCode {
    */
   public static final QNm ERR_ILLEGAL_NAME_OF_CONSTRUCTED_ATTRIBUTE = new QNm(Namespaces.ERR_NSURI,
                                                                               Namespaces.ERR_PREFIX,
-                                                                              "err:XQDY0044");
+                                                                              "XQDY0044");
 
   /**
    * err:XQDY0064
@@ -744,4 +791,84 @@ public class ErrorCode {
   public static final QNm BIT_DYN_DOCUMENT_ACCESS_ERROR = new QNm(BIT_NSURI, BIT_PREFIX, "BIDY0200");
 
   public static final QNm BIT_DYN_INT_ERROR = new QNm(BIT_NSURI, BIT_PREFIX, "BIDY0300");
+
+  /**
+   * err:FOTY0014 - the string value of a function item
+   */
+  public static final QNm ERR_FUNCTION_ITEM_HAS_NO_STRING_VALUE = new QNm(Namespaces.ERR_NSURI,
+                                                                          Namespaces.ERR_PREFIX,
+                                                                          "FOTY0014");
+
+  /**
+   * jerr:JNTY0011 - an object or an array in the content of a node
+   */
+  public static final QNm JSON_ITEM_IN_CONTENT = new QNm(Namespaces.JERR_NSURI, Namespaces.JERR_PREFIX, "JNTY0011");
+
+  /**
+   * err:XQTY0105 - a function in the content of a node
+   */
+  public static final QNm ERR_FUNCTION_ITEM_IN_CONTENT = new QNm(Namespaces.ERR_NSURI,
+                                                                 Namespaces.ERR_PREFIX,
+                                                                 "XQTY0105");
+
+  /**
+   * jerr:JNTY0024 - the string value of an object or an array
+   */
+  public static final QNm JSON_NO_STRING_VALUE = new QNm(Namespaces.JERR_NSURI, Namespaces.JERR_PREFIX, "JNTY0024");
+
+  /**
+   * jerr:JNUP0005 - two updates insert a field of the same name into an object
+   */
+  public static final QNm JSON_UPDATE_DUPLICATE_INSERT = new QNm(Namespaces.JERR_NSURI,
+                                                                 Namespaces.JERR_PREFIX,
+                                                                 "JNUP0005");
+
+  /**
+   * jerr:JNUP0006 - an update would give an object two fields of the same name
+   */
+  public static final QNm JSON_UPDATE_DUPLICATE_KEY = new QNm(Namespaces.JERR_NSURI,
+                                                              Namespaces.JERR_PREFIX,
+                                                              "JNUP0006");
+
+  /**
+   * jerr:JNUP0007 - the selector of an update is no key of an object and no position in an array
+   */
+  public static final QNm JSON_UPDATE_SELECTOR_NOT_A_KEY_OR_POSITION = new QNm(Namespaces.JERR_NSURI,
+                                                                               Namespaces.JERR_PREFIX,
+                                                                               "JNUP0007");
+
+  /**
+   * jerr:JNUP0008 - the target of an update is not exactly one object or array
+   */
+  public static final QNm JSON_UPDATE_TARGET_NOT_AN_OBJECT_OR_ARRAY = new QNm(Namespaces.JERR_NSURI,
+                                                                              Namespaces.JERR_PREFIX,
+                                                                              "JNUP0008");
+
+  /**
+   * jerr:JNUP0009 - two updates replace the value of the same field or array position
+   */
+  public static final QNm JSON_UPDATE_DUPLICATE_REPLACE = new QNm(Namespaces.JERR_NSURI,
+                                                                  Namespaces.JERR_PREFIX,
+                                                                  "JNUP0009");
+
+  /**
+   * jerr:JNUP0010 - two updates rename the same field
+   */
+  public static final QNm JSON_UPDATE_DUPLICATE_RENAME = new QNm(Namespaces.JERR_NSURI,
+                                                                 Namespaces.JERR_PREFIX,
+                                                                 "JNUP0010");
+
+  /**
+   * jerr:JNUP0016 - the object has no such key, or the array no such position
+   */
+  public static final QNm JSON_UPDATE_SELECTOR_NOT_RESOLVED = new QNm(Namespaces.JERR_NSURI,
+                                                                      Namespaces.JERR_PREFIX,
+                                                                      "JNUP0016");
+
+  /**
+   * jerr:JNUP0019 - the content of an insertion into an object is not an object
+   */
+  public static final QNm JSON_UPDATE_CONTENT_NOT_AN_OBJECT = new QNm(Namespaces.JERR_NSURI,
+                                                                      Namespaces.JERR_PREFIX,
+                                                                      "JNUP0019");
 }

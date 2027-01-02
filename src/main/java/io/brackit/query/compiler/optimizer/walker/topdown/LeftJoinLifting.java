@@ -46,9 +46,9 @@ public class LeftJoinLifting extends Walker {
 
     AST leftIn = join.getChild(0).getChild(0);
     AST rightIn = join.getChild(1).getChild(0);
-    if ((rightIn.getType() != XQ.Join) || (join.getProperty("cmp") != Cmp.eq) || (!constTrueJoinKey(findEnd(leftIn)
-                                                                                                                   .getChild(0)))
-        || (!constTrueJoinKey(findEnd(rightIn.getChild(3)).getChild(0)))) {
+    if ((rightIn.getType() != XQ.Join) || rightIn.checkProperty("leftJoin") || (join.getProperty("cmp") != Cmp.eq)
+        || (!constTrueJoinKey(findEnd(leftIn).getChild(0))) || (!constTrueJoinKey(findEnd(rightIn.getChild(3)).getChild(
+                                                                                                                        0)))) {
       return join;
     }
 

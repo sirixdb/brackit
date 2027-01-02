@@ -27,6 +27,9 @@
  */
 package io.brackit.query.update;
 
+import io.brackit.query.QueryException;
+import io.brackit.query.Query;
+import io.brackit.query.BrackitQueryContext;
 import io.brackit.query.jdm.StructuredItem;
 import io.brackit.query.jsonitem.object.ArrayObject;
 import io.brackit.query.atomic.QNm;
@@ -39,6 +42,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
@@ -459,6 +463,21 @@ public class UpdateListTest {
       public int hashCode() {
         return System.identityHashCode(target) * 31 + index;
       }
+    }
+  }
+
+  /**
+   * XUDY0015, XUDY0016 and XUDY0017 of XQuery Update 1.0 §3.2.2 are about nodes; items of JSON have codes of their own.
+   */
+  @Test
+  public void twoUpdatesOfOneNodeAreRefused() {
+    String bind = "let $x := <a><b>1</b></a> return ";
+    for (String[] update : new String[][] { { "XUDY0015", "(rename node $x/b as 'c', rename node $x/b as 'd')" }, {
+        "XUDY0016", "(replace node $x/b with <c/>, replace node $x/b with <d/>)" }, { "XUDY0017",
+            "(replace value of node $x/b with 'c', replace value of node $x/b with 'd')" } }) {
+      QueryException e = assertThrows(QueryException.class,
+                                      () -> new Query(bind + update[1]).evaluate(new BrackitQueryContext()));
+      assertEquals(update[0], e.getCode().getLocalName(), update[1]);
     }
   }
 }

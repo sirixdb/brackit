@@ -46,6 +46,9 @@ import io.brackit.query.jdm.node.Node;
 abstract class ParentD2Node extends D2Node {
   protected D2Node firstChild;
 
+  /** The number of this node among the roots. */
+  int fragmentID;
+
   protected static class SiblingStream implements Stream<D2Node> {
     D2Node node;
 
@@ -184,6 +187,11 @@ abstract class ParentD2Node extends D2Node {
     super(parent, division);
   }
 
+  @Override
+  final void setFragmentID(int id) {
+    fragmentID = id;
+  }
+
   protected boolean hasAttribute(D2Node attribute) {
     return false;
   }
@@ -208,31 +216,47 @@ abstract class ParentD2Node extends D2Node {
   }
 
   D2Node previousSiblingOf(D2Node node) {
-    if (node == firstChild) {
-      return null;
-    }
-    for (D2Node child = firstChild; child != null; child = child.sibling) {
-      if (child.sibling == node) {
-        return child;
-      }
-    }
-    return null;
+    return node == firstChild ? null : node.previous;
   }
 
   void deleteChild(D2Node node) throws DocumentException {
-    deleteChild(node, previousSiblingOf(node));
-  }
-
-  void deleteChild(D2Node node, D2Node previous) throws DocumentException {
     if (getKind() == Kind.DOCUMENT && node.getKind() == Kind.ELEMENT) {
       throw new DocumentException("The root element must not be deleted");
     }
 
-    if (previous == null)
-      firstChild = node.sibling;
-    else
-      previous.sibling = node.sibling;
+    unlink(node);
+  }
+
+  private void unlink(D2Node node) {
+    D2Node right = node.sibling;
+    if (node == firstChild) {
+      firstChild = right;
+    } else {
+      node.previous.sibling = right;
+    }
+    if (right != null) {
+      right.previous = node.previous;
+    } else if (firstChild != null) {
+      firstChild.previous = node.previous;
+    }
     node.detach();
+  }
+
+  /** Puts a new child between two neighbours. One of them can be missing. */
+  private void link(D2Node left, D2Node child, D2Node right) {
+    child.sibling = right;
+    if (left == null) {
+      child.previous = firstChild.previous;
+      firstChild = child;
+    } else {
+      child.previous = left;
+      left.sibling = child;
+    }
+    if (right == null) {
+      firstChild.previous = child;
+    } else {
+      right.previous = child;
+    }
   }
 
   D2Node insertChild(D2Node sibling, Kind kind, QNm name, Atomic value, boolean right, boolean mergeText)
@@ -246,18 +270,15 @@ abstract class ParentD2Node extends D2Node {
     }
 
     if (firstChild == null) {
-      return firstChild = buildChild(null, null, kind, name, value);
+      firstChild = buildChild(null, null, kind, name, value);
+      return firstChild.previous = firstChild;
     }
     D2Node ps = null;
     D2Node ns;
     if (sibling == null) {
       if (right) {
         // insert as last child
-        // -> scan to last child
-        ps = firstChild;
-        while (ps.sibling != null) {
-          ps = ps.sibling;
-        }
+        ps = firstChild.previous;
         ns = null;
       } else {
         // insert as first child
@@ -271,12 +292,7 @@ abstract class ParentD2Node extends D2Node {
       } else {
         // insert before sibling
         ns = sibling;
-        if (firstChild != sibling) {
-          ps = firstChild;
-          while (ps.sibling != sibling) {
-            ps = ps.sibling;
-          }
-        }
+        ps = previousSiblingOf(sibling);
       }
     }
 
@@ -286,7 +302,7 @@ abstract class ParentD2Node extends D2Node {
         String merged = ps.getValue().stringValue() + value.stringValue();
         if (ns != null && ns.getKind() == Kind.TEXT) {
           merged += ns.getValue().stringValue();
-          deleteChild(ns, ps);
+          deleteChild(ns);
         }
         ps.setValue(new Una(merged));
         return ps;
@@ -300,12 +316,7 @@ abstract class ParentD2Node extends D2Node {
     int[] psd = ps != null ? ps.division : null;
     int[] nsd = ns != null ? ns.division : null;
     D2Node c = buildChild(psd, nsd, kind, name, value);
-    c.sibling = ns;
-    if (ps == null) {
-      firstChild = c;
-    } else {
-      ps.sibling = c;
-    }
+    link(ps, c, ns);
     return c;
   }
 
@@ -314,16 +325,9 @@ abstract class ParentD2Node extends D2Node {
       throw new DocumentException("Cannot replace root element with of kind: %s", kind);
     }
 
-    D2Node previous = previousSiblingOf(sibling);
     D2Node child = buildChild(sibling.division, kind, name, value);
-
-    child.sibling = sibling.sibling;
-    if (previous == null) {
-      firstChild = child;
-    } else {
-      previous.sibling = child;
-    }
-    sibling.detach();
+    link(sibling, child, sibling.sibling);
+    unlink(sibling);
 
     return child;
   }
@@ -362,8 +366,19 @@ abstract class ParentD2Node extends D2Node {
   @Override
   public D2Node append(Node<?> child) throws DocumentException {
     D2NodeBuilder builder = new D2NodeBuilder(this, null, true);
-    child.parse(builder);
+    return copy(child, builder);
+  }
+
+  private D2Node copy(Node<?> source, D2NodeBuilder builder) {
+    if (source.getKind() == Kind.ELEMENT && !source.getScope().defaultNS().equals(defaultNamespace())) {
+      builder.keepDefaultNamespaces();
+    }
+    source.parse(builder);
     return builder.root();
+  }
+
+  private String defaultNamespace() {
+    return this instanceof ElementD2Node element ? element.defaultNS() : "";
   }
 
   @Override
@@ -388,14 +403,7 @@ abstract class ParentD2Node extends D2Node {
 
   @Override
   public D2Node getLastChild() throws DocumentException {
-    if (firstChild == null) {
-      return null;
-    }
-    D2Node child = firstChild;
-    while (child.sibling != null)
-      child = child.sibling;
-
-    return child;
+    return firstChild == null ? null : firstChild.previous;
   }
 
   @Override
@@ -426,8 +434,7 @@ abstract class ParentD2Node extends D2Node {
   @Override
   public D2Node prepend(Node<?> child) throws DocumentException {
     D2NodeBuilder builder = new D2NodeBuilder(this, null, false);
-    child.parse(builder);
-    return builder.root();
+    return copy(child, builder);
   }
 
   @Override
@@ -443,8 +450,7 @@ abstract class ParentD2Node extends D2Node {
 
   D2Node insertBefore(D2Node node, Node<?> child) throws DocumentException {
     D2NodeBuilder builder = new D2NodeBuilder(this, node, false);
-    child.parse(builder);
-    return builder.root();
+    return copy(child, builder);
   }
 
   D2Node insertBefore(D2Node node, NodeSubtreeParser parser) throws DocumentException {
@@ -459,8 +465,7 @@ abstract class ParentD2Node extends D2Node {
 
   D2Node insertAfter(D2Node node, Node<?> child) throws DocumentException {
     D2NodeBuilder builder = new D2NodeBuilder(this, node, true);
-    child.parse(builder);
-    return builder.root();
+    return copy(child, builder);
   }
 
   D2Node insertAfter(D2Node node, NodeSubtreeParser parser) throws DocumentException {
@@ -481,8 +486,7 @@ abstract class ParentD2Node extends D2Node {
         return replace(node, kind, name, value);
       }
     };
-    child.parse(builder);
-    return builder.root();
+    return copy(child, builder);
   }
 
   D2Node replace(D2Node node, NodeSubtreeParser parser) throws DocumentException {

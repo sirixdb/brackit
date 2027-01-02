@@ -68,8 +68,20 @@ public class ElementExpr extends ConstructedNodeBuilder implements Expr {
   protected final boolean appendOnly;
   protected final QNm name;
 
+  /** Whether the element may get a default namespace from its parent that is not the one of its name. */
+  private final boolean inheritsDefaultNamespace;
+
+  /** Whether the name is in no namespace, and so is every element without a prefix around it. */
+  private final boolean isWithoutNamespace;
+
   public ElementExpr(StaticContext sctx, Expr nameExpr, NS[] namespaces, Expr[] contentExpr, boolean bind,
       boolean appendOnly) {
+    this(sctx, nameExpr, namespaces, contentExpr, bind, appendOnly, appendOnly);
+  }
+
+  public ElementExpr(StaticContext sctx, Expr nameExpr, NS[] namespaces, Expr[] contentExpr, boolean bind,
+      boolean appendOnly, boolean inheritsDefaultNamespace) {
+    this.inheritsDefaultNamespace = inheritsDefaultNamespace;
     this.sctx = sctx;
     this.nameExpr = nameExpr;
     this.namespaces = namespaces;
@@ -77,6 +89,7 @@ public class ElementExpr extends ConstructedNodeBuilder implements Expr {
     this.bind = bind;
     this.appendOnly = appendOnly;
     this.name = (QNm) (nameExpr instanceof QNm ? nameExpr : null);
+    this.isWithoutNamespace = name != null && name.getNamespaceURI().isEmpty() && !inheritsDefaultNamespace;
   }
 
   @Override
@@ -107,39 +120,34 @@ public class ElementExpr extends ConstructedNodeBuilder implements Expr {
       }
     }
 
-    String nsURI = name.getNamespaceURI();
-    String prefix = name.getPrefix();
-    if (prefix != null && !prefix.isEmpty()) {
-      if (!nsURI.equals(element.getScope().resolvePrefix(prefix))) {
-        element.getScope().addPrefix(prefix, nsURI);
-      }
-    } else if (!nsURI.isEmpty() && !nsURI.equals(element.getScope().defaultNS())) {
-      element.getScope().setDefaultNS(nsURI);
+    if (!isWithoutNamespace) {
+      bindNamespace(element, name);
     }
     if (appendOnly) {
       // Appending may substitute a prefix before this element's declarations are installed.
       element.setName(name);
     }
 
-    ContentSink sink = new ContentSink() {
-      @Override
-      public Node<?> addNode(QueryContext ctx, Node<?> node) {
-        return element.append(node);
-      }
-
-      @Override
-      public Node<?> addAttribute(QueryContext ctx, Node<?> attribute) {
-        return element.setAttribute(attribute);
-      }
-    };
-
     final Tuple t = bind ? tuple.concat(element) : tuple;
 
     for (final Expr contentExpr : contentExprs) {
       Sequence content = contentExpr.evaluate(ctx, t);
-      buildContentSequence(ctx, sink, content);
+      buildContentSequence(ctx, ELEMENT, element, content);
     }
     return appendOnly ? null : element;
+  }
+
+  /** The namespace of the name has to be in scope of the element. */
+  private void bindNamespace(Node<?> element, QNm name) {
+    String nsURI = name.getNamespaceURI();
+    String prefix = name.getPrefix();
+    if (prefix != null && !prefix.isEmpty()) {
+      if (!nsURI.equals(element.getScope().resolvePrefix(prefix))) {
+        element.getScope().addPrefix(prefix, nsURI);
+      }
+    } else if ((inheritsDefaultNamespace || !nsURI.isEmpty()) && !nsURI.equals(element.getScope().defaultNS())) {
+      element.getScope().setDefaultNS(nsURI);
+    }
   }
 
   @Override

@@ -1384,8 +1384,8 @@ public class UdfLazyResultTest extends XQueryBaseTest {
       resetProbe();
       PROBE.get().length = 0;
       PROBE.get().repeatable = repeatable;
-      assertThrows(NullPointerException.class,
-                   () -> integer(calls("item()*", "probe:keys()") + "typeswitch(" + call
+      assertEquals(42,
+                   integer(calls("item()*", "probe:keys()") + "typeswitch(" + call
                        + ") case empty-sequence() return 42 default return 0"));
       assertEquals(1, PROBE.get().opened);
       assertEquals(1, PROBE.get().closed);

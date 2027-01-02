@@ -30,6 +30,7 @@ package io.brackit.query.compiler.optimizer.walker;
 import io.brackit.query.QueryException;
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.Bool;
+import io.brackit.query.util.Cmp;
 import io.brackit.query.atomic.Dbl;
 import io.brackit.query.atomic.Dec;
 import io.brackit.query.atomic.Int32;
@@ -116,10 +117,41 @@ public class ConstantFolding extends Walker {
   }
 
   /**
+   * Checks if two constants have types that a value comparison can compare. What the comparison does with others is
+   * left to the execution.
+   */
+  private boolean isComparable(AST left, AST right) {
+    return left.getType() == right.getType() || isNumericConstant(left) && isNumericConstant(right);
+  }
+
+  /**
    * Checks if the AST node represents a boolean constant.
    */
   private boolean isBooleanConstant(AST node) {
     return node.getType() == XQ.Bool;
+  }
+
+  /**
+   * Replaces a logical expression by its operand if that is a boolean. Any other operand has to keep the expression,
+   * which yields the effective boolean value of the operand and not the operand itself.
+   */
+  private AST replaceByBoolean(AST node, AST operand) {
+    return isAlwaysBoolean(operand) ? replaceNode(node, operand.copyTree()) : node;
+  }
+
+  /**
+   * Checks if the AST node evaluates to exactly one boolean. A value comparison does not, it may be empty.
+   */
+  private boolean isAlwaysBoolean(AST node) {
+    return switch (node.getType()) {
+      case XQ.Bool, XQ.AndExpr, XQ.OrExpr, XQ.InstanceofExpr, XQ.CastableExpr, XQ.QuantifiedExpr -> true;
+      case XQ.ComparisonExpr -> switch (node.getChild(0).getType()) {
+        case XQ.GeneralCompEQ, XQ.GeneralCompNE, XQ.GeneralCompLT, XQ.GeneralCompLE, XQ.GeneralCompGT,
+            XQ.GeneralCompGE -> true;
+        default -> false;
+      };
+      default -> false;
+    };
   }
 
   /**
@@ -256,7 +288,7 @@ public class ConstantFolding extends Walker {
     AST right = node.getChild(2);
 
     // Only fold value comparisons with constant operands
-    if (!isConstant(left) || !isConstant(right)) {
+    if (!isConstant(left) || !isConstant(right) || !isComparable(left, right)) {
       return node;
     }
 
@@ -269,12 +301,12 @@ public class ConstantFolding extends Walker {
 
     try {
       Boolean result = switch (cmpNode.getType()) {
-        case XQ.ValueCompEQ -> leftAtomic.cmp(rightAtomic) == 0;
-        case XQ.ValueCompNE -> leftAtomic.cmp(rightAtomic) != 0;
-        case XQ.ValueCompLT -> leftAtomic.cmp(rightAtomic) < 0;
-        case XQ.ValueCompLE -> leftAtomic.cmp(rightAtomic) <= 0;
-        case XQ.ValueCompGT -> leftAtomic.cmp(rightAtomic) > 0;
-        case XQ.ValueCompGE -> leftAtomic.cmp(rightAtomic) >= 0;
+        case XQ.ValueCompEQ -> Cmp.eq.aCmp(null, leftAtomic, rightAtomic);
+        case XQ.ValueCompNE -> Cmp.ne.aCmp(null, leftAtomic, rightAtomic);
+        case XQ.ValueCompLT -> Cmp.lt.aCmp(null, leftAtomic, rightAtomic);
+        case XQ.ValueCompLE -> Cmp.le.aCmp(null, leftAtomic, rightAtomic);
+        case XQ.ValueCompGT -> Cmp.gt.aCmp(null, leftAtomic, rightAtomic);
+        case XQ.ValueCompGE -> Cmp.ge.aCmp(null, leftAtomic, rightAtomic);
         default -> null;
       };
 
@@ -315,8 +347,7 @@ public class ConstantFolding extends Walker {
           return replaceNode(node, replacement);
         } else {
           // true and X -> X
-          AST replacement = right.copyTree();
-          return replaceNode(node, replacement);
+          return replaceByBoolean(node, right);
         }
       }
     }
@@ -331,8 +362,7 @@ public class ConstantFolding extends Walker {
           return replaceNode(node, replacement);
         } else {
           // X and true -> X
-          AST replacement = left.copyTree();
-          return replaceNode(node, replacement);
+          return replaceByBoolean(node, left);
         }
       }
     }
@@ -366,8 +396,7 @@ public class ConstantFolding extends Walker {
           return replaceNode(node, replacement);
         } else {
           // false or X -> X
-          AST replacement = right.copyTree();
-          return replaceNode(node, replacement);
+          return replaceByBoolean(node, right);
         }
       }
     }
@@ -382,8 +411,7 @@ public class ConstantFolding extends Walker {
           return replaceNode(node, replacement);
         } else {
           // X or false -> X
-          AST replacement = left.copyTree();
-          return replaceNode(node, replacement);
+          return replaceByBoolean(node, left);
         }
       }
     }

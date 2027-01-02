@@ -96,25 +96,28 @@ public class ReplaceValue extends ConstructedNodeBuilder implements Expr {
 
     if (!replaceValueKind.contains(node.getKind())) {
       throw new QueryException(ErrorCode.ERR_UPDATE_REPLACE_TARGET_NOT_A_EATCP_NODE,
-                               "Target node kind %s is not allowed for replace node: %",
+                               "Target node kind %s is not allowed for replace value of node",
                                node.getKind());
     }
 
     Sequence source = sourceExpr.evaluate(ctx, tuple);
     String text = buildTextContent(source);
+    if (text == null) {
+      text = "";
+    }
 
     if (node.getKind() == Kind.ELEMENT) {
       ctx.addPendingUpdate(new ReplaceElementContentOp(node, new Una(text)));
     } else {
-      if ((text != null) && (!text.isEmpty())) {
+      if (!text.isEmpty()) {
         if (node.getKind() == Kind.COMMENT) {
-          if ((text.contains("''")) || (text.endsWith("'"))) {
-            throw new QueryException(ErrorCode.ERR_COMMENT_WOULD_CONTAIN_ILLEGAL_HYPHENS);
+          if (text.contains("--") || text.endsWith("-")) {
+            throw new QueryException(ErrorCode.ERR_COMMENT_WOULD_CONTAIN_ILLEGAL_HYPHENS,
+                                     "Comment node would contain illegal hyphens: '%s'",
+                                     text);
           }
         } else if (node.getKind() == Kind.PROCESSING_INSTRUCTION) {
-          if (text.contains("?>")) {
-            throw new QueryException(ErrorCode.ERR_PI_WOULD_CONTAIN_ILLEGAL_STRING);
-          }
+          text = checkPIContent(text);
         }
       }
       ctx.addPendingUpdate(new ReplaceValueOp(node, new Una(text)));

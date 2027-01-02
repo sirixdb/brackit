@@ -90,7 +90,7 @@ public class YMD extends AbstractDuration {
       pos++;
     int end = pos;
     int sectionTerminator = (pos < length) ? charArray[pos++] : -1;
-    int v = (start != end) ? Integer.parseInt(str.substring(start, end)) : -1; // parse leading value
+    int v = start != end ? parseComponent(str, start, end, "xs:yearMonthDuration") : -1; // parse leading value
 
     if (sectionTerminator == 'Y') {
       if (v > Short.MAX_VALUE) {
@@ -106,7 +106,7 @@ public class YMD extends AbstractDuration {
         pos++;
       end = pos;
       sectionTerminator = (pos < length) ? charArray[pos++] : -1;
-      v = (start != end) ? Integer.parseInt(str.substring(start, end)) : -1;
+      v = start != end ? parseComponent(str, start, end, "xs:yearMonthDuration") : -1;
     }
 
     if ((sectionTerminator == 'M') && (v > -1)) {
@@ -164,23 +164,11 @@ public class YMD extends AbstractDuration {
 
   @Override
   public int atomicCmpInternal(Atomic atomic) {
-    YMD other = (YMD) atomic;
-    int sign = months & 0x80;
-    int oSign = other.months & 0x80;
-    if (sign != oSign) {
-      return (sign < oSign) ? -1 : 1;
+    if (!(atomic instanceof YMD other)) {
+      return super.atomicCmpInternal(atomic);
     }
-    int res = (years - other.years);
-    if (res != 0) {
-      return res;
-    }
-    res = ((months & 0x7F) - ((other.months & 0x7F)));
-    return res;
-  }
-
-  @Override
-  public int atomicCode() {
-    return Type.YMD_CODE;
+    return Long.compare(totalMonths(months < 0, years, (byte) (months & 0x7F)),
+                        totalMonths(other.months < 0, other.years, (byte) (other.months & 0x7F)));
   }
 
   public YMD add(YMD other) throws QueryException {
@@ -226,7 +214,7 @@ public class YMD extends AbstractDuration {
   /** Build a normalized {@link YMD} from a signed total-month count. */
   private static YMD ymdFromSignedMonths(final long signedMonths) throws QueryException {
     final boolean negative = signedMonths < 0;
-    final long magnitude = Math.abs(signedMonths);
+    final long magnitude = Math.abs(Math.max(signedMonths, -Long.MAX_VALUE));
     final long years = magnitude / 12;
     final long months = magnitude % 12;
 
@@ -238,8 +226,8 @@ public class YMD extends AbstractDuration {
   }
 
   public Numeric divide(YMD dur) throws QueryException {
-    int a = getYears() * 12 + getMonths();
-    int b = dur.getYears() * 12 + dur.getMonths();
+    long a = totalMonths(isNegative(), getYears(), getMonths());
+    long b = totalMonths(dur.isNegative(), dur.getYears(), dur.getMonths());
 
     if (b == 0) {
       throw new QueryException(ErrorCode.ERR_DIVISION_BY_ZERO);

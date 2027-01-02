@@ -10,8 +10,528 @@
 # reaches from a rewrite class, and they are the strongest oracle a rewrite change has.
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.JoinRewriter"
-tests = ["io.brackit.query.XMarkTestUnnestedJoin"]
+tests = ["io.brackit.query.XMarkTestUnnestedJoin", "io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest", "io.brackit.query.compiler.optimizer.OptimizedPlanTest"]
 
 [[association]]
 class = "io.brackit.query.compiler.optimizer.walker.topdown.LeftJoinUnnesting"
 tests = ["io.brackit.query.XMarkTestUnnested", "io.brackit.query.XMarkTestUnnestedJoin"]
+
+# Comparison and order, truth value and printing of the atomic types are tested across the types, because their
+# rules are.
+[[association]]
+class = "io.brackit.query.atomic.AbstractDuration"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.DateAndDurationHashTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.AbstractNumeric"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.FloatingPointPrintTest", "io.brackit.query.atomic.IntegerDivisionTest", "io.brackit.query.atomic.NumericCorrectnessTest", "io.brackit.query.atomic.RoundHalfToEvenTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.DTD"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.DateAndDurationHashTest", "io.brackit.query.atomic.DurationArithmeticTest", "io.brackit.query.expr.DurationComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Dur"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.DateAndDurationHashTest", "io.brackit.query.atomic.DateTimeLimitsTest", "io.brackit.query.atomic.DurationArithmeticTest", "io.brackit.query.expr.DurationComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.YMD"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.DateAndDurationHashTest", "io.brackit.query.atomic.DateTimeLimitsTest", "io.brackit.query.atomic.DurationArithmeticTest", "io.brackit.query.expr.DurationComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Dbl"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest", "io.brackit.query.atomic.FloatingPointPrintTest", "io.brackit.query.atomic.IntegerDivisionTest", "io.brackit.query.atomic.NumericLexicalSpaceTest", "io.brackit.query.atomic.RoundHalfToEvenTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Flt"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest", "io.brackit.query.atomic.FloatingPointPrintTest", "io.brackit.query.atomic.IntegerDivisionTest", "io.brackit.query.atomic.NumericLexicalSpaceTest", "io.brackit.query.atomic.RoundHalfToEvenTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Dec"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest", "io.brackit.query.atomic.IntegerDivisionTest", "io.brackit.query.atomic.NumericLexicalSpaceTest", "io.brackit.query.atomic.RoundHalfToEvenTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Int"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest", "io.brackit.query.atomic.IntegerDivisionTest", "io.brackit.query.atomic.RoundHalfToEvenTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Int64"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.atomic.EffectiveBooleanValueTest", "io.brackit.query.atomic.IntegerDivisionTest", "io.brackit.query.atomic.RoundHalfToEvenTest"]
+
+[[association]]
+class = "io.brackit.query.util.Cmp"
+tests = ["io.brackit.query.atomic.AtomicOrderPropertyTest", "io.brackit.query.expr.CastOfNullAndNamesTest", "io.brackit.query.expr.NumericComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.function.fn.DeepEqual"
+tests = ["io.brackit.query.expr.NumericComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.function.fn.IndexOf"
+tests = ["io.brackit.query.expr.NumericComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.util.aggregator.Grouping"
+tests = ["io.brackit.query.expr.NumericComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.util.join.MultiTypeJoinTable"
+tests = ["io.brackit.query.atomic.DateAndDurationHashTest", "io.brackit.query.expr.NumericComparisonTest"]
+
+[[association]]
+class = "io.brackit.query.util.join.SortedJoinTable"
+tests = ["io.brackit.query.expr.NumericComparisonTest"]
+
+
+# One test class covers the JSON updates of all expressions, and another one when they are applied.
+[[association]]
+class = "io.brackit.query.update.json.AppendJsonArrayValue"
+tests = ["io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.DeleteJson"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.InsertJson"
+tests = ["io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.JsonUpdateRules"
+tests = ["io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.update.json.StoredObjectTest", "io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.RenameJsonField"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.ReplaceJsonValue"
+tests = ["io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.update.json.StoredObjectTest", "io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.PendingJsonUpdates"
+tests = ["io.brackit.query.update.json.JsonInsertedContentTest", "io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.DeleteArrayIndexOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.InsertIntoArrayOp"
+tests = ["io.brackit.query.update.json.JsonInsertedContentTest", "io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.InsertIntoRecordOp"
+tests = ["io.brackit.query.update.json.JsonInsertedContentTest", "io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.update.json.StoredObjectTest", "io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.RenameRecordFieldOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ReplaceArrayValueOp"
+tests = ["io.brackit.query.update.json.JsonInsertedContentTest", "io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.translator.Compiler"
+tests = ["io.brackit.query.compiler.parser.CharacterReferenceTest", "io.brackit.query.expr.AttributeContentTest", "io.brackit.query.expr.DocumentConstructorTest", "io.brackit.query.expr.NodeContentTest", "io.brackit.query.expr.PathStepItemsTest", "io.brackit.query.expr.TryCatchTest", "io.brackit.query.function.FunctionTypeTest", "io.brackit.query.function.InlineFunctionTest", "io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.update.UpdateList"
+tests = ["io.brackit.query.update.AttributeUpdateTest", "io.brackit.query.update.QuerySnapshotTest", "io.brackit.query.update.ReplaceDeletedNodeTest", "io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.expr.AdjacentTextsTest", "io.brackit.query.node.d2linked.D2TextNormalizationWorkTest"]
+
+
+# The characters, references and literals of a query are tested through whole queries.
+[[association]]
+class = "io.brackit.query.compiler.parser.Tokenizer"
+tests = ["io.brackit.query.compiler.parser.CharacterReferenceTest", "io.brackit.query.compiler.parser.IncompleteQueryTest", "io.brackit.query.compiler.parser.SupplementaryCharacterTest", "io.brackit.query.expr.ComputedNameTest", "io.brackit.query.util.path.PathParserTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.parser.JsoniqParser"
+tests = ["io.brackit.query.compiler.optimizer.WindowClauseTest", "io.brackit.query.compiler.parser.CharacterReferenceTest", "io.brackit.query.compiler.parser.IncompleteQueryTest", "io.brackit.query.compiler.parser.JsonLiteralTest", "io.brackit.query.compiler.parser.SupplementaryCharacterTest", "io.brackit.query.expr.ComputedNameTest", "io.brackit.query.function.FunctionTypeTest", "io.brackit.query.expr.AxesTest"]
+
+[[association]]
+class = "io.brackit.query.jdm.XMLChar"
+tests = ["io.brackit.query.compiler.parser.SupplementaryCharacterTest", "io.brackit.query.expr.CastToNameTypesTest", "io.brackit.query.expr.ComputedNameTest"]
+
+[[association]]
+class = "io.brackit.query.node.d2linked.PID2Node"
+tests = ["io.brackit.query.compiler.parser.SupplementaryCharacterTest", "io.brackit.query.update.ReplaceValueTest"]
+
+[[association]]
+class = "io.brackit.query.update.Insert"
+tests = ["io.brackit.query.expr.AttributeContentTest", "io.brackit.query.update.ReplaceValueTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.ConstantFolding"
+tests = ["io.brackit.query.atomic.IntegerDivisionTest", "io.brackit.query.compiler.optimizer.ConstantFoldingTest", "io.brackit.query.compiler.parser.JsonLiteralTest"]
+
+
+# Keys, hashes, numbers in JSON output and the content of constructed nodes are tested through whole queries.
+[[association]]
+class = "io.brackit.query.atomic.AbstractTimeInstant"
+tests = ["io.brackit.query.atomic.DateAndDurationHashTest", "io.brackit.query.atomic.DateTimeLimitsTest", "io.brackit.query.atomic.DateTimeTest", "io.brackit.query.atomic.ImplicitTimezoneTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Int32"
+tests = ["io.brackit.query.atomic.IntegerDivisionTest", "io.brackit.query.atomic.NumericLexicalSpaceTest", "io.brackit.query.atomic.RoundHalfToEvenTest"]
+
+[[association]]
+class = "io.brackit.query.util.serialize.SerializationHandler"
+tests = ["io.brackit.query.function.FunctionTypeTest", "io.brackit.query.util.serialize.StringSerializerTest"]
+
+[[association]]
+class = "io.brackit.query.expr.ObjectExpr"
+tests = ["io.brackit.query.expr.EmptyOperandTest", "io.brackit.query.expr.ObjectConstructorKeyTest", "io.brackit.query.update.json.StoredObjectTest"]
+
+[[association]]
+class = "io.brackit.query.expr.ProjectionExpr"
+tests = ["io.brackit.query.expr.ObjectConstructorKeyTest"]
+
+[[association]]
+class = "io.brackit.query.jsonitem.array.DRArray"
+tests = ["io.brackit.query.expr.ObjectConstructorKeyTest", "io.brackit.query.update.json.JsonInsertedContentTest"]
+
+[[association]]
+class = "io.brackit.query.jsonitem.object.ArrayObject"
+tests = ["io.brackit.query.expr.ObjectConstructorKeyTest"]
+
+[[association]]
+class = "io.brackit.query.jsonitem.object.CompactObject"
+tests = ["io.brackit.query.expr.ObjectConstructorKeyTest", "io.brackit.query.update.json.JsonInsertedContentTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.DeleteJsonItemOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.DeleteRecordFieldOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ObjectUpdateOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.PendingObjectUpdates"
+tests = ["io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.update.json.StoredObjectTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ReplaceJsonItemOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ReplaceRecordValueOp"
+tests = ["io.brackit.query.update.json.JsonInsertedContentTest", "io.brackit.query.update.json.JsonUpdateTest", "io.brackit.query.update.json.StoredObjectTest", "io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.TargetIndexIdentity"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.TargetFieldIdentity"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.TargetItemIdentity"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.expr.ConstructedNodeBuilder"
+tests = ["io.brackit.query.expr.AttributeContentTest", "io.brackit.query.expr.ComputedNameTest", "io.brackit.query.expr.DocumentConstructorTest", "io.brackit.query.expr.NodeContentTest", "io.brackit.query.update.ReplaceValueTest", "io.brackit.query.expr.AdjacentTextsTest"]
+
+[[association]]
+class = "io.brackit.query.expr.AttributeExpr"
+tests = ["io.brackit.query.expr.ComputedNameTest"]
+
+[[association]]
+class = "io.brackit.query.expr.CommentExpr"
+tests = ["io.brackit.query.expr.NodeContentTest"]
+
+[[association]]
+class = "io.brackit.query.expr.TextExpr"
+tests = ["io.brackit.query.expr.NodeContentTest"]
+
+[[association]]
+class = "io.brackit.query.node.d2linked.AttributeD2Node"
+tests = ["io.brackit.query.expr.ComputedNameTest", "io.brackit.query.update.AttributeUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.node.d2linked.D2Node"
+tests = ["io.brackit.query.update.AttributeUpdateTest", "io.brackit.query.node.d2linked.SiblingLinksTest", "io.brackit.query.node.d2linked.D2NodeTest"]
+
+[[association]]
+class = "io.brackit.query.node.d2linked.ElementD2Node"
+tests = ["io.brackit.query.expr.AttributeContentTest", "io.brackit.query.expr.ComputedNameTest", "io.brackit.query.expr.NodeContentTest", "io.brackit.query.update.AttributeUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ChangedItems"
+tests = ["io.brackit.query.update.json.JsonInsertedContentTest", "io.brackit.query.update.json.StoredObjectTest", "io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.update.op.AbstractInsertOp"
+tests = ["io.brackit.query.update.AttributeUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.op.InsertAttributesOp"
+tests = ["io.brackit.query.update.AttributeUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.op.PendingAttributeUpdates"
+tests = ["io.brackit.query.update.AttributeUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.update.op.RenameOp"
+tests = ["io.brackit.query.update.AttributeUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.DateTime"
+tests = ["io.brackit.query.atomic.DateTimeLimitsTest", "io.brackit.query.atomic.ImplicitTimezoneTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Time"
+tests = ["io.brackit.query.atomic.ImplicitTimezoneTest"]
+
+[[association]]
+class = "io.brackit.query.util.aggregator.MinMaxAggregator"
+tests = ["io.brackit.query.atomic.ImplicitTimezoneTest"]
+
+[[association]]
+class = "io.brackit.query.util.serialize.SubtreePrinter"
+tests = ["io.brackit.query.expr.NodeContentTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.analyzer.ExprAnalyzer"
+tests = ["io.brackit.query.compiler.analyzer.TypedVariableTest", "io.brackit.query.expr.AttributeContentTest", "io.brackit.query.expr.ComputedNameTest", "io.brackit.query.function.FunctionTypeTest", "io.brackit.query.function.InlineFunctionTest"]
+
+[[association]]
+class = "io.brackit.query.QueryExecution"
+tests = ["io.brackit.query.DeepNestingTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.AbstractAtomic"
+tests = ["io.brackit.query.atomic.DateTimeLimitsTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.Date"
+tests = ["io.brackit.query.atomic.DateTimeLimitsTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.GYE"
+tests = ["io.brackit.query.atomic.DateTimeLimitsTest"]
+
+[[association]]
+class = "io.brackit.query.atomic.GYM"
+tests = ["io.brackit.query.atomic.DateTimeLimitsTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.CompileChain"
+tests = ["io.brackit.query.DeepNestingTest", "io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.analyzer.AbstractAnalyzer"
+tests = ["io.brackit.query.function.FunctionTypeTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.analyzer.UnrelatedContent"
+tests = ["io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.AggFunChecker"
+tests = ["io.brackit.query.operator.AggregateArgumentTest", "io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.OptimizedPlanTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.GroupByAggregates"
+tests = ["io.brackit.query.operator.AggregateArgumentTest", "io.brackit.query.operator.NestedFlworTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.LetBindToLeftJoin"
+tests = ["io.brackit.query.compiler.optimizer.CorrelatedTableJoinTest", "io.brackit.query.operator.AggregateArgumentTest", "io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.OptimizedPlanTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.TopDownPipeline"
+tests = ["io.brackit.query.compiler.optimizer.WindowClauseTest", "io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.OptimizedPlanTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.ScopeWalker"
+tests = ["io.brackit.query.compiler.optimizer.WindowClauseTest", "io.brackit.query.expr.ArraySliceTest", "io.brackit.query.expr.QuantifiedExprTest", "io.brackit.query.expr.TryCatchTest", "io.brackit.query.function.InlineFunctionTest", "io.brackit.query.operator.AllowingEmptyTest", "io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest", "io.brackit.query.compiler.optimizer.walker.topdown.ScopeOrderTest"]
+
+[[association]]
+class = "io.brackit.query.expr.ArithmeticExpr"
+tests = ["io.brackit.query.atomic.DurationArithmeticTest"]
+
+[[association]]
+class = "io.brackit.query.expr.ArrayIndexSliceExpr"
+tests = ["io.brackit.query.expr.ArraySliceTest"]
+
+[[association]]
+class = "io.brackit.query.expr.Cast"
+tests = ["io.brackit.query.expr.CastOfNullAndNamesTest", "io.brackit.query.expr.CastToNameTypesTest"]
+
+[[association]]
+class = "io.brackit.query.expr.Castable"
+tests = ["io.brackit.query.expr.CastToNameTypesTest"]
+
+[[association]]
+class = "io.brackit.query.expr.DocumentExpr"
+tests = ["io.brackit.query.expr.DocumentConstructorTest", "io.brackit.query.expr.NodeContentTest"]
+
+[[association]]
+class = "io.brackit.query.expr.ElementExpr"
+tests = ["io.brackit.query.expr.AttributeContentTest", "io.brackit.query.expr.ComputedNameTest", "io.brackit.query.expr.NodeContentTest"]
+
+[[association]]
+class = "io.brackit.query.expr.InstanceOf"
+tests = ["io.brackit.query.expr.TypeErrorsOfOperandsTest"]
+
+[[association]]
+class = "io.brackit.query.expr.Treat"
+tests = ["io.brackit.query.SequenceTypeStrictnessTest", "io.brackit.query.expr.TypeErrorsOfOperandsTest"]
+
+[[association]]
+class = "io.brackit.query.expr.PathStepExpr"
+tests = ["io.brackit.query.expr.PathStepItemsTest", "io.brackit.query.expr.AxesTest", "io.brackit.query.expr.PathWorkTest"]
+
+[[association]]
+class = "io.brackit.query.expr.TryCatchExpr"
+tests = ["io.brackit.query.DeepNestingTest", "io.brackit.query.expr.TryCatchTest", "io.brackit.query.update.QuerySnapshotTest"]
+
+[[association]]
+class = "io.brackit.query.expr.TypeswitchExpr"
+tests = ["io.brackit.query.expr.EmptyOperandTest"]
+
+[[association]]
+class = "io.brackit.query.function.DynamicFunctionExpr"
+tests = ["io.brackit.query.function.DynamicCallTest", "io.brackit.query.function.InlineFunctionTest"]
+
+[[association]]
+class = "io.brackit.query.function.InlineFunctionExpr"
+tests = ["io.brackit.query.function.InlineFunctionTest"]
+
+[[association]]
+class = "io.brackit.query.function.PartiallyAppliedFunction"
+tests = ["io.brackit.query.function.InlineFunctionTest"]
+
+[[association]]
+class = "io.brackit.query.function.fn.Reverse"
+tests = ["io.brackit.query.expr.PathStepItemsTest"]
+
+[[association]]
+class = "io.brackit.query.function.fn.RoundHalfEven"
+tests = ["io.brackit.query.atomic.RoundHalfToEvenTest"]
+
+[[association]]
+class = "io.brackit.query.function.json.Keys"
+tests = ["io.brackit.query.expr.EmptyOperandTest"]
+
+[[association]]
+class = "io.brackit.query.function.json.JSONParse"
+tests = ["io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.jdm.type.AnyFunctionType"
+tests = ["io.brackit.query.function.FunctionTypeTest"]
+
+[[association]]
+class = "io.brackit.query.jdm.type.FunctionType"
+tests = ["io.brackit.query.function.FunctionTypeTest"]
+
+[[association]]
+class = "io.brackit.query.jdm.type.SequenceType"
+tests = ["io.brackit.query.expr.TypeErrorsOfOperandsTest"]
+
+[[association]]
+class = "io.brackit.query.module.Functions"
+tests = ["io.brackit.query.expr.CastToNameTypesTest", "io.brackit.query.function.FunctionTypeTest"]
+
+[[association]]
+class = "io.brackit.query.module.Variables"
+tests = ["io.brackit.query.module.ContextOutsideOfAFocusTest"]
+
+[[association]]
+class = "io.brackit.query.node.d2linked.D2NodeBuilder"
+tests = ["io.brackit.query.expr.AttributeContentTest", "io.brackit.query.expr.NodeContentTest"]
+
+[[association]]
+class = "io.brackit.query.node.d2linked.ParentD2Node"
+tests = ["io.brackit.query.expr.DocumentConstructorTest", "io.brackit.query.expr.NodeContentTest", "io.brackit.query.node.d2linked.D2NodeTest", "io.brackit.query.node.d2linked.SiblingLinksTest"]
+
+[[association]]
+class = "io.brackit.query.sequence.TypedSequence"
+tests = ["io.brackit.query.expr.TypeErrorsOfOperandsTest", "io.brackit.query.expr.PathWorkTest"]
+
+[[association]]
+class = "io.brackit.query.update.ReplaceNode"
+tests = ["io.brackit.query.expr.AttributeContentTest"]
+
+[[association]]
+class = "io.brackit.query.util.serialize.StringSerializer"
+tests = ["io.brackit.query.DeepNestingTest", "io.brackit.query.function.FunctionTypeTest", "io.brackit.query.util.serialize.StringSerializerTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ContentOp"
+tests = ["io.brackit.query.update.json.UnrelatedContentTest"]
+
+[[association]]
+class = "io.brackit.query.util.aggregator.Aggregate"
+tests = ["io.brackit.query.operator.AggregateArgumentTest"]
+
+[[association]]
+class = "io.brackit.query.operator.ForBind"
+tests = ["io.brackit.query.operator.ForBindEmptyTest", "io.brackit.query.operator.AllowingEmptyTest", "io.brackit.query.operator.NestedFlworTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.IterationChecks"
+tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.PullEvaluation"
+tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.TrivialLeftJoinRemoval"
+tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.SelectPullup"
+tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.OptimizedPlanTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.JoinGroupDemarcation"
+tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest"]
+
+[[association]]
+class = "io.brackit.query.expr.NodeCmpExpr"
+tests = ["io.brackit.query.expr.AxesTest"]
+
+[[association]]
+class = "io.brackit.query.expr.Accessor"
+tests = ["io.brackit.query.expr.AxesTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.PathDDOElimination"
+tests = ["io.brackit.query.expr.AxesTest", "io.brackit.query.expr.PathWorkTest", "io.brackit.query.expr.PathStepItemsTest"]
+
+[[association]]
+class = "io.brackit.query.compiler.optimizer.walker.topdown.LeftJoinLifting"
+tests = ["io.brackit.query.operator.NestedFlworTest", "io.brackit.query.compiler.optimizer.NestedLoopsTest", "io.brackit.query.compiler.optimizer.OptimizedPlanTest"]
+
+[[association]]
+class = "io.brackit.query.expr.NodeRuns"
+tests = ["io.brackit.query.expr.NodeRunsTest", "io.brackit.query.expr.PathWorkTest", "io.brackit.query.expr.AxesTest"]
+
+[[association]]
+class = "io.brackit.query.update.json.op.ArrayPositionOp"
+tests = ["io.brackit.query.update.json.JsonUpdateTest"]
+
+[[association]]
+class = "io.brackit.query.ErrorCode"
+tests = ["io.brackit.query.expr.AttributeContentTest", "io.brackit.query.atomic.DurationArithmeticTest", "io.brackit.query.util.serialize.StringSerializerTest"]
+
+[[association]]
+class = "io.brackit.query.BrackitQueryContext"
+tests = ["io.brackit.query.atomic.ImplicitTimezoneTest"]
+
+[[association]]
+class = "io.brackit.query.QueryContext"
+tests = ["io.brackit.query.atomic.ImplicitTimezoneTest"]

@@ -101,7 +101,7 @@ public class Castable implements Expr {
           || code.eq(ErrorCode.ERR_INVALID_VALUE_FOR_CAST) || code.eq(ErrorCode.ERR_ILLEGAL_CAST_TARGET_TYPE)
           // `"x:y" castable as xs:QName` with an unbound prefix must yield false, not raise:
           // the QName cast reports the bad prefix with this code.
-          || code.eq(ErrorCode.ERR_UNKNOWN_NS_PREFIX_IN_COMP_CONSTR)) {
+          || code.eq(ErrorCode.ERR_NO_NAMESPACE_FOR_PREFIX)) {
         return Bool.FALSE;
       }
 

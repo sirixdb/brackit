@@ -54,6 +54,8 @@ public class ForBind extends Check implements Operator {
     private IntNumeric pos;
     private Tuple t;
     private Iter it;
+    private Tuple bound; // last input tuple with a binding
+    private Tuple next;
 
     public ForBindCursor(Cursor c) {
       this.c = c;
@@ -79,7 +81,9 @@ public class ForBind extends Check implements Operator {
           it.close();
           it = null;
         }
-        if ((t = c.next(ctx)) == null) {
+        if ((t = next) != null) {
+          next = null;
+        } else if ((t = c.next(ctx)) == null) {
           return null;
         }
         if (check && dead(t)) {
@@ -90,15 +94,20 @@ public class ForBind extends Check implements Operator {
         Sequence s = bind.evaluate(ctx, t);
         pos = Int32.ZERO;
         if (s == null) {
-          Tuple tmp = allowingEmpty ? emit(t, null) : check ? passthroughUncheck(t, local()) : null;
-          t = null;
-          return tmp;
+          if (allowingEmpty) {
+            return emit(t, null);
+          }
+          if (check && isLastWithoutBinding(ctx)) {
+            return passthroughUncheck(t, local());
+          }
         } else if (s instanceof Item && !(s instanceof Array)) {
+          bound = t;
           return emit(t, s);
         } else {
           it = s.iterate();
           Item i = it.next();
           if (i != null) {
+            bound = t;
             return emit(t, i);
           }
           it.close();
@@ -110,13 +119,23 @@ public class ForBind extends Check implements Operator {
             Tuple tmp = emit(t, null);
             t = null;
             return tmp;
-          } else if (check) {
-            Tuple tmp = passthroughUncheck(t, local());
-            t = null;
-            return tmp;
+          } else if (check && isLastWithoutBinding(ctx)) {
+            return passthroughUncheck(t, local());
           }
         }
       }
+    }
+
+    /**
+     * True if no tuple of the iteration group of the current tuple has a binding and the current tuple is the last one.
+     * Then one tuple must keep the group alive for the operators after this one, as in {@link Select}.
+     */
+    private boolean isLastWithoutBinding(QueryContext ctx) {
+      if (bound != null && !separate(bound, t)) {
+        return false;
+      }
+      next = c.next(ctx);
+      return next == null || separate(t, next);
     }
 
     private Tuple emit(Tuple t, Sequence item) {
@@ -157,7 +176,7 @@ public class ForBind extends Check implements Operator {
       } else if (bindPos) {
         return t.conreplace((Sequence) null, check, null);
       } else {
-        return t;
+        return t.replace(check, null);
       }
     }
 

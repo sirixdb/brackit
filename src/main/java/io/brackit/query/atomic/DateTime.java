@@ -90,7 +90,7 @@ public class DateTime extends AbstractTimeInstant {
       // does not restrict the number of digits.
       throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast '%s' to xs:dateTime", str);
     }
-    int v = start != end ? Integer.parseInt(str.substring(start, end)) : -1; // parse leading value
+    int v = start != end ? parseComponent(str, start, end, "xs:dateTime") : -1; // parse leading value
 
     if (v > Short.MAX_VALUE || v == 0) {
       throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast '%s' to xs:dateTime", str);
@@ -222,9 +222,9 @@ public class DateTime extends AbstractTimeInstant {
     }
 
     if (hour == 24) {
-      if (minute != 0) {
+      if (minute != 0 || micros != 0) {
         throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST,
-                                 "Cannot cast '%s' to xs:dateTime: 24 hours is not allowed when minutes is non-zero",
+                                 "Cannot cast '%s' to xs:dateTime: 24 hours is only allowed in 24:00:00",
                                  str);
       }
 
@@ -237,7 +237,10 @@ public class DateTime extends AbstractTimeInstant {
         hour = 0;
 
         if (month == 13) {
-          year++;
+          if (year == Short.MAX_VALUE) {
+            throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast '%s' to xs:dateTime", str);
+          }
+          year = (short) lexicalYear(astronomicalYear(year) + 1);
           month = 1;
         }
       }

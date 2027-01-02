@@ -109,31 +109,40 @@ public class Int32 extends AbstractNumeric implements LonNumeric {
 
   public static IntNumeric parse(String str) throws QueryException {
     str = Whitespace.collapseTrimOnly(str);
-    int length = str.length();
-
-    try {
-      if ((length > 0) && (str.charAt(0) == '+')) {
-        str = str.substring(1, length--);
-      }
-      if (length < 9) {
-        return new Int32(Integer.parseInt(str));
-      } else if (length < 18) {
-        long lValue = Long.parseLong(str);
-        return ((lValue <= Integer.MAX_VALUE) && (lValue >= Integer.MIN_VALUE))
-            ? new Int32((int) lValue)
-            : new Int64(lValue);
-      } else {
-        BigDecimal dValue = new BigDecimal(str);
-
-        if (dValue.scale() > 0) {
-          throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:integer", str);
-        }
-
-        return new Int(dValue);
-      }
-    } catch (NumberFormatException e) {
-      throw new QueryException(e, ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:integer", str);
+    final int length = str.length();
+    final char first = length > 0 ? str.charAt(0) : ' ';
+    if (first == '-') {
+      final long value = -digits(str, 1, length);
+      return length >= 18
+          ? new Int(new BigDecimal(str))
+          : value >= Integer.MIN_VALUE ? new Int32((int) value) : new Int64(value);
     }
+    final int start = first == '+' ? 1 : 0;
+    final long value = digits(str, start, length);
+    return length - start >= 18
+        ? new Int(new BigDecimal(str))
+        : value <= Integer.MAX_VALUE ? new Int32((int) value) : new Int64(value);
+  }
+
+  /**
+   * The number that the digits stand for, which overflows if there are more than 18 of them. Integer.parseInt and
+   * BigDecimal would accept the digits of every script, and the latter also a fraction and an exponent.
+   */
+  private static long digits(String str, int start, int length) {
+    int i = start;
+    long value = 0;
+    do {
+      final char c = i < length ? str.charAt(i) : ' ';
+      if (c < '0' || c > '9') {
+        throw notAnInteger(str);
+      }
+      value = value * 10 + (c - '0');
+    } while (++i < length);
+    return value;
+  }
+
+  private static QueryException notAnInteger(String str) {
+    return new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:integer", str);
   }
 
   @Override
@@ -364,6 +373,6 @@ public class Int32 extends AbstractNumeric implements LonNumeric {
 
   @Override
   public Numeric roundHalfToEven(int precision) throws QueryException {
-    return this;
+    return roundHalfToEven(this, precision);
   }
 }

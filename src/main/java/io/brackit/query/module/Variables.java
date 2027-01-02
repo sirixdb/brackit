@@ -77,8 +77,7 @@ public class Variables {
     } else if (name.equals(Bits.FS_POSITION)) {
       return dftPos;
     } else if (name.equals(Bits.FS_LAST)) {
-      // var is null at this point.
-      return null;
+      return dftSize;
     }
     for (Variables v : imports) {
       // TODO check only public vars!

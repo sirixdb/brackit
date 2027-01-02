@@ -36,6 +36,7 @@ import io.brackit.query.atomic.Null;
 import io.brackit.query.atomic.Numeric;
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
+import io.brackit.query.QueryExecution;
 import io.brackit.query.jdm.Item;
 import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Kind;
@@ -92,6 +93,14 @@ public class StringSerializer implements Serializer {
     if (s == null) {
       return;
     }
+    try {
+      print(s);
+    } catch (StackOverflowError e) {
+      throw QueryExecution.tooDeep(e);
+    }
+  }
+
+  private void print(final Sequence s) throws QueryException {
 
     final SubtreePrinter printer = new SubtreePrinter(out);
 
@@ -111,26 +120,7 @@ public class StringSerializer implements Serializer {
     try (final Iter it = s.iterate()) {
       while ((item = it.next()) != null) {
         if (item instanceof Node<?> node) {
-          Kind kind = node.getKind();
-
-          if (kind == Kind.ATTRIBUTE) {
-            throw new QueryException(ErrorCode.ERR_SERIALIZE_ATTRIBUTE_OR_NAMESPACE_NODE);
-          }
-
-          if (kind == Kind.DOCUMENT) {
-            node = node.getFirstChild();
-
-            if (node != null) {
-              while (node.getKind() != Kind.ELEMENT) {
-                node = node.getNextSibling();
-              }
-            }
-          }
-
-          if (node != null) {
-            printer.print(node);
-          }
-
+          printNode(node, printer);
           first = true;
         } else if (item instanceof Atomic) {
           if (!first) {
@@ -159,8 +149,8 @@ public class StringSerializer implements Serializer {
           json(item, printer, false, depth);
           first = false;
         } else {
-          throw new QueryException(ErrorCode.BIT_DYN_RT_NOT_IMPLEMENTED_YET_ERROR,
-                                   "Serialization of item type '%s' not implemented yet.",
+          throw new QueryException(ErrorCode.ERR_SERIALIZE_ATTRIBUTE_OR_NAMESPACE_NODE,
+                                   "An item of type %s cannot be serialized",
                                    item.itemType());
         }
       }
@@ -198,7 +188,7 @@ public class StringSerializer implements Serializer {
     } else if (sequence instanceof Item) {
       if (sequence instanceof Atomic) {
         if (sequence instanceof Numeric) {
-          out.write(sequence.toString());
+          out.write(jsonNumber((Numeric) sequence));
         } else if (((Atomic) sequence).type() == Type.BOOL) {
           out.write(sequence.booleanValue() ? "true" : "false");
         } else if (((Atomic) sequence).type() == Type.NULL) {
@@ -276,8 +266,8 @@ public class StringSerializer implements Serializer {
         // TODO: We should serialize XML trees as JSON record...
         serializeNode(node, p, out);
       } else {
-        throw new QueryException(ErrorCode.BIT_DYN_RT_NOT_IMPLEMENTED_YET_ERROR,
-                                 "Serialization of item type '%sequence' not implemented yet.",
+        throw new QueryException(ErrorCode.ERR_SERIALIZE_ATTRIBUTE_OR_NAMESPACE_NODE,
+                                 "An item of type %s cannot be serialized",
                                  ((Item) sequence).itemType());
       }
     } else {
@@ -350,6 +340,16 @@ public class StringSerializer implements Serializer {
     out.write('"');
   }
 
+  /** The text of a number, or SERE0020: JSON has neither infinity nor NaN (Serialization 3.1 §9). */
+  static String jsonNumber(final Numeric number) {
+    final String text = number.toString();
+    // INF, -INF and NaN are the only ones that do not end with a digit
+    if (text.charAt(text.length() - 1) > '9') {
+      throw new QueryException(ErrorCode.ERR_SERIALIZE_NUMBER_NOT_IN_JSON, "JSON has no number %s", text);
+    }
+    return text;
+  }
+
   private static String[] controlEscapes() {
     final String[] escapes = new String[0x20];
     for (int c = 0; c < escapes.length; c++) {
@@ -372,24 +372,24 @@ public class StringSerializer implements Serializer {
     };
   }
 
-  static void serializeNode(Node<?> sequence, SubtreePrinter p, PrintWriter out) {
-    Node<?> node = sequence;
-    Kind kind = node.getKind();
-
+  /** Serialization 3.1 §2: an attribute cannot be printed, and a document node is replaced by all of its children. */
+  static void printNode(Node<?> node, SubtreePrinter printer) {
+    final Kind kind = node.getKind();
     if (kind == Kind.ATTRIBUTE) {
       throw new QueryException(ErrorCode.ERR_SERIALIZE_ATTRIBUTE_OR_NAMESPACE_NODE);
     }
-
     if (kind == Kind.DOCUMENT) {
-      node = node.getFirstChild();
-
-      while (node.getKind() != Kind.ELEMENT) {
-        node = node.getNextSibling();
+      for (Node<?> child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
+        printer.print(child);
       }
+    } else {
+      printer.print(node);
     }
+  }
 
+  static void serializeNode(Node<?> node, SubtreePrinter p, PrintWriter out) {
     out.write("\"");
-    p.print(node);
+    printNode(node, p);
     out.write("\"");
   }
 

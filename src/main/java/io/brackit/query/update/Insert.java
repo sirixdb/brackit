@@ -27,6 +27,8 @@
  */
 package io.brackit.query.update;
 
+import java.util.List;
+import java.util.ArrayList;
 import java.util.EnumSet;
 
 import io.brackit.query.ErrorCode;
@@ -140,8 +142,8 @@ public final class Insert extends ConstructedNodeBuilder implements Expr {
     AbstractInsertOp opOp = null;
     InsertAttributesOp insertAttsOp = null;
     Sequence source = sourceExpr.evaluate(ctx, tuple);
-    ContentList cList = new ContentList();
-    buildContentSequence(ctx, cList, source);
+    List<Node<?>> cList = new ArrayList<>();
+    buildContentSequence(ctx, LIST, cList, source);
 
     for (Node<?> insertNode : cList) {
       if (insertNode.getKind() == Kind.ATTRIBUTE) {
@@ -201,7 +203,7 @@ public final class Insert extends ConstructedNodeBuilder implements Expr {
 
     if (!abNodeKind.contains(node.getKind())) {
       throw new QueryException(ErrorCode.ERR_UPDATE_INSERT_TARGET_NOT_A_SINGLE_ETCP_NODE,
-                               "Target node kind %s is not allowed for insert type: %",
+                               "Target node kind %s is not allowed for insert type: %s",
                                node.getKind(),
                                insertType);
     }
@@ -215,8 +217,8 @@ public final class Insert extends ConstructedNodeBuilder implements Expr {
     AbstractInsertOp opOp = null;
     InsertAttributesOp insertAttsOp = null;
     Sequence source = sourceExpr.evaluate(ctx, tuple);
-    ContentList cList = new ContentList();
-    buildContentSequence(ctx, cList, source);
+    List<Node<?>> cList = new ArrayList<>();
+    buildContentSequence(ctx, LIST, cList, source);
 
     for (Node<?> insertNode : cList) {
       if (insertNode.getKind() == Kind.ATTRIBUTE) {

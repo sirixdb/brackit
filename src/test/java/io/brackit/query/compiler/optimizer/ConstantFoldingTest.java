@@ -35,8 +35,14 @@ import io.brackit.query.atomic.Dbl;
 import io.brackit.query.atomic.Dec;
 import io.brackit.query.atomic.Int32;
 import io.brackit.query.atomic.Str;
+import io.brackit.query.compiler.AST;
+import io.brackit.query.compiler.XQ;
+import io.brackit.query.compiler.optimizer.walker.ConstantFolding;
+import io.brackit.query.compiler.parser.JsoniqParser;
 import io.brackit.query.jdm.Sequence;
 import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Tests for the constant folding optimization pass.
@@ -299,5 +305,54 @@ public class ConstantFoldingTest extends XQueryBaseTest {
   public void doubleNegative() throws Exception {
     Sequence res = new Query("--5").execute(ctx);
     ResultChecker.dCheck(new Int32(5), res);
+  }
+
+  /** A logical expression with a neutral constant is its other operand, if that is a boolean. */
+  @Test
+  public void neutralOperandsAreRemoved() {
+    for (String query : new String[] { "true() and $x = 1", "$x = 1 and true()", "false() or $x = 1",
+        "$x = 1 or false()" }) {
+      AST folded = ConstantFolding.walkUntilStable(new JsoniqParser(query).parse());
+      assertEquals(1, count(folded, XQ.ComparisonExpr), query);
+      assertEquals(0, count(folded, XQ.AndExpr) + count(folded, XQ.OrExpr), query);
+    }
+    // the value of 5 and true() is the truth value of 5
+    for (String query : new String[] { "true() and $x", "$x and true()", "false() or $x", "$x or false()" }) {
+      AST folded = ConstantFolding.walkUntilStable(new JsoniqParser(query).parse());
+      assertEquals(1, count(folded, XQ.AndExpr) + count(folded, XQ.OrExpr), query);
+
+      // and that operand is folded itself
+      folded = ConstantFolding.walkUntilStable(new JsoniqParser(query.replace("$x", "(1 + 2)")).parse());
+      assertEquals(1, count(folded, XQ.AndExpr) + count(folded, XQ.OrExpr), query);
+      assertEquals(0, count(folded, XQ.ArithmeticExpr), query);
+    }
+  }
+
+  private static int count(AST node, int type) {
+    int count = node.getType() == type ? 1 : 0;
+    for (int i = 0; i < node.getChildCount(); i++) {
+      count += count(node.getChild(i), type);
+    }
+    return count;
+  }
+
+  /** XQuery 3.1 §3.7.1: a comparison of types that have no such operator is an error, which folding must not hide. */
+  @Test
+  public void onlyComparableConstantsAreFolded() {
+    String[] constants = { "'a'", "'b'", "1", "2.5", "1e0", "true", "false" };
+    for (String operator : new String[] { "eq", "ne", "lt", "le", "gt", "ge" }) {
+      for (int i = 0; i < constants.length; i++) {
+        for (int k = 0; k < constants.length; k++) {
+          String query = constants[i] + " " + operator + " " + constants[k];
+          int expected = kind(i) == kind(k) ? 0 : 1;
+          AST folded = ConstantFolding.walkUntilStable(new JsoniqParser(query).parse());
+          assertEquals(expected, count(folded, XQ.ComparisonExpr), query);
+        }
+      }
+    }
+  }
+
+  private static int kind(int constant) {
+    return constant < 2 ? 0 : constant < 5 ? 1 : 2;
   }
 }

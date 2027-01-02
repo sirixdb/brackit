@@ -27,6 +27,10 @@
  */
 package io.brackit.query.jdm.type;
 
+import io.brackit.query.jdm.Item;
+import io.brackit.query.jdm.Iter;
+import io.brackit.query.jdm.Sequence;
+
 /**
  * Type as defined in {@linkplain http://www.w3.org/TR/xquery/#dt-sequence-type}
  *
@@ -65,6 +69,35 @@ public final class SequenceType {
 
   public Cardinality getCardinality() {
     return cardinality;
+  }
+
+  /** XQuery 3.1 §2.5.5: whether the value has the type. An error of the value itself is raised. */
+  public boolean matches(Sequence value) {
+    if (value == null) {
+      return !cardinality.moreThanZero();
+    }
+    if (value instanceof Item item) {
+      return cardinality != Cardinality.Zero && itemType.matches(item);
+    }
+    try (Iter it = value.iterate()) {
+      return matches(it);
+    }
+  }
+
+  private boolean matches(Iter it) {
+    Item item = it.next();
+    if (item == null) {
+      return !cardinality.moreThanZero();
+    }
+    if (cardinality == Cardinality.Zero) {
+      return false;
+    }
+    for (boolean first = true; item != null; item = it.next(), first = false) {
+      if (!first && cardinality.atMostOne() || !itemType.matches(item)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private String cardinalityString() {

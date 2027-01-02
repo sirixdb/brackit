@@ -1272,7 +1272,7 @@ public final class VectorizedGroupByDetection implements Stage {
    * <li>{@code xs:double} ({@link XQ#Dbl}): finite values →
    * {@link PredicateNode.FpCmp}. The interpreter compares every numeric
    * document value against an xs:double in double space
-   * ({@code Double.compare(v.doubleValue(), lit)} in
+   * ({@code v.doubleValue()} against {@code lit} in
    * {@code Int64#cmp}/{@code Dbl#cmp}/{@code Dec#cmp}) — exactly the FpCmp
    * contract, including the interpreter-sanctioned precision loss for
    * integers above {@code 2^53}. NaN / ±INF literals fail closed.</li>

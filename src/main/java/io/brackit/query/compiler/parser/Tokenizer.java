@@ -29,6 +29,7 @@ package io.brackit.query.compiler.parser;
 
 import java.math.BigInteger;
 import java.util.Arrays;
+import java.util.HexFormat;
 import javax.xml.namespace.QName;
 
 import io.brackit.query.Query;
@@ -516,20 +517,21 @@ public class Tokenizer {
     return laQName(pos);
   }
 
-  protected EQNameToken laQNameSkipWS(Token token) {
-    return laQName(token.end + ws(token.end));
-  }
-
   protected EQNameToken laQNameSkipWS() {
     return laQName(pos + ws(pos));
   }
 
-  protected EQNameToken laQName(Token token) {
-    return laQName(token.end);
+  private EQNameToken laQName(int pos) {
+    return laQName(pos, false);
   }
 
-  private EQNameToken laQName(int pos) {
-    Token la = laNCName(pos);
+  /** A name in a direct constructor, in which a full stop is a character of the name and no access to a field. */
+  protected EQNameToken laQNameInMarkup() {
+    return laQName(pos, true);
+  }
+
+  private EQNameToken laQName(int pos, boolean fullStops) {
+    Token la = laNCName(pos, fullStops);
     if (la == null) {
       return null;
     }
@@ -541,7 +543,7 @@ public class Tokenizer {
     if (c != ':') {
       return new EQNameToken(la.start, la.end, null, null, la.string());
     }
-    Token la2 = laNCName(e);
+    Token la2 = laNCName(e, fullStops);
     if (la2 == null) {
       // TODO illegal? throw exception?
       return new EQNameToken(la.start, la.end, null, null, la.string());
@@ -567,7 +569,7 @@ public class Tokenizer {
   }
 
   private EQNameToken laEQName(int pos, boolean cond) throws TokenizerException {
-    EQNameToken la = laQName(pos);
+    EQNameToken la = laQName(pos, false);
     if (la != null) {
       return la;
     }
@@ -608,27 +610,29 @@ public class Tokenizer {
   }
 
   private Token laNCName(int pos) {
-    int e = pos;
-    if (e >= end) {
+    return laNCName(pos, false);
+  }
+
+  private Token laNCName(int pos, boolean fullStops) {
+    if (pos >= end) {
       return null;
     }
-    int len = 0;
-    char c = input[e++];
-    if (c == ':' || c == '.' || !XMLChar.isNameStartChar(c)) {
+    int c = Character.codePointAt(input, pos, end);
+    if (c == ':' || !XMLChar.isNameStartChar(c)) {
       return null;
     }
-    len++;
+    int e = pos + Character.charCount(c);
     while (e < end) {
-      c = input[e++];
-      if (c == ':' || c == '.' || !XMLChar.isNameChar(c)) {
+      c = Character.codePointAt(input, e, end);
+      if (c == ':' || c == '.' && !fullStops || !XMLChar.isNameChar(c)) {
         break;
       }
-      len++;
+      e += Character.charCount(c);
     }
-    if (len == 0 || e != end && !isDelChar(input[e - 1])) {
+    if (e != end && !isDelChar(input[e])) {
       return null;
     }
-    return new Token(pos, pos + len);
+    return new Token(pos, e);
   }
 
   protected Token laDouble(boolean cond) throws TokenizerException {
@@ -876,28 +880,33 @@ public class Tokenizer {
   }
 
   private Token laPragma(int pos, boolean cond) throws TokenizerException {
-    int s = pos;
     int e = pos;
-    if (e >= end) {
-      return null;
-    }
-    int len = 0;
     while (e < end) {
-      int c = input[e++];
-      if (c == '#' && e < end && input[e] == ')') {
-        return new Token(s, s + len);
-      } else if (!XMLChar.isChar(c)) {
+      if (la(e, "#)") != null) {
+        return new Token(pos, e);
+      }
+      int next = skipChar(e);
+      if (next == e) {
         if (cond) {
           return null;
         }
-        throw new TokenizerException("Invalid pragma content '%s': %s", new String(input, pos, e - pos), paraphrase());
+        throw new TokenizerException("Invalid character U+%04X in a pragma: %s", (int) input[e], paraphrase());
       }
-      len++;
+      e = next;
     }
     if (cond) {
       return null;
     }
     throw new TokenizerException("Unclosed pragma content at position %s: '%s'", pos, paraphrase());
+  }
+
+  /**
+   * The position after the XML character at {@code e}, which takes two places outside the basic plane, or {@code e}
+   * if there is no such character.
+   */
+  private int skipChar(int e) {
+    int c = Character.codePointAt(input, e, end);
+    return XMLChar.isChar(c) ? e + Character.charCount(c) : e;
   }
 
   protected Token laQuotAttrContentChar() {
@@ -1012,88 +1021,68 @@ public class Tokenizer {
   }
 
   private String scanAttrContentChar(int pos, char escapeChar, String escapeStr, String replace) {
-    int s = pos;
     int e = pos;
-    if (e >= end) {
-      return null;
-    }
     boolean hasEscapes = false;
-    int len = 0;
-    char c;
     while (e < end) {
-      c = input[e++];
-      if (c == escapeChar && e < end && input[e] == escapeChar) {
+      char c = input[e];
+      if (la(e, escapeStr) != null) {
         hasEscapes = true;
-        e++;
-        len += 2;
-      } else if (c == escapeChar || c == '{' || c == '}' || c == '<' || c == '&' || !XMLChar.isChar(c)) {
+        e += 2;
+      } else if (c == escapeChar || c == '{' || c == '}' || c == '<' || c == '&') {
         break;
       } else {
-        len++;
+        int next = skipChar(e);
+        if (next == e) {
+          break;
+        }
+        e = next;
       }
     }
-    if (len == 0) {
+    if (e == pos) {
       return null;
     }
-    lastScanEnd = pos + len;
-    String content = new String(input, s, len);
+    lastScanEnd = e;
+    String content = new String(input, pos, e - pos);
     if (hasEscapes) {
       // TODO this can be easily improved to avoid
       // the pattern matching
       content = content.replace(escapeStr, replace);
     }
-    return content;
+    // XML 1.0 §3.3.3: written whitespace is a space; references are scanned elsewhere and keep their character
+    return content.replace('\t', ' ').replace('\n', ' ');
   }
 
   private String scanElemContentChar(int pos) {
-    int s = pos;
-    int e = s;
-    if (e >= end) {
-      return null;
-    }
-    int len = 0;
-    char c;
+    int e = pos;
     while (e < end) {
-      c = input[e++];
-      if (c == '{' || c == '}' || c == '<' || c == '&' || !XMLChar.isChar(c)) {
+      char c = input[e];
+      int next = c == '{' || c == '}' || c == '<' || c == '&' ? e : skipChar(e);
+      if (next == e) {
         break;
-      } else {
-        len++;
       }
+      e = next;
     }
-    if (len == 0) {
+    if (e == pos) {
       return null;
     }
-    lastScanEnd = pos + len;
-    return new String(input, s, len);
+    lastScanEnd = e;
+    return new String(input, pos, e - pos);
   }
 
   private String scanCDataSectionContents(int pos) throws TokenizerException {
-    int s = pos;
-    int e = s;
-    if (e >= end) {
-      return null;
-    }
-    int len = 0;
-    char c;
+    int e = pos;
     while (e < end) {
-      c = input[e++];
-      if (c == ']') {
-        if (end - e <= 1) {
-          return null;
-        }
-        if (input[e] == ']' && input[e + 1] == '>') {
-          break;
-        }
+      if (la(e, "]]>") != null) {
+        break;
       }
-      if (!XMLChar.isChar(c)) {
-        throw new TokenizerException("Illegal character in CDATA section: '%s': %s", c, paraphrase());
-      } else {
-        len++;
+      int next = skipChar(e);
+      if (next == e) {
+        throw new TokenizerException("Invalid character U+%04X in a CDATA section: %s", (int) input[e], paraphrase());
       }
+      e = next;
     }
-    lastScanEnd = pos + len;
-    return new String(input, s, len);
+    lastScanEnd = e;
+    return new String(input, pos, e - pos);
   }
 
   private String scanJsonPredefCharRef(int pos, boolean cond) throws TokenizerException {
@@ -1196,7 +1185,9 @@ public class Tokenizer {
     //		if (cond) {
     //			return null;
     //		}
-    throw new TokenizerException("Illegal PredefinedEntityRef '%s': %s", new String(input, pos, 6), paraphrase());
+    throw new TokenizerException("Illegal PredefinedEntityRef '%s': %s",
+                                 new String(input, pos, Math.min(6, end - pos)),
+                                 paraphrase());
   }
 
   private String scanJsonCharRef(int pos, boolean cond) throws TokenizerException {
@@ -1209,7 +1200,7 @@ public class Tokenizer {
     }
     if (end - e <= 3) {
       String charRef = new String(input, pos, Math.min(4, end - pos));
-      throw new TokenizerException("Illegal Unicode character reference '%s' %s: '%s'", charRef, paraphrase());
+      throw new TokenizerException("Illegal Unicode character reference '%s': %s", charRef, paraphrase());
     }
     int len = 0;
     int s = e;
@@ -1233,7 +1224,7 @@ public class Tokenizer {
       //			if (cond) {
       //				return null;
       //			}
-      throw new TokenizerException("Illegal Unicode character reference '%s' %s: '%s'", tmp, paraphrase());
+      throw new TokenizerException("Illegal Unicode character reference '%s': %s", tmp, paraphrase());
     }
     if (charRef.compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) > 0 || !XMLChar.isChar(charRef.intValue())) {
       //			if (cond) {
@@ -1253,50 +1244,26 @@ public class Tokenizer {
     if (input[e++] != '&' || input[e++] != '#') {
       return null;
     }
-    if (end - e <= 3) {
-      String charRef = new String(input, pos, Math.min(4, end - pos));
-      throw new TokenizerException("Illegal Unicode character reference '%s' %s: '%s'", charRef, paraphrase());
+    if (e == end) {
+      throw new TokenizerException("Illegal Unicode character reference '&#': %s", paraphrase());
     }
-    int len = 0;
-    int s = e;
-    char c;
     int radix = 10;
     if (input[e] == 'x') { // hex
       radix = 16;
-      s++;
       e++; // consume 'x'
-      while (e < end) {
-        c = input[e++];
-        if (!('0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z')) {
-          if (c != ';' || len == 0) {
-            return null;
-          }
-          break;
-        }
-        len++;
-      }
-    } else {
-      while (e < end) {
-        c = input[e++];
-        if (!('0' <= c && c <= '9')) {
-          if (c != ';' || len == 0) {
-            return null;
-          }
-          break;
-        }
-        len++;
-      }
+    }
+    int s = e;
+    while (e < end && HexFormat.isHexDigit(input[e]) && Character.digit(input[e], radix) >= 0) {
+      e++;
+    }
+    int len = e - s;
+    if (len == 0 || e == end || input[e] != ';') {
+      throw new TokenizerException("Illegal Unicode character reference '%s': %s",
+                                   new String(Arrays.copyOfRange(input, pos, e)),
+                                   paraphrase());
     }
     String tmp = new String(input, s, len);
-    BigInteger charRef;
-    try {
-      charRef = new BigInteger(tmp, radix);
-    } catch (NumberFormatException e1) {
-      //			if (cond) {
-      //				return null;
-      //			}
-      throw new TokenizerException("Illegal Unicode character reference '%s' %s: '%s'", tmp, paraphrase());
-    }
+    BigInteger charRef = new BigInteger(tmp, radix);
     if (charRef.compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) > 0 || !XMLChar.isChar(charRef.intValue())) {
       //			if (cond) {
       //				return null;
@@ -1315,14 +1282,14 @@ public class Tokenizer {
     return input;
   }
 
-  protected String scanString(int pos, char escapeChar, boolean isXml) {
+  private String scanString(int pos, char escapeChar, boolean references, boolean escapes) {
     int e = pos;
     int s = e;
     int len = 0;
     char c;
     while (e < end) {
       c = input[e++];
-      if (c == escapeChar || isXml && c == '&' || !isXml && c == '\\') {
+      if (c == escapeChar || references && c == '&' || escapes && c == '\\') {
         break;
       } else {
         len++;
@@ -1343,7 +1310,7 @@ public class Tokenizer {
       String s = scanPredefEntityRef(spos, cond);
       s = s != null ? s : scanCharRef(spos, cond);
       s = s != null ? s : scanEscape(spos, '\'', "'");
-      s = s != null ? s : scanString(spos, '\'', true);
+      s = s != null ? s : scanString(spos, '\'', true, false);
       if (s != null) {
         buf.append(s);
         spos = lastScanEnd;
@@ -1354,7 +1321,36 @@ public class Tokenizer {
     return buf.toString();
   }
 
+  /**
+   * Whether {@code &lt;} and {@code &#9;} in a double-quoted literal are references. They are in a query, where both
+   * kinds of literals follow the same rule. JSON data and the paths of an index know no references.
+   */
+  protected boolean hasReferencesInDoubleQuotes() {
+    return false;
+  }
+
+  /**
+   * A reference, or an ampersand that cannot be the start of one: the literal may be JSON that was copied into the
+   * query, and there an ampersand is a character like any other.
+   */
+  private String scanReferenceOrAmpersand(int pos, boolean cond) throws TokenizerException {
+    if (pos >= end || input[pos] != '&') {
+      return null;
+    }
+    int e = pos + 1;
+    if (e < end && input[e] == '#') {
+      return scanCharRef(pos, cond);
+    }
+    Token name = laNCName(e);
+    if (name != null && la(name, ";") != null) {
+      return scanPredefEntityRef(pos, cond);
+    }
+    lastScanEnd = e;
+    return "&";
+  }
+
   private String scanQuotStringLiteral(int pos, boolean cond) throws TokenizerException {
+    boolean references = hasReferencesInDoubleQuotes();
     lastScanEnd = pos;
     StringBuilder buf = new StringBuilder();
     int spos = pos;
@@ -1362,7 +1358,8 @@ public class Tokenizer {
       String s = scanJsonPredefCharRef(spos, cond);
       s = s != null ? s : scanJsonCharRef(spos, cond);
       s = s != null ? s : scanEscape(spos, '"', "\"");
-      s = s != null ? s : scanString(spos, '"', false);
+      s = s != null ? s : references ? scanReferenceOrAmpersand(spos, cond) : null;
+      s = s != null ? s : scanString(spos, '"', references, true);
       if (s != null) {
         buf.append(s);
         spos = lastScanEnd;
@@ -1385,17 +1382,10 @@ public class Tokenizer {
   }
 
   private String scanCommentContents(int pos, boolean cond) throws TokenizerException {
-    int s = pos;
-    int e = s;
-    if (e >= end) {
-      return null;
-    }
-    int len = 0;
-    char c;
+    int e = pos;
     while (e < end) {
-      c = input[e++];
-      if (c == '-' && e < end && input[e] == '-') {
-        if (e + 1 < end && input[e + 1] == '>') {
+      if (la(e, "--") != null) {
+        if (la(e, "-->") != null) {
           break;
         }
         if (cond) {
@@ -1403,69 +1393,49 @@ public class Tokenizer {
         }
         throw new TokenizerException("Illegal '--' in XML comment: %s", paraphrase());
       }
-      if (!XMLChar.isChar(c)) {
+      int next = skipChar(e);
+      if (next == e) {
         break;
-      } else {
-        len++;
       }
+      e = next;
     }
-    lastScanEnd = pos + len;
-    return new String(input, s, len);
+    lastScanEnd = e;
+    return new String(input, pos, e - pos);
   }
 
   private String scanPITarget(int pos, boolean cond) throws TokenizerException {
-    int s = pos;
-    int e = s;
-    if (e >= end) {
+    if (pos >= end) {
       return null;
     }
-    int len = 0;
-    char c = input[e++];
+    int c = Character.codePointAt(input, pos, end);
     if (!XMLChar.isNameStartChar(c)) {
       return null;
     }
-    len++;
-    while (e < end) {
-      c = input[e++];
-      if (!XMLChar.isNameChar(c)) {
-        break;
-      }
-      len++;
+    int e = pos + Character.charCount(c);
+    while (e < end && XMLChar.isNameChar(c = Character.codePointAt(input, e, end))) {
+      e += Character.charCount(c);
     }
-    if (len == 0) {
-      return null;
-    }
-    String target = new String(input, s, len);
+    String target = new String(input, pos, e - pos);
     if (target.length() == 3 && target.toLowerCase().equals("xml")) {
       if (cond) {
         return null;
       }
       throw new TokenizerException("PITarget must not be '%s': %s", target, paraphrase());
     }
-    lastScanEnd = pos + len;
+    lastScanEnd = e;
     return target;
   }
 
   private String scanPIContents(int pos) {
-    int s = pos;
-    int e = s;
-    if (e >= end) {
-      return null;
-    }
-    int len = 0;
-    char c;
-    while (e < end) {
-      c = input[e++];
-      if (c == '?' && e < end && input[e] == '>') {
+    int e = pos;
+    while (e < end && la(e, "?>") == null) {
+      int next = skipChar(e);
+      if (next == e) {
         break;
       }
-      if (!XMLChar.isChar(c)) {
-        break;
-      } else {
-        len++;
-      }
+      e = next;
     }
-    lastScanEnd = pos + len;
-    return new String(input, s, len);
+    lastScanEnd = e;
+    return new String(input, pos, e - pos);
   }
 }

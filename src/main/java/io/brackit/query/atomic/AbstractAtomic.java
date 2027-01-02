@@ -27,6 +27,7 @@
  */
 package io.brackit.query.atomic;
 
+import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
 import io.brackit.query.Tuple;
@@ -49,6 +50,18 @@ public abstract class AbstractAtomic extends AbstractItem implements Atomic, Int
   @Override
   public final Atomic atomize() throws QueryException {
     return this;
+  }
+
+  /** The number that the digits at the positions stand for, which has to fit into an int. */
+  static int parseComponent(String str, int start, int end, String type) {
+    try {
+      return Integer.parseInt(str, start, end, 10);
+    } catch (NumberFormatException e) {
+      throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST,
+                               "Cannot cast '%s' to %s: component too large",
+                               str,
+                               type);
+    }
   }
 
   @Override

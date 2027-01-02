@@ -29,25 +29,45 @@ package io.brackit.query.update.json.op;
 
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.Sequence;
-import io.brackit.query.jdm.json.JsonItem;
 import io.brackit.query.jdm.json.Object;
 import io.brackit.query.update.op.OpType;
-import io.brackit.query.update.op.UpdateOp;
 
 /**
  * @author Johannes Lichtenberger
  */
-public class ReplaceRecordValueOp implements UpdateOp {
+public class ReplaceRecordValueOp implements ObjectUpdateOp, ContentOp {
   private final Object target;
 
   private final QNm field;
 
-  private final Sequence value;
+  private Sequence value;
 
   public ReplaceRecordValueOp(Object target, QNm field, Sequence value) {
     this.target = target;
     this.field = field;
     this.value = value;
+  }
+
+  /** The update for content that cannot contain an object or array that one of the updates changes. */
+  public static ReplaceRecordValueOp ofUnrelated(Object target, QNm field, Sequence value) {
+    return new Unrelated(target, field, value);
+  }
+
+  @Override
+  public boolean isUnrelated() {
+    return false;
+  }
+
+  /** A class of its own, because a field would make each update larger. */
+  private static final class Unrelated extends ReplaceRecordValueOp {
+    Unrelated(Object target, QNm field, Sequence value) {
+      super(target, field, value);
+    }
+
+    @Override
+    public boolean isUnrelated() {
+      return true;
+    }
   }
 
   @Override
@@ -56,13 +76,23 @@ public class ReplaceRecordValueOp implements UpdateOp {
   }
 
   @Override
-  public JsonItem getTarget() {
+  public Object getTarget() {
     return target;
   }
 
   @Override
   public java.lang.Object getTargetIdentity() {
     return new TargetFieldIdentity(target, field);
+  }
+
+  @Override
+  public Sequence getContent() {
+    return value;
+  }
+
+  @Override
+  public void setContent(Sequence content) {
+    value = content;
   }
 
   @Override

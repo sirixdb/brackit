@@ -40,6 +40,7 @@ written here before it is implemented, under the conventions in
 | Chapter | Scope |
 |---|---|
 | [CONV-conventions.md](CONV-conventions.md) | Requirement conventions, evidence honesty, and the PR mutation lane's dispositions and test associations (CONV-201 to CONV-204). |
+| [PATH-document-order.md](PATH-document-order.md) | When the nodes of a path need no sorting, with the proof, and what the check may cost (PATH-101 to PATH-103). |
 
 **There is no extension chapter yet.** The documented extensions listed above are specified only by
 the README section that describes them, which states the syntax but not the error conditions or the

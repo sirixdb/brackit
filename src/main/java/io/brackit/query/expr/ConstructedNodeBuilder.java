@@ -27,17 +27,19 @@
  */
 package io.brackit.query.expr;
 
-import java.util.ArrayList;
+import java.util.List;
 
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
+import io.brackit.query.module.Namespaces;
 import io.brackit.query.module.StaticContext;
 import io.brackit.query.util.Whitespace;
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
 import io.brackit.query.jdm.Item;
+import io.brackit.query.jdm.json.JsonItem;
 import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Kind;
 import io.brackit.query.jdm.Sequence;
@@ -53,92 +55,155 @@ import io.brackit.query.jdm.node.Node;
  * @author Sebastian Baechle
  */
 public abstract class ConstructedNodeBuilder {
-  protected interface ContentSink {
-    Node<?> addAttribute(QueryContext ctx, Node<?> attribute) throws QueryException;
+  /** How nodes get into a parent, which is an argument so that a constructor needs no object to hold it. */
+  protected interface ContentSink<T> {
+    void addAttribute(T parent, Node<?> attribute) throws QueryException;
 
-    Node<?> addNode(QueryContext ctx, Node<?> node) throws QueryException;
+    void addNode(T parent, Node<?> node) throws QueryException;
   }
 
-  public static final class ContentList extends ArrayList<Node<?>> implements ContentSink {
+  protected static final ContentSink<Node<?>> ELEMENT = new ContentSink<>() {
     @Override
-    public Node<?> addAttribute(QueryContext ctx, Node<?> attribute) {
-      add(attribute);
-      return attribute;
+    public void addAttribute(Node<?> element, Node<?> attribute) {
+      if (element.hasChildren()) {
+        throw new QueryException(ErrorCode.ERR_TYPE_CONTENT_SEQUENCE_ATTRIBUTE_FOLLOWING_NON_ATTRIBUTE,
+                                 "The attribute %s follows other content of the element",
+                                 attribute.getName());
+      }
+      element.setAttribute(attribute);
     }
 
     @Override
-    public Node<?> addNode(QueryContext ctx, Node<?> node) {
-      add(node);
-      return node;
+    public void addNode(Node<?> element, Node<?> node) {
+      element.append(node);
     }
-  }
+  };
+
+  protected static final ContentSink<List<Node<?>>> LIST = new ContentSink<>() {
+    @Override
+    public void addAttribute(List<Node<?>> nodes, Node<?> attribute) {
+      if (!nodes.isEmpty() && nodes.getLast().getKind() != Kind.ATTRIBUTE) {
+        throw new QueryException(ErrorCode.ERR_UPDATE_ATTRIBUTE_FOLLOWING_NON_ATTRIBUTE,
+                                 "The attribute %s follows a node that is no attribute",
+                                 attribute.getName());
+      }
+      nodes.add(attribute);
+    }
+
+    @Override
+    public void addNode(List<Node<?>> nodes, Node<?> node) {
+      nodes.add(node);
+    }
+  };
 
   protected Node<?> copy(QueryContext ctx, Node<?> source) {
     return ctx.getNodeFactory().copy(source);
   }
 
-  protected void buildContentSequence(QueryContext ctx, ContentSink sink, Sequence source) {
-    if (source != null) {
-      if (source instanceof Item) {
-        addContent(ctx, sink, (Item) source, null, false);
-      } else {
-        Node<?> prevSibling = null;
-        boolean prevAtomic = false;
-        Item next;
-        try (Iter s = source.iterate()) {
-          while ((next = s.next()) != null) {
-            prevSibling = addContent(ctx, sink, next, prevSibling, prevAtomic);
-            prevAtomic = !(next instanceof Node<?>);
+  /**
+   * Adds the items of an enclosed expression as content. Adjacent atomic values are one text, with a blank between each
+   * pair of them, and a text of length zero is no content (XQuery 3.1 §3.9.1.3).
+   */
+  protected <T> void buildContentSequence(QueryContext ctx, ContentSink<T> sink, T parent, Sequence source) {
+    if (source == null) {
+      return;
+    }
+    if (source instanceof Node<?> node) {
+      addNodeContent(sink, parent, node);
+    } else if (source instanceof Item item) {
+      final String value = contentText(item);
+      if (!value.isEmpty()) {
+        addText(ctx, sink, parent, value);
+      }
+    } else {
+      addItems(ctx, sink, parent, source);
+    }
+  }
+
+  /** The text of an item that is no node. Only atomic items are content besides nodes. */
+  private static String contentText(Item item) {
+    if (item instanceof Atomic atomic) {
+      return atomic.stringValue();
+    }
+    throw item instanceof JsonItem
+        ? new QueryException(ErrorCode.JSON_ITEM_IN_CONTENT,
+                             "An object or an array cannot be content of a node: %s",
+                             item.itemType())
+        : new QueryException(ErrorCode.ERR_FUNCTION_ITEM_IN_CONTENT, "A function cannot be content of a node");
+  }
+
+  private <T> void addItems(QueryContext ctx, ContentSink<T> sink, T parent, Sequence source) {
+    try (Iter s = source.iterate()) {
+      Item next = s.next();
+      while (next != null) {
+        if (!isText(next)) {
+          addNodeContent(sink, parent, (Node<?>) next);
+          next = s.next();
+          continue;
+        }
+        // Adjacent texts are joined here, because a parent that joins them one by one copies the first ones each time.
+        final Item first = next;
+        final String value = textOf(first);
+        StringBuilder text = null;
+        boolean blank = !(first instanceof Node<?>);
+        while ((next = s.next()) != null && isText(next)) {
+          if (text == null) {
+            text = new StringBuilder(value);
+          }
+          final boolean isNode = next instanceof Node<?>;
+          if (blank && !isNode) {
+            text.append(' ');
+          }
+          text.append(textOf(next));
+          blank = !isNode;
+        }
+        if (text != null) {
+          if (!text.isEmpty()) {
+            addText(ctx, sink, parent, text.toString());
+          }
+        } else if (!value.isEmpty()) {
+          if (first instanceof Node<?> node) {
+            sink.addNode(parent, node);
+          } else {
+            addText(ctx, sink, parent, value);
           }
         }
       }
     }
   }
 
-  private Node<?> addContent(QueryContext ctx, ContentSink sink, Item item, Node<?> prevSibling,
-      boolean prevWasAtomic) {
-    if (item instanceof Node<?> contentNode) {
-      return addNodeContent(ctx, sink, contentNode, prevSibling);
-    } else {
-      // XQ 3.1 §3.9.1.3: ADJACENT ATOMICS are joined into one text node with a single space.
-      // An atomic following a text NODE item gets its OWN text node — adjacent text nodes are
-      // then merged by the sink's insert logic with plain concatenation (no space). The old
-      // code space-merged after ANY text node, inserting a separator the spec doesn't allow.
-      if (prevWasAtomic && prevSibling != null && prevSibling.getKind() == Kind.TEXT) {
-        prevSibling.setValue(new Str(prevSibling.getValue().stringValue() + " " + ((Atomic) item).stringValue()));
-        return prevSibling;
-      } else {
-        Node<?> node = ctx.getNodeFactory().text(new Str(((Atomic) item).stringValue()));
-        return sink.addNode(ctx, node);
-      }
-    }
+  private static boolean isText(Item item) {
+    return !(item instanceof Node<?> node) || node.getKind() == Kind.TEXT;
   }
 
-  private Node<?> addNodeContent(QueryContext ctx, ContentSink sink, Node<?> contentNode, Node<?> prevSibling) {
-    if (contentNode.getKind() == Kind.ATTRIBUTE) {
-      if (prevSibling != null) {
-        throw new QueryException(ErrorCode.ERR_TYPE_CONTENT_SEQUENCE_ATTRIBUTE_FOLLOWING_NON_ATTRIBUTE);
-      }
-      sink.addAttribute(ctx, contentNode);
-      return null;
-    }
-    if (contentNode.getKind() == Kind.DOCUMENT) {
-      Node<?> last = prevSibling;
-      try (Stream<? extends Node<?>> children = contentNode.getChildren()) {
-        Node<?> child;
-        while ((child = children.next()) != null) {
-          last = sink.addNode(ctx, child);
+  private static String textOf(Item item) {
+    return item instanceof Node<?> node ? node.getValue().stringValue() : contentText(item);
+  }
+
+  private static <T> void addText(QueryContext ctx, ContentSink<T> sink, T parent, String value) {
+    sink.addNode(parent, ctx.getNodeFactory().text(new Str(value)));
+  }
+
+  private static <T> void addNodeContent(ContentSink<T> sink, T parent, Node<?> node) {
+    final Kind kind = node.getKind();
+    if (kind == Kind.ATTRIBUTE) {
+      sink.addAttribute(parent, node);
+    } else if (kind == Kind.DOCUMENT) {
+      try (Stream<? extends Node<?>> children = node.getChildren()) {
+        for (Node<?> child; (child = children.next()) != null;) {
+          sink.addNode(parent, child);
         }
       }
-      return last;
+    } else if (kind != Kind.TEXT || !node.getValue().stringValue().isEmpty()) {
+      sink.addNode(parent, node);
     }
-    // Thread the SINK's node (the appended copy), not the source node: a later
-    // atomic-merge against prevSibling must mutate the CONSTRUCTED tree. Returning the
-    // source meant 'element e { $textNode, "b" }' silently rewrote the SOURCE document
-    // (or threw on a read-only store) while the constructed element never got "b".
-    return sink.addNode(ctx, contentNode);
   }
 
+  /**
+   * The values of the content as one string, with a blank between each pair of them.
+   *
+   * @return null if the content has no value
+   */
   protected String buildTextContent(Sequence source) {
     if (source == null) {
       return null;
@@ -149,12 +214,13 @@ public abstract class ConstructedNodeBuilder {
     StringBuilder buf = new StringBuilder();
     try (Iter it = source.iterate()) {
       Item item = it.next();
-      if (item != null) {
+      if (item == null) {
+        return null;
+      }
+      buf.append(item.atomize().stringValue());
+      while ((item = it.next()) != null) {
+        buf.append(' ');
         buf.append(item.atomize().stringValue());
-        while ((item = it.next()) != null) {
-          buf.append(' ');
-          buf.append(item.atomize().stringValue());
-        }
       }
     }
     return buf.toString();
@@ -199,23 +265,7 @@ public abstract class ConstructedNodeBuilder {
     if (nameType.instanceOf(Type.QNM)) {
       return (QNm) name;
     } else if (nameType.instanceOf(Type.STR) || nameType.instanceOf(Type.UNA)) {
-      QNm qnm = new QNm(atomicName.stringValue());
-      if (qnm.getPrefix() != null && !qnm.getPrefix().isEmpty()) {
-        String uri = ctx.getNamespaces().resolve(qnm.getPrefix());
-        if (uri == null) {
-          throw new QueryException(ErrorCode.ERR_UNKNOWN_NS_PREFIX_IN_COMP_CONSTR,
-                                   "Statically unkown namespace prefix in computed element constructor: '%s'",
-                                   qnm.getPrefix());
-        }
-        return new QNm(uri, null, qnm.getLocalName());
-      } else {
-        String uri = ctx.getNamespaces().getDefaultElementNamespace();
-        if (uri == null || uri.isEmpty()) {
-          return qnm;
-        } else {
-          return new QNm(uri, null, qnm.getLocalName());
-        }
-      }
+      return expandName(ctx, atomicName.stringValue(), ctx.getNamespaces().getDefaultElementNamespace());
     } else {
       throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE);
     }
@@ -229,29 +279,54 @@ public abstract class ConstructedNodeBuilder {
     Atomic atomicName = name.atomize();
     Type nameType = atomicName.type();
 
+    final QNm qnm;
     if (nameType.instanceOf(Type.QNM)) {
-      return (QNm) name;
+      qnm = (QNm) name;
     } else if (nameType.instanceOf(Type.STR) || nameType.instanceOf(Type.UNA)) {
-      QNm qnm = new QNm(atomicName.stringValue());
-      if (!qnm.getPrefix().isEmpty()) {
-        String uri = ctx.getNamespaces().resolve(qnm.getPrefix());
-        if (uri == null) {
-          throw new QueryException(ErrorCode.ERR_UNKNOWN_NS_PREFIX_IN_COMP_CONSTR,
-                                   "Statically unkown namespace prefix in computed element constructor: '%s'",
-                                   qnm.getPrefix());
-        }
-        return new QNm(uri, null, qnm.getLocalName());
-      } else {
-        String uri = ctx.getNamespaces().getDefaultElementNamespace();
-        if (uri == null || uri.isEmpty()) {
-          return qnm;
-        } else {
-          return new QNm(uri, null, qnm.getLocalName());
-        }
-      }
+      qnm = expandName(ctx, atomicName.stringValue(), null);
     } else {
       throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE);
     }
+    if (!isAttributeName(qnm)) {
+      throw new QueryException(ErrorCode.ERR_ILLEGAL_NAME_OF_CONSTRUCTED_ATTRIBUTE,
+                               "Illegal name of an attribute: '%s' in namespace '%s'",
+                               qnm,
+                               qnm.getNamespaceURI());
+    }
+    return qnm;
+  }
+
+  /** The expanded name for a string, which keeps its prefix. */
+  private static QNm expandName(StaticContext ctx, String string, String defaultNamespace) {
+    final String lexical = Whitespace.collapse(Whitespace.normalizeXML11(string));
+    if (!XMLChar.isQName(lexical)) {
+      throw new QueryException(ErrorCode.ERR_UNKNOWN_NS_PREFIX_IN_COMP_CONSTR, "Illegal QName: '%s'", lexical);
+    }
+    final int colon = lexical.indexOf(':');
+    if (colon == -1) {
+      return new QNm(defaultNamespace, null, lexical);
+    }
+    final String prefix = lexical.substring(0, colon);
+    final String uri = ctx.getNamespaces().resolve(prefix);
+    if (uri == null) {
+      throw new QueryException(ErrorCode.ERR_UNKNOWN_NS_PREFIX_IN_COMP_CONSTR,
+                               "Statically unknown namespace prefix in a computed name: '%s'",
+                               prefix);
+    }
+    return new QNm(uri, prefix, lexical.substring(colon + 1));
+  }
+
+  /** XQDY0044: an attribute is not a namespace declaration, and xml is bound to its own namespace only. */
+  protected static boolean isAttributeName(QNm name) {
+    final String prefix = name.getPrefix();
+    final String uri = name.getNamespaceURI();
+    if (prefix.equals(Namespaces.XMLNS_PREFIX) || uri.equals(Namespaces.XMLNS_NSURI)) {
+      return false;
+    }
+    if (prefix.isEmpty() && uri.isEmpty()) {
+      return !name.getLocalName().equals(Namespaces.XMLNS_PREFIX);
+    }
+    return prefix.equals(Namespaces.XML_PREFIX) == uri.equals(Namespaces.XML_NSURI);
   }
 
   protected QNm buildPITarget(Item item) {
@@ -289,49 +364,17 @@ public abstract class ConstructedNodeBuilder {
   }
 
   protected String buildPIContent(Sequence s) {
-    StringBuilder buf = new StringBuilder();
+    final String content = buildTextContent(s);
+    return content == null ? "" : checkPIContent(content);
+  }
 
-    Atomic atomic;
-    if (s != null) {
-      if (s instanceof Item) {
-        atomic = ((Item) s).atomize();
-
-        if (!atomic.type().instanceOf(Type.STR)) {
-          atomic = Cast.cast(null, atomic, Type.STR, true);
-        }
-
-        buf.append(atomic.stringValue());
-      } else {
-        boolean first = true;
-        try (Iter it = s.iterate()) {
-          Item item;
-          while ((item = it.next()) != null) {
-            atomic = item.atomize();
-
-            if (!atomic.type().instanceOf(Type.STR)) {
-              atomic = Cast.cast(null, atomic, Type.STR, true);
-            }
-
-            String str = atomic.stringValue();
-            if (!str.isEmpty()) {
-              if (!first) {
-                buf.append(' ');
-              }
-              first = false;
-              buf.append(str);
-            }
-          }
-        }
-      }
-    }
-
-    String content = buf.toString();
-
+  /** The content without leading whitespace, which would be taken for the separator after the target. */
+  protected static String checkPIContent(String content) {
     if (content.contains("?>")) {
       throw new QueryException(ErrorCode.ERR_PI_WOULD_CONTAIN_ILLEGAL_STRING,
                                "Content expression of processing instruction illegal string '?>'",
                                content);
     }
-    return content;
+    return Whitespace.trimBoundaryWS(content, true, false);
   }
 }

@@ -37,7 +37,6 @@ import io.brackit.query.jdm.Iter;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.json.Array;
 import io.brackit.query.jdm.json.Object;
-import io.brackit.query.update.json.op.InsertIntoArrayOp;
 import io.brackit.query.update.json.op.InsertIntoRecordOp;
 
 /**
@@ -48,12 +47,20 @@ public final class InsertJson implements Expr {
 
   private final Expr targetExpr;
 
-  private final int position;
+  private final Expr positionExpr;
 
-  public InsertJson(Expr sourceExpr, Expr targetExpr, int position) {
+  private final boolean unrelated;
+
+  public InsertJson(Expr sourceExpr, Expr targetExpr, Expr positionExpr) {
+    this(sourceExpr, targetExpr, positionExpr, false);
+  }
+
+  /** @param unrelated true if the source cannot contain an object or array that the query changes */
+  public InsertJson(Expr sourceExpr, Expr targetExpr, Expr positionExpr, boolean unrelated) {
+    this.unrelated = unrelated;
     this.sourceExpr = sourceExpr;
     this.targetExpr = targetExpr;
-    this.position = position;
+    this.positionExpr = positionExpr;
   }
 
   @Override
@@ -78,39 +85,37 @@ public final class InsertJson implements Expr {
   }
 
   private void insertInto(QueryContext ctx, Tuple tuple) {
-    final Sequence target = targetExpr.evaluate(ctx, tuple);
-    Item targetItem;
+    final Item target = JsonUpdateRules.singleTarget(targetExpr.evaluate(ctx, tuple));
 
-    if (target == null) {
-      throw new QueryException(ErrorCode.ERR_UPDATE_INSERT_TARGET_IS_EMPTY_SEQUENCE);
-    } else if (target instanceof Item) {
-      targetItem = (Item) target;
+    if (target instanceof Object object) {
+      insertInto(object, sourceExpr.evaluate(ctx, tuple), ctx);
+    } else if (target instanceof Array array) {
+      final int index = positionExpr == null ? -1 : JsonUpdateRules.insertPosition(array, positionExpr, ctx, tuple);
+      JsonUpdateRules.insertItems(array, index, sourceExpr.evaluate(ctx, tuple), unrelated, ctx);
     } else {
-      try (Iter it = target.iterate()) {
-        targetItem = it.next();
+      throw JsonUpdateRules.wrongTarget(target);
+    }
+  }
 
-        if (targetItem == null) {
-          throw new QueryException(ErrorCode.ERR_UPDATE_INSERT_TARGET_IS_EMPTY_SEQUENCE);
-        }
-        if (it.next() != null) {
-          throw new QueryException(ErrorCode.ERR_UPDATE_INSERT_TARGET_NOT_A_SINGLE_ED_NODE);
+  private void insertInto(Object target, Sequence source, QueryContext ctx) {
+    if (source instanceof Item item) {
+      insertInto(target, item, ctx);
+    } else if (source != null) {
+      try (Iter it = source.iterate()) {
+        Item item;
+        while ((item = it.next()) != null) {
+          insertInto(target, item, ctx);
         }
       }
     }
+  }
 
-    final Sequence source = sourceExpr.evaluateToItem(ctx, tuple);
-
-    if (target instanceof Object) {
-      ctx.addPendingUpdate(new InsertIntoRecordOp((Object) targetItem, (Object) source));
-    } else {
-      // array
-      if (!(targetItem instanceof Array)) {
-        throw new QueryException(ErrorCode.ERR_UPDATE_INSERT_TARGET_NOT_A_SINGLE_ED_NODE,
-                                 "Target item is atomic value %s",
-                                 targetItem);
-      }
-
-      ctx.addPendingUpdate(new InsertIntoArrayOp((Array) targetItem, source, position));
+  private void insertInto(Object target, Item item, QueryContext ctx) {
+    if (!(item instanceof Object source)) {
+      throw new QueryException(ErrorCode.JSON_UPDATE_CONTENT_NOT_AN_OBJECT,
+                               "Only the fields of an object can be inserted into an object: %s",
+                               item);
     }
+    ctx.addPendingUpdate(new InsertIntoRecordOp(target, source, unrelated));
   }
 }

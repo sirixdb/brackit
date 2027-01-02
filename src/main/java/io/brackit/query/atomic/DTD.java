@@ -28,6 +28,7 @@
 package io.brackit.query.atomic;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
@@ -113,35 +114,24 @@ public class DTD extends AbstractDuration {
 
   @Override
   public int atomicCmpInternal(Atomic atomic) {
-    DTD other = (DTD) atomic;
-    int sign = hours & 0x80;
-    int oSign = other.hours & 0x80;
-    if (sign != oSign) {
-      return sign < oSign ? -1 : 1;
+    if (!(atomic instanceof DTD other)) {
+      return super.atomicCmpInternal(atomic);
     }
-    int res = days - other.days;
-    if (res != 0) {
-      return res;
-    }
-    res = (hours & 0x7F) - (other.hours & 0x7F);
-    if (res != 0) {
-      return res;
-    }
-    res = hours - other.hours;
-    if (res != 0) {
-      return res;
-    }
-    res = minutes - other.minutes;
-    if (res != 0) {
-      return res;
-    }
-    res = micros - other.micros;
-    return res;
+    int res = Long.compare(signedMinutes(), other.signedMinutes());
+    return res != 0 ? res : Integer.compare(signedMicros(), other.signedMicros());
   }
 
-  @Override
-  public int atomicCode() {
-    return Type.DTD_CODE;
+  /**
+   * The whole minutes of this duration, with its sign. The full length in microseconds does not fit
+   * into a long for every value, so the rest is compared on its own.
+   */
+  private long signedMinutes() {
+    long total = (days * 24L + (hours & 0x7F)) * 60L + minutes;
+    return hours < 0 ? -total : total;
+  }
+
+  private int signedMicros() {
+    return hours < 0 ? -micros : micros;
   }
 
   @Override
@@ -150,137 +140,116 @@ public class DTD extends AbstractDuration {
   }
 
   public DTD add(DTD other) throws QueryException {
-    return addInternal(other.isNegative(), other.getDays(), other.getHours(), other.getMinutes(), other.getMicros());
+    return of(signedDays() + other.signedDays(), signedMicrosOfDay() + other.signedMicrosOfDay());
   }
 
   public DTD subtract(DTD other) throws QueryException {
-    return addInternal(!other.isNegative(), other.getDays(), other.getHours(), other.getMinutes(), other.getMicros());
+    return of(signedDays() - other.signedDays(), signedMicrosOfDay() - other.signedMicrosOfDay());
   }
 
+  @SuppressWarnings("java:S2111") // Scale by the exact binary operand before rounding to microseconds.
   public DTD multiply(Dbl dbl) throws QueryException {
-    double v = dbl.doubleValue();
-
+    final double v = dbl.doubleValue();
     if (Double.isNaN(v)) {
       throw new QueryException(ErrorCode.ERR_PARAMETER_NAN);
     }
     if (Double.isInfinite(v)) {
       throw new QueryException(ErrorCode.ERR_OVERFLOW_UNDERFLOW_IN_DURATION);
     }
-
-    long newDays = Math.round(getDays() * v);
-    long newHours = Math.round(getHours() * v);
-    long newMinutes = Math.round(getMinutes() * v);
-    long newMicros = Math.round(getMicros() * v);
-    boolean newNegative = isNegative() ^ v < 0;
-
-    if (isNegative() ^ newNegative) {
-      newDays *= -1;
-      newHours *= -1;
-      newMinutes *= -1;
-      newMicros *= -1;
-    }
-
-    newMinutes += newMicros / 60000000;
-    newMicros %= 60000000;
-    newHours += newMinutes / 60;
-    newMinutes %= 60;
-    newDays += newHours / 24;
-    newHours %= 24;
-
-    if (newDays > Integer.MAX_VALUE) {
-      throw new QueryException(ErrorCode.ERR_OVERFLOW_UNDERFLOW_IN_DURATION);
-    }
-
-    return new DTD(newNegative, (int) newDays, (byte) newHours, (byte) newMinutes, (int) newMicros);
+    final double product = approximateMicros() * v;
+    return isExact(product) ? of(0, Math.round(product)) : of(totalMicros().multiply(new BigDecimal(v)));
   }
 
+  @SuppressWarnings("java:S2111") // Divide by the exact binary operand before rounding to microseconds.
   public DTD divide(Dbl dbl) throws QueryException {
-    double v = dbl.doubleValue();
-
+    final double v = dbl.doubleValue();
     if (Double.isNaN(v)) {
       throw new QueryException(ErrorCode.ERR_PARAMETER_NAN);
     }
-    if (Double.isInfinite(v)) {
-      return new DTD(false, 0, (byte) 0, (byte) 0, 0);
-    }
-
-    long newDays = Math.round(getDays() / v);
-    long newHours = Math.round(getHours() / v);
-    long newMinutes = Math.round(getMinutes() / v);
-    long newMicros = Math.round(getMicros() / v);
-    boolean newNegative = isNegative() ^ v < 0;
-
-    if (isNegative() ^ newNegative) {
-      newDays *= -1;
-      newHours *= -1;
-      newMinutes *= -1;
-      newMicros *= -1;
-    }
-
-    newMinutes += newMicros / 60000000;
-    newMicros %= 60000000;
-    newHours += newMinutes / 60;
-    newMinutes %= 60;
-    newDays += newHours / 24;
-    newHours %= 24;
-
-    if (newDays > Integer.MAX_VALUE) {
+    if (v == 0) {
       throw new QueryException(ErrorCode.ERR_OVERFLOW_UNDERFLOW_IN_DURATION);
     }
-
-    return new DTD(newNegative, (int) newDays, (byte) newHours, (byte) newMinutes, (int) newMicros);
+    if (Double.isInfinite(v)) {
+      return of(0, 0);
+    }
+    final double quotient = approximateMicros() / v;
+    return isExact(quotient)
+        ? of(0, Math.round(quotient))
+        : of(totalMicros().divide(new BigDecimal(v), 1, RoundingMode.DOWN));
   }
 
   public Numeric divide(DTD dur) throws QueryException {
-    long a = ((getDays() * 24l + getHours()) * 60l + getMinutes()) * 60l * 1000000 + getMicros();
-    long b = ((dur.getDays() * 24l + dur.getHours()) * 60l + dur.getMinutes()) * 60l * 1000000 + dur.getMicros();
-
-    if (b == 0) {
+    final BigDecimal divisor = dur.totalMicros();
+    if (divisor.signum() == 0) {
       throw new QueryException(ErrorCode.ERR_DIVISION_BY_ZERO);
     }
-
-    return new Dec(new BigDecimal(a)).div(new Dec(new BigDecimal(b)));
+    return new Dec(totalMicros()).div(new Dec(divisor));
   }
 
-  private DTD addInternal(boolean n2, int d2, byte h2, byte m2, int mic2) throws QueryException {
-    // Convert each operand to a signed total-micros count, add, then renormalize. The
-    // previous field-by-field implementation determined the result's sign from the
-    // sign of newDays alone — incorrectly when the days components cancelled but the
-    // sub-day components didn't (e.g. PT1H - PT2H = -PT1H), and it relied on `*= -1`
-    // on a `byte` which truncated negative-hour values into the DTD's high-bit-encoded
-    // sign field, producing `-PT127H`. This rewrite avoids both pitfalls — total-micros
-    // arithmetic is unconditionally correct for any input within long range.
-    final long total1 = totalMicros(isNegative(), getDays(), getHours(), getMinutes(), getMicros());
-    final long total2 = totalMicros(n2, d2, h2, m2, mic2);
-    long sum = total1 + total2;
-
-    final boolean newNegative = sum < 0;
-    if (newNegative) {
-      sum = -sum;
+  /** The duration of the days and microseconds together, which can have different signs. */
+  private static DTD of(long days, long micros) throws QueryException {
+    days += Math.floorDiv(micros, MICROS_PER_DAY);
+    micros = Math.floorMod(micros, MICROS_PER_DAY);
+    final boolean negative = days < 0;
+    if (negative) {
+      days = -days;
+      if (micros != 0) { // a day less, and the rest of this day
+        days--;
+        micros = MICROS_PER_DAY - micros;
+      }
     }
-
-    final long newMicros = sum % MICROS_PER_MINUTE;
-    final long newMinutes = (sum / MICROS_PER_MINUTE) % 60L;
-    final long newHours = (sum / MICROS_PER_HOUR) % 24L;
-    final long newDays = sum / MICROS_PER_DAY;
-
-    if (newDays > Integer.MAX_VALUE) {
+    if (days > Integer.MAX_VALUE) {
       throw new QueryException(ErrorCode.ERR_OVERFLOW_UNDERFLOW_IN_DURATION);
     }
-
-    return new DTD(newNegative, (int) newDays, (byte) newHours, (byte) newMinutes, (int) newMicros);
+    return new DTD(negative,
+                   (int) days,
+                   (byte) (micros / MICROS_PER_HOUR),
+                   (byte) (micros / MICROS_PER_MINUTE % 60),
+                   (int) (micros % MICROS_PER_MINUTE));
   }
 
-  /** Convert a (negative, days, hours, minutes, micros) tuple into total signed micros. */
-  private static long totalMicros(final boolean negative, final int days, final byte hours, final byte minutes,
-      final int micros) {
-    final long total = days * MICROS_PER_DAY + hours * MICROS_PER_HOUR + minutes * MICROS_PER_MINUTE + micros;
-    return negative ? -total : total;
+  private static DTD of(BigDecimal micros) throws QueryException {
+    if (micros.abs().compareTo(MAX_MICROS) > 0) {
+      throw new QueryException(ErrorCode.ERR_OVERFLOW_UNDERFLOW_IN_DURATION);
+    }
+    final BigDecimal[] parts = micros.setScale(0, RoundingMode.HALF_UP).divideAndRemainder(BIG_MICROS_PER_DAY);
+    return of(parts[0].longValue(), parts[1].longValue());
+  }
+
+  private long signedDays() {
+    return isNegative() ? -getDays() : getDays();
+  }
+
+  private long signedMicrosOfDay() {
+    final long micros = getHours() * MICROS_PER_HOUR + getMinutes() * MICROS_PER_MINUTE + getMicros();
+    return isNegative() ? -micros : micros;
+  }
+
+  private double approximateMicros() {
+    return signedDays() * (double) MICROS_PER_DAY + signedMicrosOfDay();
+  }
+
+  /** True if the product or quotient, and with it the operand that it comes from, is precise to the microsecond. */
+  private boolean isExact(double result) {
+    return Math.abs(result) < MAX_EXACT && getDays() < MAX_EXACT_DAYS;
+  }
+
+  private BigDecimal totalMicros() {
+    if (getDays() < MAX_LONG_DAYS) {
+      return BigDecimal.valueOf(signedDays() * MICROS_PER_DAY + signedMicrosOfDay());
+    }
+    return BigDecimal.valueOf(signedDays()).multiply(BIG_MICROS_PER_DAY).add(BigDecimal.valueOf(signedMicrosOfDay()));
   }
 
   private static final long MICROS_PER_MINUTE = 60_000_000L;
   private static final long MICROS_PER_HOUR = MICROS_PER_MINUTE * 60L;
   private static final long MICROS_PER_DAY = MICROS_PER_HOUR * 24L;
+  private static final BigDecimal BIG_MICROS_PER_DAY = BigDecimal.valueOf(MICROS_PER_DAY);
+  private static final BigDecimal MAX_MICROS = BigDecimal.valueOf(1L << 31).multiply(BIG_MICROS_PER_DAY);
+  /** A double holds each integer below it. */
+  private static final double MAX_EXACT = 1L << 53;
+  private static final int MAX_EXACT_DAYS = 100_000;
+  private static final int MAX_LONG_DAYS = 100_000_000;
 
   @Override
   public boolean isNegative() {

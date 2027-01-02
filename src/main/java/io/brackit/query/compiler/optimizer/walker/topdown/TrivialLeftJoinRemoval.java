@@ -30,7 +30,6 @@ package io.brackit.query.compiler.optimizer.walker.topdown;
 import static io.brackit.query.compiler.XQ.TypedVariableBinding;
 import static io.brackit.query.compiler.XQ.Variable;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import io.brackit.query.atomic.Bool;
@@ -45,12 +44,6 @@ import io.brackit.query.compiler.optimizer.walker.Walker;
 public final class TrivialLeftJoinRemoval extends Walker {
 
   private int checkVar;
-
-  private List<QNm> appendCheck(List<QNm> checks, QNm var) {
-    final List<QNm> list = checks == null ? new ArrayList<>() : new ArrayList<>(checks);
-    list.add(var);
-    return list;
-  }
 
   private QNm createCheckVarName() {
     return new QNm("_lcheck;" + (checkVar++));
@@ -80,28 +73,24 @@ public final class TrivialLeftJoinRemoval extends Walker {
       count.setProperty("check", check);
     }
 
-    List<QNm> check2 = appendCheck(check, checkVar);
-
-    AST appendTo = count;
-    appendTo = copyPipeline(check2, appendTo, rightIn);
-    appendTo = copyPipeline(check2, appendTo, join.getChild(2).getChild(0));
-    appendTo.addChild(join.getChild(3).copyTree());
+    AST appendTo = copyPipeline(count, rightIn);
+    appendTo = copyPipeline(appendTo, join.getChild(2).getChild(0));
+    AST end = new AST(XQ.End);
+    appendTo.addChild(end);
+    IterationChecks.add(count.getLastChild(), IterationChecks.checks(join), checkVar);
+    appendTo.replaceChild(end.getChildIndex(), join.getChild(3).copyTree());
 
     AST parent = join.getParent();
     parent.replaceChild(join.getChildIndex(), count);
     return parent;
   }
 
-  private AST copyPipeline(List<QNm> check, AST parent, AST node) {
+  private AST copyPipeline(AST parent, AST node) {
     while (node.getType() != XQ.End) {
       AST tmp = node.copy();
       for (int i = 0; i < node.getChildCount() - 1; i++) {
         tmp.addChild(node.getChild(i).copyTree());
       }
-      if (tmp.getType() == XQ.Join) {
-        tmp.setProperty("leftJoin", Boolean.TRUE);
-      }
-      tmp.setProperty("check", check);
       parent.addChild(tmp);
       parent = tmp;
       node = node.getLastChild();

@@ -74,45 +74,35 @@ public class Dbl extends AbstractNumeric implements DblNumeric {
   }
 
   public Dbl(String str) throws QueryException {
-    double parsed1;
-    try {
-      str = Whitespace.collapseTrimOnly(str);
-      parsed1 = Double.parseDouble(str);
-    } catch (NumberFormatException e) {
-      switch (str) {
-        case "INF":
-          parsed1 = Double.POSITIVE_INFINITY;
-          break;
-        case "-INF":
-          parsed1 = Double.NEGATIVE_INFINITY;
-          break;
-        case "NaN":
-          parsed1 = Double.NaN;
-          break;
-        default:
-          throw new QueryException(e, ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:double", str);
-      }
-    }
-    this.v = parsed1;
+    this.v = parseValue(str);
   }
 
   public static Dbl parse(String str) throws QueryException {
+    return new Dbl(parseValue(str));
+  }
+
+  private static double parseValue(String str) {
     try {
-      str = Whitespace.collapseTrimOnly(str);
-      double dbl = Double.parseDouble(str);
-      return new Dbl(dbl);
+      if (NumericLexicalSpace.isPlain(str)) {
+        return Double.parseDouble(str);
+      }
+      final String value = Whitespace.collapseTrimOnly(str);
+      switch (value) {
+        case "INF":
+          return Double.POSITIVE_INFINITY;
+        case "-INF":
+          return Double.NEGATIVE_INFINITY;
+        case "NaN":
+          return Double.NaN;
+        default:
+          if (NumericLexicalSpace.isDouble(value)) {
+            return Double.parseDouble(value);
+          }
+      }
     } catch (NumberFormatException e) {
-      if (str.equals("INF")) {
-        return Dbl.PINF;
-      }
-      if (str.equals("-INF")) {
-        return Dbl.NINF;
-      }
-      if (str.equals("NaN")) {
-        return Dbl.NaN;
-      }
       throw new QueryException(e, ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:double", str);
     }
+    throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast %s to xs:double", str);
   }
 
   @Override
@@ -137,14 +127,14 @@ public class Dbl extends AbstractNumeric implements DblNumeric {
 
   @Override
   public boolean booleanValue() throws QueryException {
-    return v != 0 && !Double.isNaN(v) && !Double.isInfinite(v);
+    return v != 0 && !Double.isNaN(v);
   }
 
   @Override
   public int cmp(Atomic other) throws QueryException {
     if (other instanceof Numeric) {
       // Implies numeric type promotion and substitution
-      return Double.compare(v, ((Numeric) other).doubleValue());
+      return compareValues(v, ((Numeric) other).doubleValue());
     }
     throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
                              "Cannot compare '%s' with '%s'",
@@ -155,7 +145,7 @@ public class Dbl extends AbstractNumeric implements DblNumeric {
   @Override
   public int atomicCmpInternal(Atomic atomic) {
     // Implies numeric type promotion and substitution
-    return Double.compare(v, ((Numeric) atomic).doubleValue());
+    return compareTotal(v, ((Numeric) atomic).doubleValue());
   }
 
   @Override
@@ -166,7 +156,7 @@ public class Dbl extends AbstractNumeric implements DblNumeric {
       return v > 0 ? "INF" : "-INF";
     if (v == 0)
       return 1 / v == 1 / 0.0 ? "0" : "-0";
-    return killTrailingZeros(v > 0 && v >= 1e-6 && v < 1e6 || -v >= 1e-6 && -v < 1e6 ? DD.format(v) : SD.format(v));
+    return toLexical(v, Double.toString(v));
   }
 
   // new BigDecimal(double) is INTENTIONAL: the cast keeps the double's exact binary value (BigDecimal.valueOf would substitute the shortest decimal approximation).
@@ -270,19 +260,6 @@ public class Dbl extends AbstractNumeric implements DblNumeric {
     if (Double.isInfinite(v) || v == 0 || Double.isNaN(v)) {
       return this;
     }
-
-    double factor = Math.pow(10, precision);
-    double scaled = v * factor;
-
-    if (Double.isInfinite(scaled)) {
-      BigDecimal bd = new BigDecimal(v);
-      bd = bd.scaleByPowerOfTen(precision);
-      bd = bd.setScale(0, RoundingMode.HALF_EVEN);
-      bd = bd.scaleByPowerOfTen(-precision);
-      return new Dbl(bd.doubleValue());
-    }
-
-    scaled = Math.rint(scaled);
-    return new Dbl(scaled / factor);
+    return new Dbl(roundHalfToEven(v, precision));
   }
 }

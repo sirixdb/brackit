@@ -30,8 +30,10 @@ package io.brackit.query.expr;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
 import io.brackit.query.util.ExprUtil;
+import io.brackit.query.update.UpdateList;
 import io.brackit.query.QueryContext;
 import io.brackit.query.QueryException;
+import io.brackit.query.QueryExecution;
 import io.brackit.query.Tuple;
 import io.brackit.query.jdm.Expr;
 import io.brackit.query.jdm.Item;
@@ -140,24 +142,29 @@ public class TryCatchExpr implements Expr {
 
   @Override
   public Sequence evaluate(QueryContext ctx, Tuple tuple) {
+    final int pendingBefore = UpdateList.countPending(ctx);
     try {
-      return expr.evaluate(ctx, tuple);
+      // an error that a lazy sequence raises later could not be caught any more
+      return ExprUtil.materialize(expr.evaluate(ctx, tuple));
     } catch (QueryException e) {
-      for (int i = 0; i < catches.length; i++) {
-        if (catches[i].length == 0) {
+      UpdateList.dropPending(ctx, pendingBefore);
+      return handle(ctx, tuple, e);
+    } catch (StackOverflowError e) {
+      UpdateList.dropPending(ctx, pendingBefore);
+      return handle(ctx, tuple, QueryExecution.tooDeep(e));
+    }
+  }
+
+  private Sequence handle(QueryContext ctx, Tuple tuple, QueryException e) {
+    for (int i = 0; i < catches.length; i++) {
+      for (int j = 0; j < catches[i].length; j++) {
+        if (catches[i][j].matches(e.getCode())) {
           Tuple t = bindInfo(tuple, e);
           return handler[i].evaluate(ctx, t);
         }
-        for (int j = 0; j < catches[i].length; j++) {
-          if (catches[i][j].matches(e.getCode())) {
-            Tuple t = bindInfo(tuple, e);
-            return handler[i].evaluate(ctx, t);
-          }
-        }
-
       }
-      throw e;
     }
+    throw e;
   }
 
   private Tuple bindInfo(Tuple tuple, QueryException e) {

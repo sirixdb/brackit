@@ -27,6 +27,9 @@
  */
 package io.brackit.query.node.d2linked;
 
+import io.brackit.query.ErrorCode;
+import io.brackit.query.QueryException;
+
 import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.node.stream.EmptyStream;
@@ -164,9 +167,15 @@ public final class ElementD2Node extends ParentD2Node implements Scope {
 
   @Override
   public boolean deleteAttribute(QNm name) throws DocumentException {
+    final D2Node attribute = getAttribute(name);
+    return attribute != null && deleteAttribute(attribute);
+  }
+
+  /** Two attributes may have the same name until all updates of a query are applied, so that only one is meant. */
+  boolean deleteAttribute(D2Node deleted) {
     D2Node prev = null;
     for (D2Node attribute = firstAttribute; attribute != null; attribute = attribute.sibling) {
-      if (attribute.getName().equals(name)) {
+      if (attribute == deleted) {
         if (prev != null) {
           prev.sibling = attribute.sibling;
         } else {
@@ -190,15 +199,17 @@ public final class ElementD2Node extends ParentD2Node implements Scope {
   }
 
   @Override
+  @SuppressWarnings("javabugs:S2259") // The attribute chain contains only named AttributeD2Nodes, never comments.
   public D2Node setAttribute(QNm name, Atomic value) throws DocumentException {
-    checkName(name);
     if (firstAttribute == null) {
       return firstAttribute = new AttributeD2Node(this, name, value);
     } else {
       D2Node prev = null;
       for (D2Node attribute = firstAttribute; attribute != null; attribute = attribute.sibling) {
         if (attribute.getName().equals(name)) {
-          throw new DocumentException("Attribute '%s' already exists.", name);
+          throw new QueryException(ErrorCode.ERR_DUPLICATE_CONSTRUCTED_ATTRIBUTE,
+                                   "Attribute '%s' already exists.",
+                                   name);
         }
         prev = attribute;
       }
@@ -268,7 +279,19 @@ public final class ElementD2Node extends ParentD2Node implements Scope {
 
   @Override
   public String defaultNS() throws DocumentException {
-    return resolvePrefix("");
+    ElementD2Node element = this;
+    while (true) {
+      if (element.nsMappings != null) {
+        final String uri = element.nsMappings.get("");
+        if (uri != null) {
+          return uri;
+        }
+      }
+      if (!(element.parent instanceof ElementD2Node ancestor)) {
+        return "";
+      }
+      element = ancestor;
+    }
   }
 
   @Override

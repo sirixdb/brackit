@@ -122,6 +122,15 @@ public final class DRArray extends AbstractArray {
     return insert(index.intValue(), value);
   }
 
+  /** The values of the array that this is a slice of. Both change together. */
+  public List<Sequence> sharedValues() {
+    return vals;
+  }
+
+  public int startIndex() {
+    return start;
+  }
+
   @Override
   public List<Sequence> values() {
     final var values = new ArrayList<Sequence>();
@@ -144,7 +153,7 @@ public final class DRArray extends AbstractArray {
         throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "Invalid array index: %s", index);
       }
       return vals.get(ii);
-    } catch (ArrayIndexOutOfBoundsException e) {
+    } catch (IndexOutOfBoundsException e) {
       throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "Invalid array index: %s", index);
     }
   }
@@ -160,7 +169,7 @@ public final class DRArray extends AbstractArray {
         throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "Invalid array index: %s", index);
       }
       return vals.get(ii);
-    } catch (ArrayIndexOutOfBoundsException e) {
+    } catch (IndexOutOfBoundsException e) {
       throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "Invalid array index: %s", index);
     }
   }

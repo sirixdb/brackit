@@ -33,10 +33,11 @@ DIFF_PATHSPEC = 'src'
 MAVEN = 'mvn'
 
 # PIT collects baseline coverage for every targetTests class. Bound test selection as well as
-# mutant sampling, so coverage collection cannot fall back to the whole module suite.
+# mutant sampling, so coverage collection cannot fall back to the whole module suite. Coverage is the
+# short phase: it took 70 s for 114 test classes, the mutants after it 26 min (docs/VERIFICATION.md).
 TEST_SUFFIXES = ('Test', 'Tests', 'IT')
 PACKAGE_TEST_LIMIT = 25
-MODULE_TEST_LIMIT = 60
+MODULE_TEST_LIMIT = 120
 # Best first: an exactly named test, then a name-related one, then the source's own package.
 KIND_ORDER = ('named', 'related', 'package')
 UNRESOLVED_KINDS = ('unmapped', 'over-limit')
@@ -1554,7 +1555,7 @@ def build_parser():
         command.add_argument('--output', type=Path, required=True)
     select.add_argument('--base')
     select.add_argument('--head')
-    analysis.add_argument('--seconds', type=int, default=1320)
+    analysis.add_argument('--seconds', type=int, default=3000)
     analysis.add_argument('--blocking', action='store_true')
     dispositions = commands.add_parser(
         'dispositions', help='local: check entries or propose identities after a refactor')

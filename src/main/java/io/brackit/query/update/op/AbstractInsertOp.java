@@ -51,6 +51,21 @@ public abstract class AbstractInsertOp implements UpdateOp {
     this.content = new Node[1];
   }
 
+  /** An insertion of the content of another one. */
+  AbstractInsertOp(Node<?> target, AbstractInsertOp source) {
+    this.target = target;
+    this.content = source.content;
+    this.size = source.size;
+  }
+
+  final int size() {
+    return size;
+  }
+
+  final Node<?> content(int i) {
+    return content[i];
+  }
+
   @Override
   public void apply() {
     apply(getTarget());

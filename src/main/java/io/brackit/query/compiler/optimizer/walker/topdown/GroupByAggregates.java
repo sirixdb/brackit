@@ -27,6 +27,7 @@
  */
 package io.brackit.query.compiler.optimizer.walker.topdown;
 
+import java.util.List;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
 import io.brackit.query.BrackitQueryContext;
@@ -76,13 +77,17 @@ public final class GroupByAggregates extends AggFunChecker {
     // Define the substitute aggregate bindings
     // only for those non-grouping variables, which are really
     // referenced after the grouping.
+    List<?> own = (List<?>) node.getProperty(LetBindToLeftJoin.OWN_VARIABLES);
     for (Var var : findScope(node).localBindings()) {
+      if (own != null && !own.contains(var.var)) {
+        continue; // a variable of the enclosing expression
+      }
       AST aggSpec = findAggSpec(node, var);
       if (aggSpec == null) {
         aggSpec = addAggSpec(node, var);
       }
-      VarRef refs = findVarRefs(var, node.getLastChild());
-      if (refs != null) {
+      References refs = findReferencesAfter(var.var, node);
+      if (refs.groupedAgain() || !refs.nodes().isEmpty()) {
         // variable is referenced; introduce
         // specialized bindings
         introduceAggBindings(aggSpec, var, refs);
@@ -134,7 +139,7 @@ public final class GroupByAggregates extends AggFunChecker {
    * from a previous optimizer rule, we simply reuse that variable to avoid that an aggregate is
    * computed twice.
    */
-  private void introduceAggBindings(AST aggSpec, Var var, VarRef refs) {
+  private void introduceAggBindings(AST aggSpec, Var var, References refs) {
     QNm seqAggVar = null;
     QNm[] aggFunVars = new QNm[aggFuns.length];
 
@@ -152,10 +157,10 @@ public final class GroupByAggregates extends AggFunChecker {
     }
 
     // inspect all references
-    for (VarRef ref = refs; ref != null; ref = ref.next) {
-      AST p = ref.ref.getParent();
+    for (AST ref : refs.nodes()) {
+      AST p = ref.getParent();
       boolean isAggFun = false;
-      if (p.getType() == XQ.FunctionCall) {
+      if (isCallWithOneArgument(p)) {
         QNm fun = (QNm) p.getValue();
         for (int i = 0; i < aggFuns.length; i++) {
           QNm aggFun = aggFuns[i];
@@ -183,8 +188,11 @@ public final class GroupByAggregates extends AggFunChecker {
           aggSpec.addChild(agg);
         }
         // change variable ref directly to sequence aggregate binding
-        replaceRef(ref.ref, seqAggVar);
+        replaceRef(ref, seqAggVar);
       }
+    }
+    if (refs.groupedAgain() && seqAggVar == null) {
+      aggSpec.addChild(createBinding(var.var, XQ.SequenceAgg));
     }
 
     // delete pre-existing but unused bindings if possible

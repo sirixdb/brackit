@@ -29,6 +29,7 @@ package io.brackit.query.expr;
 
 import java.util.*;
 
+import io.brackit.query.atomic.Atomic;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.atomic.Str;
 import io.brackit.query.ErrorCode;
@@ -42,7 +43,9 @@ import io.brackit.query.jsonitem.object.ArrayObject;
 import io.brackit.query.jdm.Expr;
 import io.brackit.query.jdm.Item;
 import io.brackit.query.jdm.Sequence;
+import io.brackit.query.jdm.json.JsonItem;
 import io.brackit.query.jdm.json.Object;
+import io.brackit.query.sequence.ItemSequence;
 
 /**
  * @author Sebastian Baechle
@@ -74,7 +77,7 @@ public class ObjectExpr implements Expr {
       } else {
         final var names = new ArrayList<QNm>();
         final var values = new ArrayList<Sequence>();
-        try (var iter = i.iterate()) {
+        try (var iter = (i == null ? new ItemSequence() : i).iterate()) {
           Item item;
           while ((item = iter.next()) != null) {
             if (!(item instanceof final Object object)) {
@@ -83,9 +86,10 @@ public class ObjectExpr implements Expr {
                                        item.itemType());
             }
 
-            //noinspection SuspiciousToArrayCall
-            Collections.addAll(names, object.names().values().toArray(new QNm[0]));
-            Collections.addAll(values, object.values().values().toArray(new Sequence[0]));
+            for (int k = 0, length = object.len(); k < length; k++) {
+              names.add(object.name(k));
+              values.add(object.value(k));
+            }
           }
         }
 
@@ -110,14 +114,27 @@ public class ObjectExpr implements Expr {
 
     @Override
     public Object evaluate(QueryContext ctx, Tuple t) {
-      Sequence names = nameExpr.evaluateToItem(ctx, t);
+      Item key = nameExpr.evaluateToItem(ctx, t);
       Sequence val = valueExpr.evaluateToItem(ctx, t);
 
-      if (names instanceof Str) {
-        return new ArrayObject(new QNm[] { new QNm(((Str) names).stringValue()) }, new Sequence[] { val });
+      if (key instanceof Str) {
+        return new ArrayObject(new QNm[] { new QNm(((Str) key).stringValue()) }, new Sequence[] { val });
       }
 
-      return new ArrayObject(new QNm[] { (QNm) names.get(0) }, new Sequence[] { val });
+      return new ArrayObject(new QNm[] { fieldName(key) }, new Sequence[] { val });
+    }
+
+    /** JSONiq: the key is atomized and cast to xs:string, so that {@code true}, {@code null} and 1 are keys, too. */
+    private static QNm fieldName(Item key) {
+      if (key instanceof QNm name) {
+        return name;
+      }
+      if (key == null || key instanceof JsonItem && !(key instanceof Atomic)) {
+        throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
+                                 "The key of a field is not a single atomic item: %s",
+                                 key);
+      }
+      return new QNm(key.atomize().stringValue());
     }
 
     @Override

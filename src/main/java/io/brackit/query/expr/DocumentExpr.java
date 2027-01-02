@@ -40,6 +40,18 @@ import io.brackit.query.jdm.node.Node;
  * @author Sebastian Baechle
  */
 public class DocumentExpr extends ConstructedNodeBuilder implements Expr {
+  private static final ContentSink<Node<?>> DOCUMENT = new ContentSink<>() {
+    @Override
+    public void addAttribute(Node<?> document, Node<?> attribute) {
+      throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE, "Cannot add attribute to document node");
+    }
+
+    @Override
+    public void addNode(Node<?> document, Node<?> node) {
+      document.append(node);
+    }
+  };
+
   protected final Expr contentExpr;
 
   protected final boolean bind;
@@ -59,21 +71,9 @@ public class DocumentExpr extends ConstructedNodeBuilder implements Expr {
     // See XQuery 3.7.3.3 Computed Document Constructors
     final Node<?> document = ctx.getNodeFactory().document(null);
 
-    ContentSink sink = new ContentSink() {
-      @Override
-      public Node<?> addNode(QueryContext ctx, Node<?> node) {
-        return document.append(node);
-      }
-
-      @Override
-      public Node<?> addAttribute(QueryContext ctx, Node<?> attribute) {
-        throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE, "Cannot add attribute to document node");
-      }
-    };
-
-    Tuple t = tuple.concat(document);
+    Tuple t = bind ? tuple.concat(document) : tuple;
     Sequence content = contentExpr.evaluate(ctx, t);
-    buildContentSequence(ctx, sink, content);
+    buildContentSequence(ctx, DOCUMENT, document, content);
     return document;
   }
 

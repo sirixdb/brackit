@@ -30,6 +30,8 @@ package io.brackit.query.expr;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
+import java.util.regex.Pattern;
+
 import io.brackit.query.module.StaticContext;
 import io.brackit.query.util.Whitespace;
 import io.brackit.query.ErrorCode;
@@ -68,11 +70,14 @@ import io.brackit.query.jdm.Expr;
 import io.brackit.query.jdm.Item;
 import io.brackit.query.jdm.Sequence;
 import io.brackit.query.jdm.Type;
+import io.brackit.query.jdm.XMLChar;
 
 /**
  * @author Sebastian Baechle
  */
 public class Cast implements Expr {
+  private static final Pattern LANGUAGE = Pattern.compile("[a-zA-Z]{1,8}+(-[a-zA-Z0-9]{1,8}+)*+");
+
   private final StaticContext sctx;
   private final Expr expr;
   private final Type target;
@@ -160,21 +165,39 @@ public class Cast implements Expr {
       // See XQuery 1.0: 17.5 Casting across the type hierarchy
       Atomic temp = toPrimitive(sctx, atomic, source, sourceBase);
 
-      if (sourceBase == Type.STR || sourceBase == Type.UNA) {
-        // TODO check upcasted atomic
-        // against the pattern facets of target
-      }
-
       atomic = castPrimitiveToPrimitive(sctx, temp, sourceBase, targetBase);
     }
 
     // See XQuery 1.0: 17.4 Casting within a branch of the type hierarchy
     // Perform the actual downcast
-
-    // TODO check atomic against all facets of target
+    if (targetBase == Type.STR) {
+      return new Str(toStringType(atomic.stringValue(), target)).asType(target);
+    }
 
     // Return a properly typed copy of the base type
     return atomic.asType(target);
+  }
+
+  /** XML Schema 1.1 Part 2 §3.4: the value with the whitespace of the type, which has to be in its lexical space. */
+  private static String toStringType(String value, Type target) {
+    if (target == Type.NSTR) {
+      return Whitespace.replace(value);
+    }
+    final String collapsed = Whitespace.collapse(value);
+    final boolean valid;
+    if (target.instanceOf(Type.NCN)) {
+      valid = XMLChar.isNCName(collapsed);
+    } else if (target == Type.NAM) {
+      valid = XMLChar.isName(collapsed);
+    } else if (target == Type.NMTS) {
+      valid = XMLChar.isNmtoken(collapsed);
+    } else {
+      valid = target != Type.LAN || LANGUAGE.matcher(collapsed).matches();
+    }
+    if (!valid) {
+      throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast '%s' to %s", value, target);
+    }
+    return collapsed;
   }
 
   private static Atomic toPrimitive(StaticContext sctx, Atomic atomic, Type source, Type target) {
@@ -285,22 +308,23 @@ public class Cast implements Expr {
         return atomic;
       } else if (source.instanceOf(Type.NOT)) {
         return new QNm(atomic.stringValue());
+      } else if (sctx == null || source != Type.STR && source != Type.UNA) {
+        // a prefix has no meaning without the namespaces of the expression
+        throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE, "Illegal cast from %s to %s", source, target);
       } else {
         // The 2-arg constructor SPLITS "prefix:local" (the 1-arg one stores the whole string as
         // the local name and normalizes the prefix to "", so EVERY string cast — prefixed or not —
         // previously fell into prefix resolution with '' and died with XQDY0074).
-        QNm qnm;
-        try {
-          qnm = new QNm(null, Whitespace.collapseTrimOnly(atomic.stringValue()));
-        } catch (IllegalStateException e) {
-          // Malformed lexical QName (":foo", "a:b:c", ...) -> proper cast error, not a raw RTE.
-          throw new QueryException(e, ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast '%s' to xs:QName", atomic);
+        final String name = Whitespace.collapseTrimOnly(atomic.stringValue());
+        if (!XMLChar.isQName(name)) {
+          throw new QueryException(ErrorCode.ERR_INVALID_VALUE_FOR_CAST, "Cannot cast '%s' to xs:QName", atomic);
         }
+        final QNm qnm = new QNm(null, name);
         if (!qnm.getPrefix().isEmpty()) {
           String uri = sctx.getNamespaces().resolve(qnm.getPrefix());
           if (uri == null) {
-            throw new QueryException(ErrorCode.ERR_UNKNOWN_NS_PREFIX_IN_COMP_CONSTR,
-                                     "Statically unkown namespace prefix: '%s'",
+            throw new QueryException(ErrorCode.ERR_NO_NAMESPACE_FOR_PREFIX,
+                                     "Statically unknown namespace prefix: '%s'",
                                      qnm.getPrefix());
           }
           // Keep the lexical prefix — it is part of the xs:QName value (used on re-serialization).
@@ -315,6 +339,11 @@ public class Cast implements Expr {
           }
         }
       }
+    } else if (target == Type.NULL) {
+      if (source == target) {
+        return atomic;
+      }
+      throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE, "Illegal cast from %s to %s", source, target);
     } else if (target == Type.NOT || target == Type.ANA) {
       throw new QueryException(ErrorCode.ERR_ILLEGAL_CAST_TARGET_TYPE, "Cast to %s is not allowed", target);
     } else {

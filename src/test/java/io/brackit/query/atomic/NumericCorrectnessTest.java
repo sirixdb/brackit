@@ -141,7 +141,8 @@ public class NumericCorrectnessTest extends XQueryBaseTest {
   public void floatEffectiveBooleanValue() throws Exception {
     assertTrue(new Flt(2.0f).booleanValue(), "finite non-zero float EBV must be true");
     assertFalse(new Flt(0.0f).booleanValue(), "zero float EBV must be false");
-    assertFalse(new Flt(Float.POSITIVE_INFINITY).booleanValue(), "INF float EBV must be false");
+    // XQuery 3.1 §2.4.3: a number is false only if it is NaN or equal to zero
+    assertTrue(new Flt(Float.POSITIVE_INFINITY).booleanValue(), "INF float EBV must be true");
   }
 
   @Test

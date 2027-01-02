@@ -31,6 +31,7 @@ import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryContext;
 import io.brackit.query.Tuple;
 import io.brackit.query.atomic.Atomic;
+import io.brackit.query.atomic.Int32;
 import io.brackit.query.atomic.IntNumeric;
 import io.brackit.query.atomic.QNm;
 import io.brackit.query.jdm.*;
@@ -52,6 +53,8 @@ import org.magicwerk.brownies.collections.GapList;
  * @author Johannes Lichtenberger
  */
 public class DynamicFunctionExpr implements Expr {
+  private static final Int32 LAST_INT = new Int32(Integer.MAX_VALUE);
+
   private final StaticContext sctx;
   private final Expr functionExpr;
   private final Expr contextItemExpr;
@@ -84,20 +87,20 @@ public class DynamicFunctionExpr implements Expr {
       if (argumentsSize == 1) {
         final var indexItem = arguments[0].evaluateToItem(ctx, tuple);
 
-        if (!(indexItem instanceof IntNumeric)) {
+        if (!(indexItem instanceof IntNumeric index)) {
           throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
                                    "Illegal operand type '%s' where '%s' is expected",
-                                   indexItem.itemType(),
+                                   indexItem == null ? "empty-sequence()" : indexItem.itemType(),
                                    Type.INR);
         }
+        if (index.cmp(Int32.ZERO) < 0 || index.cmp(LAST_INT) > 0) {
+          throw new QueryException(ErrorCode.ERR_INVALID_ARGUMENT_TYPE, "Invalid array index: %s", index);
+        }
 
-        final int index = ((IntNumeric) indexItem).intValue();
-
-        return array.at(index);
+        return array.at(index.intValue());
       }
 
-      // TODO / FIXME
-      throw new QueryException(new QNm(""));
+      throw tooManyArguments("An array");
     }
 
     if (functionItem instanceof Object object) {
@@ -118,22 +121,11 @@ public class DynamicFunctionExpr implements Expr {
         return getSequenceByObjectField(object, fieldItem);
       }
 
-      // TODO / FIXME
-      throw new QueryException(new QNm(""));
+      throw tooManyArguments("An object");
     }
 
     if (functionItem instanceof Function function) {
       function.getSignature().checkArity(argumentsSize);
-      int pos = 0;
-      if (!function.isBuiltIn()) {
-        for (Sequence sequence : tuple.array()) {
-          if (sequence == functionItem) {
-            break;
-          }
-          pos++;
-        }
-      }
-
       final ItemType dftCtxItemType = function.getSignature().defaultCtxItemType();
       final SequenceType dftCtxType;
       if (dftCtxItemType != null) {
@@ -151,18 +143,13 @@ public class DynamicFunctionExpr implements Expr {
         args = new Sequence[] { ctxItem };
       } else {
         SequenceType[] params = function.getSignature().getParams();
-        args = new Sequence[arguments.length + pos];
-
-        for (int i = 0; i < pos; i++) {
-          args[i] = tuple.get(i);
-        }
+        args = new Sequence[arguments.length];
 
         for (int i = 0; i < arguments.length; i++) {
           SequenceType sType = i < params.length ? params[i] : params[params.length - 1];
-          int slot = pos + i;
-          args[slot] = arguments[i].evaluate(ctx, tuple);
+          args[i] = arguments[i].evaluate(ctx, tuple);
           if (!sType.getCardinality().many() || !sType.getItemType().isAnyItem()) {
-            args[slot] = FunctionConversionSequence.asTypedSequence(sType, args[slot], false);
+            args[i] = FunctionConversionSequence.asTypedSequence(sType, args[i], false);
           }
         }
       }
@@ -181,7 +168,16 @@ public class DynamicFunctionExpr implements Expr {
       return FunctionResultSequence.prepare(function, res);
     }
 
-    throw new QueryException(new QNm(""));
+    throw new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
+                             "A function, an array or an object is expected in front of the arguments, but got %s",
+                             functionItem == null ? "the empty sequence" : functionItem.itemType());
+  }
+
+  private QueryException tooManyArguments(String callee) {
+    return new QueryException(ErrorCode.ERR_TYPE_INAPPROPRIATE_TYPE,
+                              "%s takes one argument, but got %s",
+                              callee,
+                              arguments.length);
   }
 
   private Sequence getSequenceByObjectField(Object object, Item itemField) {

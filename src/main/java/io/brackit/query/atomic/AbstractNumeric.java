@@ -29,9 +29,6 @@ package io.brackit.query.atomic;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
-import java.util.Locale;
 
 import io.brackit.query.ErrorCode;
 import io.brackit.query.QueryException;
@@ -53,19 +50,30 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
   }
 
   /**
+   * Magnitude of the result of {@link Atomic#cmp(Atomic)} if an operand is NaN. NaN is not ordered
+   * (F&O 3.1 §4.3), so no comparison operator but {@code ne} holds for such a result. It travels in
+   * the result so that an operator needs no further look at its operands. Its sign puts NaN above every
+   * other value, for callers that sort by it.
+   */
+  public static final int UNORDERED = Integer.MAX_VALUE;
+
+  /** Value comparison, F&O 3.1 §4.3: both zeros are equal, NaN is {@link #UNORDERED}. */
+  protected static int compareValues(double a, double b) {
+    return a < b ? -1 : a > b ? 1 : a == b ? 0 : a != a ? UNORDERED : -UNORDERED;
+  }
+
+  /**
+   * Total order for sorting, grouping and hashing: both zeros are equal, NaN is equal to itself and
+   * greater than everything else.
+   */
+  protected static int compareTotal(double a, double b) {
+    return a < b ? -1 : a > b ? 1 : a == b ? 0 : Double.compare(a, b);
+  }
+
+  /**
    *
    */
   private static final int INTEGER_DIV_SCALE = 18;
-
-  private static final DecimalFormatSymbols DF_SYMBOL = new DecimalFormatSymbols(Locale.US);
-
-  protected static final DecimalFormat SD = new DecimalFormat("0.0################E0##", DF_SYMBOL);
-
-  protected static final DecimalFormat DD = new DecimalFormat("#####0.0################", DF_SYMBOL);
-
-  protected static final DecimalFormat SF = new DecimalFormat("0.0######E0##", DF_SYMBOL);
-
-  protected static final DecimalFormat DF = new DecimalFormat("#####0.0######", DF_SYMBOL);
 
   @Override
   public final int atomicCode() {
@@ -289,30 +297,31 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
     }
   }
 
-  protected final Numeric idivideDouble(double a, double b) {
-    if (b == 0) {
-      return a < 0 ? Dbl.NINF : a == 0 ? Dbl.NaN : Dbl.PINF;
-    }
-
-    if (Double.isInfinite(a) && Double.isInfinite(b)) {
-      return Dbl.NaN;
-    }
-
-    double r = Math.floor(a / b);
-    return r < Integer.MAX_VALUE ? new Int32((int) r) : r < Long.MAX_VALUE ? new Int64((long) r) : new Int(r);
+  protected final Numeric idivideDouble(double a, double b) throws QueryException {
+    return truncate(a / b, b);
   }
 
-  protected final Numeric idivideFloat(float a, float b) {
-    if (b == 0) {
-      return a < 0 ? Flt.NINF : a == 0 ? Flt.NaN : Flt.PINF;
-    }
+  protected final Numeric idivideFloat(float a, float b) throws QueryException {
+    return truncate(a / b, b);
+  }
 
-    if (Float.isInfinite(a) && Float.isInfinite(b)) {
-      return Flt.NaN;
+  /** The integer part of a quotient (F&O 3.1 §4.2.5). It is exact also where it is larger than a long. */
+  @SuppressWarnings("java:S2111") // Preserve the exact binary quotient, including integer bits beyond long range.
+  private static Numeric truncate(double quotient, double divisor) throws QueryException {
+    final int i = (int) quotient;
+    // a saturated int is not the integer part, and NaN is not equal to anything
+    if (Math.abs(quotient - i) < 1) {
+      return new Int32(i);
     }
-
-    float r = (float) Math.floor(a / b);
-    return r < Integer.MAX_VALUE ? new Int32((int) r) : r < Long.MAX_VALUE ? new Int64((long) r) : new Int(r);
+    if (divisor == 0) {
+      throw new QueryException(ErrorCode.ERR_DIVISION_BY_ZERO);
+    }
+    if (!Double.isFinite(quotient)) {
+      throw new QueryException(ErrorCode.ERR_NUMERIC_OVERFLOW_UNDERFLOW,
+                               "The quotient %s of an integer division is no integer",
+                               quotient);
+    }
+    return Math.abs(quotient) < 0x1p63 ? new Int64((long) quotient) : new Int(new BigDecimal(quotient));
   }
 
   protected final Numeric idivideInt(int a, int b) throws QueryException {
@@ -368,6 +377,59 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
     return isDecimal ? new Dec(a.remainder(b)) : new Int(a.remainder(b));
   }
 
+  /**
+   * Cast of a finite xs:double or xs:float other than zero to xs:string, F&O 3.1 §19.1.2: written like
+   * an xs:decimal if its absolute value is at least 0.000001 and less than 1000000, otherwise in the
+   * canonical representation of XML Schema with a mantissa and an exponent.
+   *
+   * @param value    the value, an xs:float widened to double
+   * @param shortest {@link Double#toString(double)} or {@link Float#toString(float)} of the value: the
+   *                 fewest digits that read back as the same value, in scientific notation outside of
+   *                 [0.001, 10000000)
+   */
+  protected static String toLexical(double value, String shortest) {
+    double magnitude = Math.abs(value);
+    int exponent = shortest.indexOf('E');
+    if (magnitude >= 1e-6 && magnitude < 1e6) {
+      if (exponent == -1) {
+        return shortest.endsWith(".0") ? shortest.substring(0, shortest.length() - 2) : shortest;
+      }
+      return shiftPointLeft(shortest, exponent);
+    }
+    return exponent == -1 ? toMillions(shortest) : shortest;
+  }
+
+  /** {@code d.dddE-n}, n from 4 to 6, as a decimal fraction without an exponent. */
+  private static String shiftPointLeft(String shortest, int exponent) {
+    int first = shortest.charAt(0) == '-' ? 1 : 0;
+    StringBuilder decimal = new StringBuilder(32).append(shortest, 0, first).append("0.");
+    for (int zeros = shortest.charAt(exponent + 2) - '1'; zeros > 0; zeros--) {
+      decimal.append('0');
+    }
+    decimal.append(shortest.charAt(first));
+    if (!shortest.startsWith(".0E", first + 1)) {
+      decimal.append(shortest, first + 2, exponent);
+    }
+    return decimal.toString();
+  }
+
+  /** {@code ddddddd.ddd}, seven digits before the point, with the mantissa {@code d.ddd} and E6. */
+  private static String toMillions(String shortest) {
+    int first = shortest.charAt(0) == '-' ? 1 : 0;
+    int point = first + 7;
+    StringBuilder canonical = new StringBuilder(32).append(shortest, 0, first + 1)
+                                                   .append('.')
+                                                   .append(shortest, first + 1, point)
+                                                   .append(shortest, point + 1, shortest.length());
+    int end = canonical.length();
+    while (canonical.charAt(end - 1) == '0' && canonical.charAt(end - 2) != '.') {
+      end--;
+    }
+    canonical.setLength(end);
+    return canonical.append("E6").toString();
+  }
+
+  /** Removes the trailing zeros after the point of a number written without an exponent. */
   protected final String killTrailingZeros(String s) {
     int len = s.length() - 1;
     int pos = len;
@@ -385,8 +447,48 @@ public abstract class AbstractNumeric extends AbstractAtomic implements Numeric 
 
   @Override
   public final int hashCode() {
-    // Use same hash code as in OpenJDK's java.lang.Double
-    long bits = Double.doubleToLongBits(doubleValue());
+    // Use same hash code as in OpenJDK's java.lang.Double, with one hash code for both zeros:
+    // -0.0 + 0.0 is 0.0
+    long bits = Double.doubleToLongBits(doubleValue() + 0.0);
     return (int) (bits ^ bits >>> 32);
+  }
+
+  /**
+   * Rounds to a number of digits after the decimal point, or before it if negative; of two values that are equally
+   * near, the one with an even last digit is taken (F&O 3.1 §4.4.5).
+   */
+  static BigDecimal roundHalfToEven(BigDecimal value, int precision) {
+    if (precision >= value.scale()) {
+      return value;
+    }
+    if (precision < (long) value.scale() - value.precision()) {
+      // the value is less than half of the unit to which it is rounded
+      return BigDecimal.ZERO;
+    }
+    return value.setScale(precision, RoundingMode.HALF_EVEN);
+  }
+
+  static Numeric roundHalfToEven(IntNumeric value, int precision) throws QueryException {
+    if (precision >= 0) {
+      return value;
+    }
+    final BigDecimal rounded = roundHalfToEven(value.decimalValue(), precision);
+    return rounded.precision() - (long) rounded.scale() < 19 ? new Int64(rounded.longValue()) : new Int(rounded);
+  }
+
+  /** @param value neither zero nor infinite nor NaN */
+  @SuppressWarnings("java:S2111") // Rounding must use the binary value, not its shortest decimal representation.
+  static double roundHalfToEven(double value, int precision) {
+    if (precision >= 0 && precision <= 22) {
+      // the powers of ten up to 10^22 are exact
+      final double factor = Math.pow(10, precision);
+      final double scaled = value * factor;
+      final double rounded = Math.rint(scaled);
+      // unless the product is so near to the middle of two integers that its own rounding can matter
+      if (Math.abs(scaled) < 0x1p40 && Math.abs(Math.abs(scaled - rounded) - 0.5) > 0x1p-13) {
+        return rounded / factor;
+      }
+    }
+    return Math.copySign(roundHalfToEven(new BigDecimal(value), precision).doubleValue(), value);
   }
 }
