@@ -6,7 +6,8 @@
   the inserted entry. Two insertions of one new key failed after the first one had been applied.
 - Specification: JSONiq Extension to XQuery, "Update primitives" and "Applying updates": the positions are resolved
   against the array before the updates, several deletions of one position are one deletion, and the order of the
-  updates does not affect the result. Two fields of the same name raise JNUP0006.
+  updates does not affect the result. Object-key conflict checks are described by
+  [`PendingObjectUpdates.addInOrder`](../../src/main/java/io/brackit/query/update/json/op/PendingObjectUpdates.java).
 - Trigger: a query with two or more updates of one array, at least one of which inserts or deletes
 - Root cause: the updates were applied one after the other with the positions as written, so that each insertion
   or deletion shifted the entries that the following ones meant.

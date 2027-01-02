@@ -121,7 +121,8 @@ public final class PendingJsonUpdates {
     for (final UpdateOp op : ops) {
       if (op instanceof ArrayPositionOp positioned) {
         byArray = byArray == null ? new HashMap<>() : byArray;
-        byArray.computeIfAbsent(TargetArrayIdentity.of(positioned.getTarget()), key -> new ArrayList<>()).add(positioned);
+        byArray.computeIfAbsent(TargetArrayIdentity.of(positioned.getTarget()), key -> new ArrayList<>())
+               .add(positioned);
       }
     }
     if (byArray == null) {

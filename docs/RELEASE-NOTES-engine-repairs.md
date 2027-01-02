@@ -29,9 +29,8 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
 
 ### Dates, times and durations
 
-- **No timezone:** such dates were compared with the timezone of the machine, and only in some functions. Now they are
-  in
-  UTC everywhere.
+- **No timezone:** comparisons used a partial order while timezone adjustment used the machine's timezone.
+  See the [implicit timezone contract](../README.MD#implicit-timezone) for the new behavior.
 - **Equal points in time in two timezones:** `distinct-values`, `group by` and joins took them for two values or failed.
   Now they are one value.
 - **Hash of dates and durations:** `distinct-values`, `group by` and joins ended in a RuntimeException. Now they work.
@@ -81,8 +80,8 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
   appended. Now they raise the JSONiq codes.
 - **Positions in an array that the same query changes:** they moved with each update. Now they are those before the
   query.
-- **Updates on a context that is used again:** they were applied again by the next query, also after an error. Now they
-  are applied once, and dropped if the query fails.
+- **Updates on a context that is used again:** they were applied again by the next query, also after an error.
+  See the [update lifecycle](../README.MD#mutable-json-with-update-expressions) for result reuse and failure semantics.
 - **Two replacements of one field:** the last one won silently. Now they raise JNUP0009.
 - **Two renamed fields of one object:** they raised XUDY0015. Now they work.
 - **Delete and insert of one key:** it was refused. Now only the final object must not have a key twice.
@@ -105,7 +104,7 @@ What a user saw before these repairs (commit `63a4b651`), and what happens now. 
   paths are unchanged.
 - **Tabs and line feeds in attributes:** they were kept. Now they become blanks, as in XML.
 - **Apostrophes in comments:** a new value with an apostrophe was refused, and one with `--` ended in an internal error.
-  Now only hyphens are refused, with XQDY0072.
+  Now `--` and a trailing `-` are refused, with XQDY0072.
 - **Printed comments:** they gained a blank at both ends. Now they are printed as they are.
 - **Leading blanks of processing instructions:** they were kept. Now they are removed.
 - **Empty strings in comments, texts and instructions:** their separating blank was lost. Now it is kept.

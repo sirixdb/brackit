@@ -214,6 +214,18 @@ delete json $user.temporaryToken
 rename json $record.oldFieldName as "newFieldName"
 ```
 
+Updates are collected while the query is evaluated and applied after evaluation completes.
+Array positions refer to the original array, including updates through range views that
+share its storage. Repeated deletion of one position deletes it once; repeated replacement
+of one field or position raises `JNUP0009`. Inserts at the same position keep query order.
+`append json` and array insertion add each item of a sequence as a separate entry; an empty
+sequence adds no entries. Content that contains a changed container is copied to avoid cycles.
+
+Updating query results are materialized before updates are applied, so reading the result
+again does not repeat the updates. An evaluation error discards updates collected by that
+query, preserving any updates already pending in the context. This does not provide rollback
+for a storage failure during update application.
+
 XML node updates preserve the source sequence order at every insertion position. For example,
 `insert nodes (<a/>, <b/>, <c/>) as first into $root` places `a`, `b`, and `c` before the
 existing children in that order; `insert nodes (<a/>, <b/>, <c/>) after $anchor` keeps the
@@ -426,12 +438,8 @@ and mixed sequences: `1[0]`, `1[]`, and `1 .field` return the empty sequence, wh
 
 ### Updates (for mutable stores)
 
-```xquery
-insert json {"new": "field"} into $obj
-delete json $obj.field
-replace json value of $obj.name with "Bob"
-rename json $obj.old as "new"
-```
+See [Mutable JSON with Update Expressions](#mutable-json-with-update-expressions)
+for syntax and update semantics.
 
 ## Differences from Standard JSONiq
 
@@ -465,4 +473,4 @@ Brackit was created by [Sebastian Bächle](http://wwwlgis.informatik.uni-kl.de/c
 
 ## License
 
-[New BSD License](LICENSE)
+[New BSD License](LICENSE.txt)

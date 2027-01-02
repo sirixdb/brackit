@@ -91,7 +91,7 @@ public class Query {
     try {
       return run(ctx, body, execution, lazy);
     } catch (Throwable e) {
-      // A query that fails changes nothing, neither now nor with the next query of the same context.
+      // Discard this query's pending updates so a later query cannot apply them.
       UpdateList.dropPending(ctx, pendingBefore);
       throw e;
     }

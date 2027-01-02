@@ -44,8 +44,8 @@ import io.brackit.query.jdm.json.UpdatableJsonItem;
  * Important: These must be shared types (not private inner classes) so that
  * {@code Set.contains()} can match identities across different operation classes.
  * <p>
- * Objects and arrays are compared with {@code equals}: it is the identity for those in memory, and a store may hand
- * out a new instance for the same node on each access.
+ * In-memory arrays and range views use backing-list identity and absolute snapshot positions.
+ * Other arrays and objects use {@code equals}: a store may hand out a new instance for the same node on each access.
  */
 record TargetIndexIdentity(java.lang.Object target, int index) {
   TargetIndexIdentity(Array target, int index) {

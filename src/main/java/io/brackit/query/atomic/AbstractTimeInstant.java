@@ -84,7 +84,12 @@ public abstract class AbstractTimeInstant extends AbstractAtomic implements Time
       }
     }
     final int minutesOfDay = Math.floorMod(minutes, MINUTES_PER_DAY);
-    return hash(getYear() == 0 ? year : lexicalYear(year), month - 1 + firstMonth, day - 1 + firstDay, minutesOfDay / 60, minutesOfDay % 60, getMicros());
+    return hash(getYear() == 0 ? year : lexicalYear(year),
+                month - 1 + firstMonth,
+                day - 1 + firstDay,
+                minutesOfDay / 60,
+                minutesOfDay % 60,
+                getMicros());
   }
 
   private static int hash(int year, int month, int day, int hours, int minutes, int micros) {
